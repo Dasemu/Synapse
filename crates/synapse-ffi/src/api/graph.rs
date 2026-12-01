@@ -18,15 +18,23 @@ pub struct SynapseGraph {
     graph: Arc<Mutex<Graph>>,
     /// Page-level graph for the graph views, keyed by what invalidates it.
     pub(crate) graph_cache: Mutex<Option<(super::graph_view::CacheKey, Arc<GraphData>)>>,
+    /// Hubs and home hubs, keyed by op-log sequence.
+    pub(crate) structure_cache: Mutex<Option<(i64, Arc<synapse_core::Structure>)>>,
+    /// Installed modules (`<dir>/modules/`), started on first use.
+    pub(crate) modules: synapse_modules::Registry,
 }
 
 impl SynapseGraph {
     /// Opens (or creates) the graph stored in `dir`.
     pub fn open(dir: String) -> Result<SynapseGraph> {
         let graph = Graph::open(&dir).with_context(|| format!("opening graph at {dir}"))?;
+        let graph = Arc::new(Mutex::new(graph));
+        let modules = synapse_modules::Registry::open(std::path::Path::new(&dir), graph.clone());
         Ok(SynapseGraph {
-            graph: Arc::new(Mutex::new(graph)),
+            graph,
             graph_cache: Mutex::new(None),
+            structure_cache: Mutex::new(None),
+            modules,
         })
     }
 
@@ -206,15 +214,23 @@ impl SynapseGraph {
             if !seen.insert(bl.block.id) {
                 continue;
             }
-            let i = *index.entry(bl.block.page_id).or_insert_with(|| {
-                groups.push(BacklinkGroup {
-                    page_id: bl.block.page_id.to_string(),
-                    page_title: bl.page_title.clone(),
-                    is_journal: parse_day(&bl.page_title).is_some(),
-                    blocks: Vec::new(),
-                });
-                groups.len() - 1
-            });
+            let i = match index.get(&bl.block.page_id) {
+                Some(&i) => i,
+                None => {
+                    let page_type = g
+                        .get_page(bl.block.page_id)?
+                        .and_then(|p| p.page_type().map(String::from));
+                    groups.push(BacklinkGroup {
+                        page_id: bl.block.page_id.to_string(),
+                        page_title: bl.page_title.clone(),
+                        is_journal: parse_day(&bl.page_title).is_some(),
+                        page_type,
+                        blocks: Vec::new(),
+                    });
+                    index.insert(bl.block.page_id, groups.len() - 1);
+                    groups.len() - 1
+                }
+            };
             groups[i].blocks.push(BlockDto::new(0, &bl.block, false));
         }
         Ok(groups)

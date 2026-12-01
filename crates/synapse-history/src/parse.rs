@@ -1,6 +1,8 @@
-//! Parser for the Markdown files produced by [`crate::export`] (and plain Logseq pages).
+//! Parser for the Markdown files produced by [`crate::export`] (and plain outline pages).
 
-use crate::export::parse_value;
+use crate::export::{
+    DESCRIPTION_PROP, HUBS_PROP, KIND_PROP, TAGS_PROP, TYPE_PROP, TYPES_PROP, parse_value,
+};
 use serde_json::Value;
 use synapse_core::{BlockId, Properties, parse::property_split};
 
@@ -16,9 +18,19 @@ pub struct ParsedBlock {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParsedPage {
-    /// Page properties except `alias`.
+    /// Page properties except `alias` and the `synapse-*` hub properties.
     pub properties: Properties,
     pub aliases: Vec<String>,
+    /// `synapse-kind:: hub`.
+    pub is_hub: bool,
+    /// `synapse-description::`.
+    pub description: String,
+    /// Titles from `synapse-hubs::`.
+    pub hubs: Vec<String>,
+    /// Tag names from `synapse-tags::`.
+    pub tags: Vec<String>,
+    /// The type from `synapse-type::` (or the first of the old `synapse-types::`): 0 or 1 name.
+    pub types: Vec<String>,
     pub blocks: Vec<ParsedBlock>,
 }
 
@@ -106,6 +118,47 @@ pub fn parse_page(text: &str) -> ParsedPage {
         }
     }
 
+    let kind = page.properties.remove(KIND_PROP);
+    page.is_hub = matches!(&kind, Some(Value::String(k)) if k == "hub");
+    page.description = match page.properties.remove(DESCRIPTION_PROP) {
+        Some(Value::String(d)) => d,
+        Some(other) => other.to_string(),
+        None => String::new(),
+    };
+    page.hubs = match page.properties.remove(HUBS_PROP) {
+        Some(Value::Array(items)) => items
+            .into_iter()
+            .filter_map(|v| match v {
+                Value::String(s) => Some(s),
+                _ => None,
+            })
+            .collect(),
+        Some(Value::String(s)) => vec![s],
+        _ => Vec::new(),
+    };
+    page.tags = match page.properties.remove(TAGS_PROP) {
+        Some(Value::Array(items)) => items
+            .into_iter()
+            .filter_map(|v| match v {
+                Value::String(s) => Some(s),
+                _ => None,
+            })
+            .collect(),
+        Some(Value::String(s)) => vec![s],
+        _ => Vec::new(),
+    };
+    let old_types = page.properties.remove(TYPES_PROP);
+    let ty = match (page.properties.remove(TYPE_PROP), old_types) {
+        (Some(Value::String(s)), _) => Some(s),
+        (_, Some(Value::Array(items))) => items.into_iter().find_map(|v| match v {
+            Value::String(s) => Some(s),
+            _ => None,
+        }),
+        (_, Some(Value::String(s))) => Some(s),
+        _ => None,
+    };
+    page.types = ty.into_iter().filter(|s| !s.trim().is_empty()).collect();
+
     for raw in raws {
         let mut lines = raw.lines;
         // Blank separator lines between blocks are not content.
@@ -170,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn logseq_space_indent() {
+    fn space_indent() {
         let p = parse_page("- a\n  - b\n    - c\n  - d\n");
         let d: Vec<_> = p.blocks.iter().map(|b| b.depth).collect();
         assert_eq!(d, [0, 1, 2, 1]);

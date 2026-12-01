@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import '../graph/graph_model.dart';
@@ -11,6 +12,9 @@ export '../rust/api/dto.dart';
 /// in-memory implementation. Keeping the UI on this interface (instead of the generated
 /// opaque class) is what makes the editor testable without the native library.
 abstract class GraphBackend {
+  /// Name of the notes store (shown at the centre of the tree view).
+  String get graphName;
+
   /// Today's date in the graph clock, `YYYY-MM-DD`.
   String today();
 
@@ -54,6 +58,71 @@ abstract class GraphBackend {
   String? assetPath(String hash);
   Future<AssetDto> putAssetFile(String path, {String? mime});
 
+  /// Hub (folder) structure of the whole graph.
+  Future<HubsDto> hubs();
+  Future<PageStructure> pageStructure(String pageId);
+  Future<PageDto> createHub(String title, String description);
+
+  /// Tags are names (no pages), kept sorted; a page can have any number. A page has at most
+  /// one type, a name saying what it is, and the type implies a tag of the same name.
+  Future<PageDto> setPageTags(String pageId, List<String> tags);
+  Future<PageDto> addPageTag(String pageId, String tag);
+  Future<PageDto> removePageTag(String pageId, String tag);
+
+  Future<PageDto> setPageType(String pageId, String? type);
+
+  /// Types in use (most used first), then types defined but unused, then the seeded
+  /// suggestions not used yet; each with its emoji icon (`TagDto.icon`).
+  Future<List<TagDto>> typeCatalog();
+
+  /// Adds a type to the vocabulary even with no pages; returns its spelling.
+  Future<String> createType(String name);
+
+  /// Sets (or with `null` clears) the emoji of a type. Synced with the graph.
+  Future<void> setTypeIcon(String name, String? icon);
+
+  /// Renames a type (and same-name tags), keeping its icon; returns the pages changed.
+  Future<int> renameType(String old, String new_);
+
+  /// Deletes a type: its pages lose it and its icon goes; returns the pages changed.
+  Future<int> removeType(String name);
+
+  /// Every tag in use (listed or implied by a type), most used first.
+  Future<List<TagDto>> tagCatalog();
+
+  /// Pages carrying a tag, listed or via their type.
+  Future<List<PageBrief>> pagesWithTag(String tag);
+
+  /// Renames a tag in the tags and types of every page; returns the pages changed.
+  Future<int> renameTag(String old, String new_);
+
+  /// Removes the explicit tag from every page (types stay); returns the pages changed.
+  Future<int> removeTag(String name);
+
+  /// Id of the hub's template page (opens like a note; may be empty).
+  Future<String> hubTemplate(String hubId);
+
+  /// Creates a note in the hub, starting from a copy of the hub's template.
+  Future<PageDto> createPageFromTemplate(String hubId, String title);
+  Future<PageDto> setHubDescription(String hubId, String description);
+
+  /// Membership is stored on the member: it lists the hub among its parents.
+  Future<void> addToHub(String pageId, String hubId);
+  Future<void> removeFromHub(String pageId, String hubId);
+  Future<HubPreviewDto> hubConversionPreview(String pageId);
+  Future<PageDto> convertToHub(
+    String pageId,
+    String title,
+    String description,
+    List<String> memberIds, {
+    String? keepOutlineAs,
+  });
+  Future<PageDto> convertToNote(String pageId);
+
+  /// Logseq leftovers that can be removed, and their removal. Returns the number deleted.
+  Future<List<LegacyCandidate>> legacyCandidates();
+  Future<int> purgePages(List<String> ids);
+
   /// The whole page-level graph (cached by the core until the graph changes).
   Future<GraphData> graphData();
 
@@ -65,6 +134,31 @@ abstract class GraphBackend {
     Float32List weights, {
     Float32List? initial,
   });
+  // Modules: sandboxed WebAssembly extensions (docs/modules.md).
+  Future<List<ModuleDto>> modules();
+
+  /// Reads a module file without installing it (manifest, for the consent dialog).
+  Future<ModuleDto> inspectModule(Uint8List wasm);
+
+  /// Installs or updates a module; [granted] must list every permission it asks for.
+  Future<ModuleDto> installModule(Uint8List wasm, List<String> granted);
+  Future<void> setModuleEnabled(String id, bool enabled);
+
+  /// Removes a module from this device; [deleteData] also deletes its synced data.
+  Future<void> uninstallModule(String id, {bool deleteData = false});
+
+  /// Sends a request to a module and returns its decoded JSON response.
+  Future<Map<String, dynamic>> moduleCall(
+    String id,
+    Map<String, dynamic> request,
+  );
+
+  /// Drops a module's running instance (its in-memory state, e.g. unlocked keys).
+  Future<void> stopModule(String id);
+
+  /// Whether the graph already holds data for module [id] (synced or left by an earlier
+  /// install); a module installed under that id can read it.
+  Future<bool> moduleHasData(String id);
 }
 
 class _FfiLayout implements LayoutEngine {
@@ -89,12 +183,20 @@ class _FfiLayout implements LayoutEngine {
 }
 
 class FfiGraphBackend implements GraphBackend {
-  FfiGraphBackend(this._g);
+  FfiGraphBackend(this._g, this.graphName);
 
   final SynapseGraph _g;
 
-  static Future<FfiGraphBackend> open(String dir) async =>
-      FfiGraphBackend(await SynapseGraph.open(dir: dir));
+  @override
+  final String graphName;
+
+  static Future<FfiGraphBackend> open(String dir) async {
+    final parts = dir.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
+    return FfiGraphBackend(
+      await SynapseGraph.open(dir: dir),
+      parts.isEmpty ? 'Graph' : parts.last,
+    );
+  }
 
   @override
   String today() => _g.today();
@@ -184,6 +286,90 @@ class FfiGraphBackend implements GraphBackend {
       _g.putAssetFile(path: path, mime: mime);
 
   @override
+  Future<HubsDto> hubs() => _g.hubs();
+  @override
+  Future<PageStructure> pageStructure(String pageId) =>
+      _g.pageStructure(pageId: pageId);
+  @override
+  Future<PageDto> setPageTags(String pageId, List<String> tags) =>
+      _g.setPageTags(pageId: pageId, tags: tags);
+  @override
+  Future<PageDto> addPageTag(String pageId, String tag) =>
+      _g.addPageTag(pageId: pageId, tag: tag);
+  @override
+  Future<PageDto> removePageTag(String pageId, String tag) =>
+      _g.removePageTag(pageId: pageId, tag: tag);
+  @override
+  Future<PageDto> setPageType(String pageId, String? type) =>
+      _g.setPageType(pageId: pageId, pageType: type);
+  @override
+  Future<int> renameTag(String old, String new_) =>
+      _g.renameTag(old: old, new_: new_);
+  @override
+  Future<int> removeTag(String name) => _g.removeTag(name: name);
+  @override
+  Future<List<TagDto>> typeCatalog() => _g.typeCatalog();
+  @override
+  Future<String> createType(String name) => _g.createType(name: name);
+  @override
+  Future<void> setTypeIcon(String name, String? icon) =>
+      _g.setTypeIcon(name: name, icon: icon);
+  @override
+  Future<int> renameType(String old, String new_) =>
+      _g.renameType(old: old, new_: new_);
+  @override
+  Future<int> removeType(String name) => _g.removeType(name: name);
+
+  @override
+  Future<List<TagDto>> tagCatalog() => _g.tagCatalog();
+  @override
+  Future<List<PageBrief>> pagesWithTag(String tag) => _g.pagesWithTag(tag: tag);
+
+  @override
+  Future<String> hubTemplate(String hubId) => _g.hubTemplate(hubId: hubId);
+
+  @override
+  Future<PageDto> createPageFromTemplate(String hubId, String title) =>
+      _g.createPageFromTemplate(hubId: hubId, title: title);
+
+  @override
+  Future<PageDto> createHub(String title, String description) =>
+      _g.createHub(title: title, description: description);
+  @override
+  Future<PageDto> setHubDescription(String hubId, String description) =>
+      _g.setHubDescription(hubId: hubId, description: description);
+  @override
+  Future<void> addToHub(String pageId, String hubId) =>
+      _g.addToHub(pageId: pageId, hubId: hubId);
+  @override
+  Future<void> removeFromHub(String pageId, String hubId) =>
+      _g.removeFromHub(pageId: pageId, hubId: hubId);
+  @override
+  Future<HubPreviewDto> hubConversionPreview(String pageId) =>
+      _g.hubConversionPreview(pageId: pageId);
+  @override
+  Future<PageDto> convertToHub(
+    String pageId,
+    String title,
+    String description,
+    List<String> memberIds, {
+    String? keepOutlineAs,
+  }) => _g.convertToHub(
+    pageId: pageId,
+    title: title,
+    description: description,
+    memberIds: memberIds,
+    keepOutlineAs: keepOutlineAs,
+  );
+  @override
+  Future<PageDto> convertToNote(String pageId) =>
+      _g.convertToNote(pageId: pageId);
+  @override
+  Future<List<LegacyCandidate>> legacyCandidates() => _g.legacyCandidates();
+  @override
+  Future<int> purgePages(List<String> ids) => _g.purgePages(ids: ids);
+
+  @override
   Future<GraphData> graphData() => _g.graphData();
 
   @override
@@ -202,4 +388,33 @@ class FfiGraphBackend implements GraphBackend {
       initial: initial,
     ),
   );
+
+  @override
+  Future<List<ModuleDto>> modules() => _g.modules();
+  @override
+  Future<ModuleDto> inspectModule(Uint8List wasm) =>
+      _g.inspectModule(wasm: wasm);
+  @override
+  Future<ModuleDto> installModule(Uint8List wasm, List<String> granted) =>
+      _g.installModule(wasm: wasm, granted: granted);
+  @override
+  Future<void> setModuleEnabled(String id, bool enabled) =>
+      _g.setModuleEnabled(id: id, enabled: enabled);
+  @override
+  Future<void> uninstallModule(String id, {bool deleteData = false}) =>
+      _g.uninstallModule(id: id, deleteData: deleteData);
+  @override
+  Future<Map<String, dynamic>> moduleCall(
+    String id,
+    Map<String, dynamic> request,
+  ) async {
+    final out = await _g.moduleCall(id: id, request: jsonEncode(request));
+    final v = jsonDecode(out);
+    return v is Map<String, dynamic> ? v : {'error': 'bad response'};
+  }
+
+  @override
+  Future<void> stopModule(String id) => _g.stopModule(id: id);
+  @override
+  Future<bool> moduleHasData(String id) => _g.moduleHasData(id: id);
 }

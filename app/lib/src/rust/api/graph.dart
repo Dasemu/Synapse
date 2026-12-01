@@ -15,6 +15,12 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 abstract class SynapseGraph implements RustOpaqueInterface {
   Future<void> addAlias({required String pageId, required String alias});
 
+  Future<PageDto> addPageTag({required String pageId, required String tag});
+
+  /// Puts a page in a hub (no-op when it already is). Fails for journals, non-hub targets,
+  /// the hub itself and memberships that would create a cycle.
+  Future<void> addToHub({required String pageId, required String hubId});
+
   Future<List<String>> aliases({required String pageId});
 
   /// Local file path of an asset (for `asset://<hash>` images), if present.
@@ -25,6 +31,35 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   /// Target of a `((block ref))`.
   Future<BlockRefDto?> blockRef({required String id});
+
+  /// Turns a note into a hub in one transaction: renames it to `title` (links rewritten),
+  /// moves its outline to a new note `keep_outline_as` (or deletes it when `None`; a blank title is an error), sets the
+  /// description and adds `member_ids` (invalid members are skipped).
+  Future<PageDto> convertToHub({
+    required String pageId,
+    required String title,
+    required String description,
+    required List<String> memberIds,
+    String? keepOutlineAs,
+  });
+
+  /// Turns a hub back into a note: description, then one `[[Member]]` block per member.
+  Future<PageDto> convertToNote({required String pageId});
+
+  /// Creates an empty hub. Fails when the title is taken.
+  Future<PageDto> createHub({
+    required String title,
+    required String description,
+  });
+
+  /// Creates a note in the hub, starting from a copy of the hub's template.
+  Future<PageDto> createPageFromTemplate({
+    required String hubId,
+    required String title,
+  });
+
+  /// Adds a type to the vocabulary even if no page uses it; returns its spelling.
+  Future<String> createType({required String name});
 
   /// Deletes a block and its subtree.
   Future<List<BlockDto>> deleteBlock({required String id});
@@ -38,6 +73,16 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// graph changes.
   Future<GraphData> graphData();
 
+  /// Defaults for converting a note into a hub.
+  Future<HubPreviewDto> hubConversionPreview({required String pageId});
+
+  /// Id of the hub's template page (created empty when missing). Open it like any note to
+  /// edit the outline new notes of the hub start from.
+  Future<String> hubTemplate({required String hubId});
+
+  /// Every hub with its members, and the root hubs.
+  Future<HubsDto> hubs();
+
   /// Tab: the block becomes the last child of its previous sibling (no-op for a first child).
   Future<List<BlockDto>> indentBlock({required String id});
 
@@ -45,6 +90,15 @@ abstract class SynapseGraph implements RustOpaqueInterface {
     required String pageId,
     required Place place,
     required String content,
+  });
+
+  /// Reads and validates a module file without installing it (for the consent dialog).
+  Future<ModuleDto> inspectModule({required List<int> wasm});
+
+  /// Installs or updates a module; `granted` must list every permission it asks for.
+  Future<ModuleDto> installModule({
+    required List<int> wasm,
+    required List<String> granted,
   });
 
   /// The journal of `date` (created if missing).
@@ -55,6 +109,13 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// Journals feed, newest first. With `before = None` it starts at today (creating today's
   /// journal); otherwise at the newest journal strictly before `before`.
   Future<List<PageData>> journals({String? before, required int limit});
+
+  /// Pages worth cleaning up: leftovers of Logseq (its built-ins and pages with
+  /// `type:: system`) and empty pages (no text in any block, not a hub, no type, tags or
+  /// description), journals included except today's. Of the Logseq ones only the organisational files (`contents`, `card`,
+  /// `favorites`, `hls__*`) and empty pages are preselected, and never a hub: a built-in
+  /// title such as `todo` may hold real content. Empty pages are all preselected.
+  Future<List<LegacyCandidate>> legacyCandidates();
 
   /// Pages ordered by last update, most recent first.
   Future<List<PageDto>> listPages({
@@ -67,6 +128,16 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// block) and the block is deleted. Its children keep their visual place: they take the
   /// block's slot when `into` is its parent, otherwise they become last children of `into`.
   Future<List<BlockDto>> mergeBlock({required String id, required String into});
+
+  /// Sends a JSON request to a module and returns its JSON response.
+  Future<String> moduleCall({required String id, required String request});
+
+  /// Whether the graph already holds data for module `id` (a module installed under that id
+  /// can read it; the consent dialog warns about it).
+  Future<bool> moduleHasData({required String id});
+
+  /// Installed modules, by name.
+  Future<List<ModuleDto>> modules();
 
   /// Moves a block with its subtree (drag and drop), possibly to another page.
   Future<List<BlockDto>> moveBlock({
@@ -84,7 +155,7 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   Future<PageData> openPage({required String title});
 
   /// Shift-Tab: the block moves right after its parent, adopting its following siblings as
-  /// children so it keeps its visual place (Logseq's default outdenting).
+  /// children so it keeps its visual place (direct outdenting).
   Future<List<BlockDto>> outdentBlock({required String id});
 
   /// Current outline of a page.
@@ -94,6 +165,15 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   /// Page by title or alias, without creating it.
   Future<PageData?> pageByTitle({required String title});
+
+  /// Hub and namespace context of a page.
+  Future<PageStructure> pageStructure({required String pageId});
+
+  /// Pages carrying a tag (listed or via their type), most recently updated first.
+  Future<List<PageBrief>> pagesWithTag({required String tag});
+
+  /// Deletes pages and their blocks in one transaction. Returns how many existed.
+  Future<int> purgePages({required List<String> ids});
 
   /// Stores in-memory bytes (clipboard, Android content URIs).
   Future<AssetDto> putAssetBytes({
@@ -116,7 +196,26 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   Future<void> removeAlias({required String alias});
 
+  /// Takes a page out of a hub (no-op when it is not in it).
+  Future<void> removeFromHub({required String pageId, required String hubId});
+
+  Future<PageDto> removePageTag({required String pageId, required String tag});
+
+  /// Removes the explicit tag from every page (types of that name stay); returns the number
+  /// of pages changed.
+  Future<int> removeTag({required String name});
+
+  /// Deletes a type: its pages lose it and its icon is dropped; returns the pages changed.
+  Future<int> removeType({required String name});
+
   Future<PageDto> renamePage({required String id, required String newTitle});
+
+  /// Renames a tag in the `tags` and `types` of every page carrying it; returns the number of
+  /// pages changed.
+  Future<int> renameTag({required String old, required String new_});
+
+  /// Renames a type (and same-name tags), keeping its icon; returns the pages changed.
+  Future<int> renameType({required String old, required String new_});
 
   /// Blocks whose text contains `query` (for `((` autocomplete), most recent first.
   Future<List<BlockHit>> searchBlocks({
@@ -133,11 +232,46 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   Future<void> setCollapsed({required String id, required bool collapsed});
 
+  Future<PageDto> setHubDescription({
+    required String hubId,
+    required String description,
+  });
+
+  Future<void> setModuleEnabled({required String id, required bool enabled});
+
+  /// Replaces the tags of a page (names only, stored sorted). Journals and templates cannot
+  /// be tagged.
+  Future<PageDto> setPageTags({
+    required String pageId,
+    required List<String> tags,
+  });
+
+  /// Sets (or with `None` clears) the single type of a page. Journals and templates cannot be
+  /// typed.
+  Future<PageDto> setPageType({required String pageId, String? pageType});
+
+  /// Sets (or with `None` clears) the emoji of a type, defining the type if needed.
+  Future<void> setTypeIcon({required String name, String? icon});
+
+  /// Stops a module's running instance (dropping its in-memory state).
+  Future<void> stopModule({required String id});
+
+  /// Every tag in use (listed or implied by a type) with its number of pages, most used first.
+  Future<List<TagDto>> tagCatalog();
+
   /// Timeline data for `[from, to]` (oldest first) with titles of every page it mentions.
   Future<TimelineDto> timeline({required String from, required String to});
 
   /// Today's date (graph clock) as `YYYY-MM-DD`.
   String today();
+
+  /// Types in use (most used first), then defined unused types, then the seeded suggestions
+  /// not used yet; each with its icon.
+  Future<List<TagDto>> typeCatalog();
+
+  /// Removes a module from this device; `delete_data` also deletes its synced data on every
+  /// device.
+  Future<void> uninstallModule({required String id, required bool deleteData});
 
   /// Replaces a block's Markdown (the debounced save while typing).
   Future<void> updateBlock({required String id, required String content});

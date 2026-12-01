@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 
 import '../backend/graph_backend.dart';
 import '../state/app_state.dart';
+import '../state/keymap.dart';
 import '../state/outline_controller.dart';
 import '../state/outline_ops.dart';
 import '../theme/theme.dart';
 import 'completion.dart';
 import 'markdown.dart';
+import '../widgets/module_ui.dart';
 
 const indentWidth = 24.0;
 const _gutter = 18.0;
@@ -316,10 +318,18 @@ class _BlockViewState extends State<BlockView> {
       base: blockTextStyle(context),
       refs: app.refs,
       assetPath: app.backend.assetPath,
-      onPage: app.openTitle,
-      onBlockRef: (r) => app.openId(r.pageId),
+      onPage: (t) => app.navigate(PageTarget(title: t)),
+      onBlockRef: (r) => app.navigate(PageTarget(id: r.pageId)),
+      onPageNewTab: app.openTitleInNewTab,
+      onBlockRefNewTab: (r) => app.openIdInNewTab(r.pageId),
       onUrl: openUrl,
       onToggleTodo: () => widget.controller.cycleTodo(widget.node),
+      macro: (name, args) {
+        final id = app.modules.macroOwner(name);
+        return id == null
+            ? null
+            : ModuleMacro(moduleId: id, name: name.toLowerCase(), args: args);
+      },
       maxWidth: width,
     );
     _renderedFor = content;
@@ -344,6 +354,8 @@ class _BlockViewState extends State<BlockView> {
   Widget build(BuildContext context) {
     final app = AppScope.read(context);
     final hasRef = widget.node.content.contains('((');
+    // Module macros appear (or go) as modules are installed, enabled or disabled.
+    final hasMacro = widget.node.content.contains('{{');
     Widget build(double width) {
       final r = _render(context, width);
       return Text.rich(r.span, key: _key);
@@ -359,9 +371,12 @@ class _BlockViewState extends State<BlockView> {
             constraints: const BoxConstraints(
               minHeight: blockFontSize * blockLineHeight,
             ),
-            child: hasRef
+            child: hasRef || hasMacro
                 ? ListenableBuilder(
-                    listenable: app.refs,
+                    listenable: Listenable.merge([
+                      app.refs,
+                      if (hasMacro) app.modules,
+                    ]),
                     builder: (context, _) {
                       _renderedFor = null;
                       return build(box.maxWidth);
@@ -512,6 +527,12 @@ class _BlockEditorState extends State<BlockEditor> {
     final seq = ++_searchSeq;
     final backend = c.backend;
     Future<List<CompletionItem>> search() async {
+      if (q.kind == CompletionKind.command) {
+        return [
+          for (final cmd in matchCommands(q.query))
+            CompletionItem('/${cmd.name}', cmd.name, detail: cmd.label),
+        ];
+      }
       if (q.kind == CompletionKind.block) {
         final hits = await backend.searchBlocks(q.query, limit: 8);
         return [
@@ -564,10 +585,35 @@ class _BlockEditorState extends State<BlockEditor> {
     final q = _query;
     if (q == null || i >= _items.length) return;
     final v = applyCompletion(_text.text, q, _items[i]);
+    final again =
+        q.kind == CompletionKind.command &&
+        slashCommands.firstWhere((c) => c.name == _items[i].value).then;
     _closeCompletion();
     _text.value = v;
     _last = v;
     c.setText(n, v.text);
+    // `/link` leaves the caret inside `[[]]`: go straight on to the page picker.
+    if (again) _updateCompletion();
+  }
+
+  /// Applies an editor formatting shortcut to the selection; false if `a` is not one.
+  bool _format(AppAction a) {
+    final (open, close) = switch (a) {
+      AppAction.bold => ('**', '**'),
+      AppAction.italic => ('*', '*'),
+      AppAction.strike => ('~~', '~~'),
+      AppAction.highlight => ('==', '=='),
+      AppAction.code => ('`', '`'),
+      AppAction.link => ('[[', ']]'),
+      _ => ('', ''),
+    };
+    if (open.isEmpty) return false;
+    final v = wrapSelection(_text.value, open, close);
+    _text.value = v;
+    _last = v;
+    c.setText(n, v.text);
+    _updateCompletion();
+    return true;
   }
 
   // -------------------------------------------------------------- keys
@@ -619,6 +665,14 @@ class _BlockEditorState extends State<BlockEditor> {
     final caret = sel.isValid ? sel.extentOffset : _text.text.length;
     final len = _text.text.length;
 
+    if (ctrl || alt) {
+      final bound = AppScope.read(context).keymap.actionFor(
+        Combo(key, ctrl: ctrl, shift: shift, alt: alt),
+        editor: true,
+      );
+      if (bound != null && _format(bound)) return KeyEventResult.handled;
+    }
+
     if (_completing) {
       if (key == LogicalKeyboardKey.arrowDown) {
         setState(() => _selected = (_selected + 1) % _items.length);
@@ -668,6 +722,8 @@ class _BlockEditorState extends State<BlockEditor> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.tab) {
+      // Ctrl+Tab switches app tabs (handled by the shell shortcuts).
+      if (ctrl) return KeyEventResult.ignored;
       if (shift) {
         c.outdent(n, caret: caret);
       } else {
@@ -842,6 +898,8 @@ class CompletionPopup extends StatelessWidget {
                               ? Icons.add_rounded
                               : kind == CompletionKind.block
                               ? Icons.notes_rounded
+                              : kind == CompletionKind.command
+                              ? Icons.bolt_rounded
                               : kind == CompletionKind.tag
                               ? Icons.tag_rounded
                               : Icons.description_outlined,

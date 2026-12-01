@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -553305025;
+  int get rustContentHash => -984841087;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -117,6 +117,18 @@ abstract class RustLibApi extends BaseApi {
     required String alias,
   });
 
+  Future<PageDto> crateApiGraphSynapseGraphAddPageTag({
+    required SynapseGraph that,
+    required String pageId,
+    required String tag,
+  });
+
+  Future<void> crateApiGraphSynapseGraphAddToHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String hubId,
+  });
+
   Future<List<String>> crateApiGraphSynapseGraphAliases({
     required SynapseGraph that,
     required String pageId,
@@ -137,6 +149,37 @@ abstract class RustLibApi extends BaseApi {
     required String id,
   });
 
+  Future<PageDto> crateApiGraphSynapseGraphConvertToHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String title,
+    required String description,
+    required List<String> memberIds,
+    String? keepOutlineAs,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphConvertToNote({
+    required SynapseGraph that,
+    required String pageId,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphCreateHub({
+    required SynapseGraph that,
+    required String title,
+    required String description,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphCreatePageFromTemplate({
+    required SynapseGraph that,
+    required String hubId,
+    required String title,
+  });
+
+  Future<String> crateApiGraphSynapseGraphCreateType({
+    required SynapseGraph that,
+    required String name,
+  });
+
   Future<List<BlockDto>> crateApiGraphSynapseGraphDeleteBlock({
     required SynapseGraph that,
     required String id,
@@ -153,6 +196,18 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
   });
 
+  Future<HubPreviewDto> crateApiGraphSynapseGraphHubConversionPreview({
+    required SynapseGraph that,
+    required String pageId,
+  });
+
+  Future<String> crateApiGraphSynapseGraphHubTemplate({
+    required SynapseGraph that,
+    required String hubId,
+  });
+
+  Future<HubsDto> crateApiGraphSynapseGraphHubs({required SynapseGraph that});
+
   Future<List<BlockDto>> crateApiGraphSynapseGraphIndentBlock({
     required SynapseGraph that,
     required String id,
@@ -163,6 +218,17 @@ abstract class RustLibApi extends BaseApi {
     required String pageId,
     required Place place,
     required String content,
+  });
+
+  Future<ModuleDto> crateApiGraphSynapseGraphInspectModule({
+    required SynapseGraph that,
+    required List<int> wasm,
+  });
+
+  Future<ModuleDto> crateApiGraphSynapseGraphInstallModule({
+    required SynapseGraph that,
+    required List<int> wasm,
+    required List<String> granted,
   });
 
   Future<PageData> crateApiGraphSynapseGraphJournal({
@@ -181,6 +247,10 @@ abstract class RustLibApi extends BaseApi {
     required int limit,
   });
 
+  Future<List<LegacyCandidate>> crateApiGraphSynapseGraphLegacyCandidates({
+    required SynapseGraph that,
+  });
+
   Future<List<PageDto>> crateApiGraphSynapseGraphListPages({
     required SynapseGraph that,
     required bool includeJournals,
@@ -192,6 +262,21 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
     required String id,
     required String into,
+  });
+
+  Future<String> crateApiGraphSynapseGraphModuleCall({
+    required SynapseGraph that,
+    required String id,
+    required String request,
+  });
+
+  Future<bool> crateApiGraphSynapseGraphModuleHasData({
+    required SynapseGraph that,
+    required String id,
+  });
+
+  Future<List<ModuleDto>> crateApiGraphSynapseGraphModules({
+    required SynapseGraph that,
   });
 
   Future<List<BlockDto>> crateApiGraphSynapseGraphMoveBlock({
@@ -228,6 +313,21 @@ abstract class RustLibApi extends BaseApi {
     required String title,
   });
 
+  Future<PageStructure> crateApiGraphSynapseGraphPageStructure({
+    required SynapseGraph that,
+    required String pageId,
+  });
+
+  Future<List<PageBrief>> crateApiGraphSynapseGraphPagesWithTag({
+    required SynapseGraph that,
+    required String tag,
+  });
+
+  Future<int> crateApiGraphSynapseGraphPurgePages({
+    required SynapseGraph that,
+    required List<String> ids,
+  });
+
   Future<AssetDto> crateApiGraphSynapseGraphPutAssetBytes({
     required SynapseGraph that,
     required List<int> bytes,
@@ -258,10 +358,44 @@ abstract class RustLibApi extends BaseApi {
     required String alias,
   });
 
+  Future<void> crateApiGraphSynapseGraphRemoveFromHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String hubId,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphRemovePageTag({
+    required SynapseGraph that,
+    required String pageId,
+    required String tag,
+  });
+
+  Future<int> crateApiGraphSynapseGraphRemoveTag({
+    required SynapseGraph that,
+    required String name,
+  });
+
+  Future<int> crateApiGraphSynapseGraphRemoveType({
+    required SynapseGraph that,
+    required String name,
+  });
+
   Future<PageDto> crateApiGraphSynapseGraphRenamePage({
     required SynapseGraph that,
     required String id,
     required String newTitle,
+  });
+
+  Future<int> crateApiGraphSynapseGraphRenameTag({
+    required SynapseGraph that,
+    required String old,
+    required String new_,
+  });
+
+  Future<int> crateApiGraphSynapseGraphRenameType({
+    required SynapseGraph that,
+    required String old,
+    required String new_,
   });
 
   Future<List<BlockHit>> crateApiGraphSynapseGraphSearchBlocks({
@@ -282,6 +416,45 @@ abstract class RustLibApi extends BaseApi {
     required bool collapsed,
   });
 
+  Future<PageDto> crateApiGraphSynapseGraphSetHubDescription({
+    required SynapseGraph that,
+    required String hubId,
+    required String description,
+  });
+
+  Future<void> crateApiGraphSynapseGraphSetModuleEnabled({
+    required SynapseGraph that,
+    required String id,
+    required bool enabled,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphSetPageTags({
+    required SynapseGraph that,
+    required String pageId,
+    required List<String> tags,
+  });
+
+  Future<PageDto> crateApiGraphSynapseGraphSetPageType({
+    required SynapseGraph that,
+    required String pageId,
+    String? pageType,
+  });
+
+  Future<void> crateApiGraphSynapseGraphSetTypeIcon({
+    required SynapseGraph that,
+    required String name,
+    String? icon,
+  });
+
+  Future<void> crateApiGraphSynapseGraphStopModule({
+    required SynapseGraph that,
+    required String id,
+  });
+
+  Future<List<TagDto>> crateApiGraphSynapseGraphTagCatalog({
+    required SynapseGraph that,
+  });
+
   Future<TimelineDto> crateApiGraphSynapseGraphTimeline({
     required SynapseGraph that,
     required String from,
@@ -289,6 +462,16 @@ abstract class RustLibApi extends BaseApi {
   });
 
   String crateApiGraphSynapseGraphToday({required SynapseGraph that});
+
+  Future<List<TagDto>> crateApiGraphSynapseGraphTypeCatalog({
+    required SynapseGraph that,
+  });
+
+  Future<void> crateApiGraphSynapseGraphUninstallModule({
+    required SynapseGraph that,
+    required String id,
+    required bool deleteData,
+  });
 
   Future<void> crateApiGraphSynapseGraphUpdateBlock({
     required SynapseGraph that,
@@ -555,6 +738,86 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<PageDto> crateApiGraphSynapseGraphAddPageTag({
+    required SynapseGraph that,
+    required String pageId,
+    required String tag,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_String(tag, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphAddPageTagConstMeta,
+        argValues: [that, pageId, tag],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphAddPageTagConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_add_page_tag",
+        argNames: ["that", "pageId", "tag"],
+      );
+
+  @override
+  Future<void> crateApiGraphSynapseGraphAddToHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String hubId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_String(hubId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphAddToHubConstMeta,
+        argValues: [that, pageId, hubId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphAddToHubConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_add_to_hub",
+        argNames: ["that", "pageId", "hubId"],
+      );
+
+  @override
   Future<List<String>> crateApiGraphSynapseGraphAliases({
     required SynapseGraph that,
     required String pageId,
@@ -571,7 +834,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 9,
             port: port_,
           );
         },
@@ -606,7 +869,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_String(hash, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -642,7 +905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -680,7 +943,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 12,
             port: port_,
           );
         },
@@ -702,6 +965,215 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<PageDto> crateApiGraphSynapseGraphConvertToHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String title,
+    required String description,
+    required List<String> memberIds,
+    String? keepOutlineAs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_String(title, serializer);
+          sse_encode_String(description, serializer);
+          sse_encode_list_String(memberIds, serializer);
+          sse_encode_opt_String(keepOutlineAs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphConvertToHubConstMeta,
+        argValues: [that, pageId, title, description, memberIds, keepOutlineAs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphConvertToHubConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_convert_to_hub",
+        argNames: [
+          "that",
+          "pageId",
+          "title",
+          "description",
+          "memberIds",
+          "keepOutlineAs",
+        ],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphConvertToNote({
+    required SynapseGraph that,
+    required String pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphConvertToNoteConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphConvertToNoteConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_convert_to_note",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphCreateHub({
+    required SynapseGraph that,
+    required String title,
+    required String description,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(title, serializer);
+          sse_encode_String(description, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphCreateHubConstMeta,
+        argValues: [that, title, description],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphCreateHubConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_create_hub",
+        argNames: ["that", "title", "description"],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphCreatePageFromTemplate({
+    required SynapseGraph that,
+    required String hubId,
+    required String title,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(hubId, serializer);
+          sse_encode_String(title, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphCreatePageFromTemplateConstMeta,
+        argValues: [that, hubId, title],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphCreatePageFromTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_create_page_from_template",
+        argNames: ["that", "hubId", "title"],
+      );
+
+  @override
+  Future<String> crateApiGraphSynapseGraphCreateType({
+    required SynapseGraph that,
+    required String name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphCreateTypeConstMeta,
+        argValues: [that, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphCreateTypeConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_create_type",
+        argNames: ["that", "name"],
+      );
+
+  @override
   Future<List<BlockDto>> crateApiGraphSynapseGraphDeleteBlock({
     required SynapseGraph that,
     required String id,
@@ -718,7 +1190,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 18,
             port: port_,
           );
         },
@@ -756,7 +1228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 19,
             port: port_,
           );
         },
@@ -787,7 +1259,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -818,7 +1290,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 21,
             port: port_,
           );
         },
@@ -840,6 +1312,113 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<HubPreviewDto> crateApiGraphSynapseGraphHubConversionPreview({
+    required SynapseGraph that,
+    required String pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_hub_preview_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphHubConversionPreviewConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphHubConversionPreviewConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_hub_conversion_preview",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
+  Future<String> crateApiGraphSynapseGraphHubTemplate({
+    required SynapseGraph that,
+    required String hubId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(hubId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphHubTemplateConstMeta,
+        argValues: [that, hubId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphHubTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_hub_template",
+        argNames: ["that", "hubId"],
+      );
+
+  @override
+  Future<HubsDto> crateApiGraphSynapseGraphHubs({required SynapseGraph that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_hubs_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphHubsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphHubsConstMeta =>
+      const TaskConstMeta(debugName: "SynapseGraph_hubs", argNames: ["that"]);
+
+  @override
   Future<List<BlockDto>> crateApiGraphSynapseGraphIndentBlock({
     required SynapseGraph that,
     required String id,
@@ -856,7 +1435,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 25,
             port: port_,
           );
         },
@@ -898,7 +1477,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 26,
             port: port_,
           );
         },
@@ -920,6 +1499,84 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<ModuleDto> crateApiGraphSynapseGraphInspectModule({
+    required SynapseGraph that,
+    required List<int> wasm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_list_prim_u_8_loose(wasm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_module_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphInspectModuleConstMeta,
+        argValues: [that, wasm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphInspectModuleConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_inspect_module",
+        argNames: ["that", "wasm"],
+      );
+
+  @override
+  Future<ModuleDto> crateApiGraphSynapseGraphInstallModule({
+    required SynapseGraph that,
+    required List<int> wasm,
+    required List<String> granted,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_list_prim_u_8_loose(wasm, serializer);
+          sse_encode_list_String(granted, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 28,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_module_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphInstallModuleConstMeta,
+        argValues: [that, wasm, granted],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphInstallModuleConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_install_module",
+        argNames: ["that", "wasm", "granted"],
+      );
+
+  @override
   Future<PageData> crateApiGraphSynapseGraphJournal({
     required SynapseGraph that,
     required String date,
@@ -936,7 +1593,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 29,
             port: port_,
           );
         },
@@ -974,7 +1631,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1014,7 +1671,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1033,6 +1690,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "SynapseGraph_journals",
         argNames: ["that", "before", "limit"],
+      );
+
+  @override
+  Future<List<LegacyCandidate>> crateApiGraphSynapseGraphLegacyCandidates({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_legacy_candidate,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphLegacyCandidatesConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphLegacyCandidatesConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_legacy_candidates",
+        argNames: ["that"],
       );
 
   @override
@@ -1056,7 +1749,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1096,7 +1789,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1115,6 +1808,120 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "SynapseGraph_merge_block",
         argNames: ["that", "id", "into"],
+      );
+
+  @override
+  Future<String> crateApiGraphSynapseGraphModuleCall({
+    required SynapseGraph that,
+    required String id,
+    required String request,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          sse_encode_String(request, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 35,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphModuleCallConstMeta,
+        argValues: [that, id, request],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphModuleCallConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_module_call",
+        argNames: ["that", "id", "request"],
+      );
+
+  @override
+  Future<bool> crateApiGraphSynapseGraphModuleHasData({
+    required SynapseGraph that,
+    required String id,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 36,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphModuleHasDataConstMeta,
+        argValues: [that, id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphModuleHasDataConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_module_has_data",
+        argNames: ["that", "id"],
+      );
+
+  @override
+  Future<List<ModuleDto>> crateApiGraphSynapseGraphModules({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 37,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_module_dto,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphModulesConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphModulesConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_modules",
+        argNames: ["that"],
       );
 
   @override
@@ -1138,7 +1945,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1169,7 +1976,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1205,7 +2012,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1243,7 +2050,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1281,7 +2088,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1319,7 +2126,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1357,7 +2164,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1376,6 +2183,120 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "SynapseGraph_page_by_title",
         argNames: ["that", "title"],
+      );
+
+  @override
+  Future<PageStructure> crateApiGraphSynapseGraphPageStructure({
+    required SynapseGraph that,
+    required String pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 45,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_structure,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphPageStructureConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphPageStructureConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_page_structure",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
+  Future<List<PageBrief>> crateApiGraphSynapseGraphPagesWithTag({
+    required SynapseGraph that,
+    required String tag,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(tag, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 46,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_page_brief,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphPagesWithTagConstMeta,
+        argValues: [that, tag],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphPagesWithTagConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_pages_with_tag",
+        argNames: ["that", "tag"],
+      );
+
+  @override
+  Future<int> crateApiGraphSynapseGraphPurgePages({
+    required SynapseGraph that,
+    required List<String> ids,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_list_String(ids, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 47,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphPurgePagesConstMeta,
+        argValues: [that, ids],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphPurgePagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_purge_pages",
+        argNames: ["that", "ids"],
       );
 
   @override
@@ -1399,7 +2320,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 48,
             port: port_,
           );
         },
@@ -1439,7 +2360,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 49,
             port: port_,
           );
         },
@@ -1479,7 +2400,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 50,
             port: port_,
           );
         },
@@ -1519,7 +2440,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 51,
             port: port_,
           );
         },
@@ -1557,7 +2478,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 52,
             port: port_,
           );
         },
@@ -1579,6 +2500,162 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiGraphSynapseGraphRemoveFromHub({
+    required SynapseGraph that,
+    required String pageId,
+    required String hubId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_String(hubId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 53,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRemoveFromHubConstMeta,
+        argValues: [that, pageId, hubId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRemoveFromHubConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_remove_from_hub",
+        argNames: ["that", "pageId", "hubId"],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphRemovePageTag({
+    required SynapseGraph that,
+    required String pageId,
+    required String tag,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_String(tag, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 54,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRemovePageTagConstMeta,
+        argValues: [that, pageId, tag],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRemovePageTagConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_remove_page_tag",
+        argNames: ["that", "pageId", "tag"],
+      );
+
+  @override
+  Future<int> crateApiGraphSynapseGraphRemoveTag({
+    required SynapseGraph that,
+    required String name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 55,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRemoveTagConstMeta,
+        argValues: [that, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRemoveTagConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_remove_tag",
+        argNames: ["that", "name"],
+      );
+
+  @override
+  Future<int> crateApiGraphSynapseGraphRemoveType({
+    required SynapseGraph that,
+    required String name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 56,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRemoveTypeConstMeta,
+        argValues: [that, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRemoveTypeConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_remove_type",
+        argNames: ["that", "name"],
+      );
+
+  @override
   Future<PageDto> crateApiGraphSynapseGraphRenamePage({
     required SynapseGraph that,
     required String id,
@@ -1597,7 +2674,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 57,
             port: port_,
           );
         },
@@ -1619,6 +2696,86 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<int> crateApiGraphSynapseGraphRenameTag({
+    required SynapseGraph that,
+    required String old,
+    required String new_,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(old, serializer);
+          sse_encode_String(new_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 58,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRenameTagConstMeta,
+        argValues: [that, old, new_],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRenameTagConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_rename_tag",
+        argNames: ["that", "old", "new_"],
+      );
+
+  @override
+  Future<int> crateApiGraphSynapseGraphRenameType({
+    required SynapseGraph that,
+    required String old,
+    required String new_,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(old, serializer);
+          sse_encode_String(new_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 59,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRenameTypeConstMeta,
+        argValues: [that, old, new_],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRenameTypeConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_rename_type",
+        argNames: ["that", "old", "new_"],
+      );
+
+  @override
   Future<List<BlockHit>> crateApiGraphSynapseGraphSearchBlocks({
     required SynapseGraph that,
     required String query,
@@ -1637,7 +2794,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 60,
             port: port_,
           );
         },
@@ -1677,7 +2834,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 61,
             port: port_,
           );
         },
@@ -1717,7 +2874,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 62,
             port: port_,
           );
         },
@@ -1739,6 +2896,280 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<PageDto> crateApiGraphSynapseGraphSetHubDescription({
+    required SynapseGraph that,
+    required String hubId,
+    required String description,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(hubId, serializer);
+          sse_encode_String(description, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 63,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetHubDescriptionConstMeta,
+        argValues: [that, hubId, description],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetHubDescriptionConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_hub_description",
+        argNames: ["that", "hubId", "description"],
+      );
+
+  @override
+  Future<void> crateApiGraphSynapseGraphSetModuleEnabled({
+    required SynapseGraph that,
+    required String id,
+    required bool enabled,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          sse_encode_bool(enabled, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 64,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetModuleEnabledConstMeta,
+        argValues: [that, id, enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetModuleEnabledConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_module_enabled",
+        argNames: ["that", "id", "enabled"],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphSetPageTags({
+    required SynapseGraph that,
+    required String pageId,
+    required List<String> tags,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_list_String(tags, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 65,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetPageTagsConstMeta,
+        argValues: [that, pageId, tags],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetPageTagsConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_page_tags",
+        argNames: ["that", "pageId", "tags"],
+      );
+
+  @override
+  Future<PageDto> crateApiGraphSynapseGraphSetPageType({
+    required SynapseGraph that,
+    required String pageId,
+    String? pageType,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_opt_String(pageType, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 66,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetPageTypeConstMeta,
+        argValues: [that, pageId, pageType],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetPageTypeConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_page_type",
+        argNames: ["that", "pageId", "pageType"],
+      );
+
+  @override
+  Future<void> crateApiGraphSynapseGraphSetTypeIcon({
+    required SynapseGraph that,
+    required String name,
+    String? icon,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(name, serializer);
+          sse_encode_opt_String(icon, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 67,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetTypeIconConstMeta,
+        argValues: [that, name, icon],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetTypeIconConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_type_icon",
+        argNames: ["that", "name", "icon"],
+      );
+
+  @override
+  Future<void> crateApiGraphSynapseGraphStopModule({
+    required SynapseGraph that,
+    required String id,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 68,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphStopModuleConstMeta,
+        argValues: [that, id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphStopModuleConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_stop_module",
+        argNames: ["that", "id"],
+      );
+
+  @override
+  Future<List<TagDto>> crateApiGraphSynapseGraphTagCatalog({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 69,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_tag_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphTagCatalogConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphTagCatalogConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_tag_catalog",
+        argNames: ["that"],
+      );
+
+  @override
   Future<TimelineDto> crateApiGraphSynapseGraphTimeline({
     required SynapseGraph that,
     required String from,
@@ -1757,7 +3188,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 70,
             port: port_,
           );
         },
@@ -1788,7 +3219,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1803,6 +3234,82 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiGraphSynapseGraphTodayConstMeta =>
       const TaskConstMeta(debugName: "SynapseGraph_today", argNames: ["that"]);
+
+  @override
+  Future<List<TagDto>> crateApiGraphSynapseGraphTypeCatalog({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 72,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_tag_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphTypeCatalogConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphTypeCatalogConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_type_catalog",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateApiGraphSynapseGraphUninstallModule({
+    required SynapseGraph that,
+    required String id,
+    required bool deleteData,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          sse_encode_bool(deleteData, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 73,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphUninstallModuleConstMeta,
+        argValues: [that, id, deleteData],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphUninstallModuleConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_uninstall_module",
+        argNames: ["that", "id", "deleteData"],
+      );
 
   @override
   Future<void> crateApiGraphSynapseGraphUpdateBlock({
@@ -1823,7 +3330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 74,
             port: port_,
           );
         },
@@ -1944,13 +3451,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BacklinkGroup dco_decode_backlink_group(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return BacklinkGroup(
       pageId: dco_decode_String(arr[0]),
       pageTitle: dco_decode_String(arr[1]),
       isJournal: dco_decode_bool(arr[2]),
-      blocks: dco_decode_list_block_dto(arr[3]),
+      pageType: dco_decode_opt_String(arr[3]),
+      blocks: dco_decode_list_block_dto(arr[4]),
     );
   }
 
@@ -1974,12 +3482,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BlockHit dco_decode_block_hit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return BlockHit(
       id: dco_decode_String(arr[0]),
       content: dco_decode_String(arr[1]),
-      pageTitle: dco_decode_String(arr[2]),
+      pageId: dco_decode_String(arr[2]),
+      pageTitle: dco_decode_String(arr[3]),
     );
   }
 
@@ -2065,8 +3574,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GraphNode dco_decode_graph_node(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return GraphNode(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -2077,6 +3586,55 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       backlinks: dco_decode_u_32(arr[6]),
       cluster: dco_decode_u_32(arr[7]),
       primaryTag: dco_decode_opt_box_autoadd_u_32(arr[8]),
+      isHub: dco_decode_bool(arr[9]),
+      homeHub: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      tags: dco_decode_list_String(arr[11]),
+      isTag: dco_decode_bool(arr[12]),
+      pageType: dco_decode_opt_String(arr[13]),
+    );
+  }
+
+  @protected
+  HubDto dco_decode_hub_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return HubDto(
+      id: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      description: dco_decode_String(arr[2]),
+      depth: dco_decode_u_32(arr[3]),
+      members: dco_decode_list_page_brief(arr[4]),
+      subHubs: dco_decode_list_String(arr[5]),
+    );
+  }
+
+  @protected
+  HubPreviewDto dco_decode_hub_preview_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return HubPreviewDto(
+      suggestedTitle: dco_decode_String(arr[0]),
+      suggestedDescription: dco_decode_String(arr[1]),
+      members: dco_decode_list_page_brief(arr[2]),
+      proseBlocks: dco_decode_u_32(arr[3]),
+      blocks: dco_decode_u_32(arr[4]),
+      suggestedNoteTitle: dco_decode_String(arr[5]),
+    );
+  }
+
+  @protected
+  HubsDto dco_decode_hubs_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return HubsDto(
+      hubs: dco_decode_list_hub_dto(arr[0]),
+      roots: dco_decode_list_String(arr[1]),
     );
   }
 
@@ -2101,6 +3659,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return LayoutFrame(
       positions: dco_decode_list_prim_f_32_strict(arr[0]),
       alpha: dco_decode_f_32(arr[1]),
+    );
+  }
+
+  @protected
+  LegacyCandidate dco_decode_legacy_candidate(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return LegacyCandidate(
+      id: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      reason: dco_decode_String(arr[2]),
+      blocks: dco_decode_u_32(arr[3]),
+      preselected: dco_decode_bool(arr[4]),
     );
   }
 
@@ -2138,6 +3711,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<GraphNode> dco_decode_list_graph_node(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_graph_node).toList();
+  }
+
+  @protected
+  List<HubDto> dco_decode_list_hub_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_hub_dto).toList();
+  }
+
+  @protected
+  List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_legacy_candidate).toList();
+  }
+
+  @protected
+  List<ModuleDto> dco_decode_list_module_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_module_dto).toList();
+  }
+
+  @protected
+  List<ModuleViewDto> dco_decode_list_module_view_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_module_view_dto).toList();
+  }
+
+  @protected
+  List<NamespaceEntry> dco_decode_list_namespace_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_namespace_entry).toList();
   }
 
   @protected
@@ -2201,6 +3804,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TagDto> dco_decode_list_tag_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tag_dto).toList();
+  }
+
+  @protected
   List<TimelineDayDto> dco_decode_list_timeline_day_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_timeline_day_dto).toList();
@@ -2210,6 +3819,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<TitleHit> dco_decode_list_title_hit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_title_hit).toList();
+  }
+
+  @protected
+  ModuleDto dco_decode_module_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    return ModuleDto(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      version: dco_decode_String(arr[2]),
+      description: dco_decode_String(arr[3]),
+      author: dco_decode_String(arr[4]),
+      permissions: dco_decode_list_String(arr[5]),
+      views: dco_decode_list_module_view_dto(arr[6]),
+      macros: dco_decode_list_String(arr[7]),
+      tickSeconds: dco_decode_opt_box_autoadd_u_32(arr[8]),
+      enabled: dco_decode_bool(arr[9]),
+      size: dco_decode_u_64(arr[10]),
+    );
+  }
+
+  @protected
+  ModuleViewDto dco_decode_module_view_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ModuleViewDto(
+      id: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      icon: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  NamespaceEntry dco_decode_namespace_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return NamespaceEntry(
+      title: dco_decode_String(arr[0]),
+      id: dco_decode_opt_String(arr[1]),
+    );
   }
 
   @protected
@@ -2246,12 +3901,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PageBrief dco_decode_page_brief(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return PageBrief(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
       isJournal: dco_decode_bool(arr[2]),
+      isHub: dco_decode_bool(arr[3]),
+      pageType: dco_decode_opt_String(arr[4]),
     );
   }
 
@@ -2274,8 +3931,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PageDto dco_decode_page_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return PageDto(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -2283,6 +3940,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       originJournal: dco_decode_opt_String(arr[3]),
       createdAt: dco_decode_i_64(arr[4]),
       updatedAt: dco_decode_i_64(arr[5]),
+      isHub: dco_decode_bool(arr[6]),
+      description: dco_decode_String(arr[7]),
+      tags: dco_decode_list_String(arr[8]),
+      pageType: dco_decode_opt_String(arr[9]),
+    );
+  }
+
+  @protected
+  PageStructure dco_decode_page_structure(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PageStructure(
+      isHub: dco_decode_bool(arr[0]),
+      description: dco_decode_String(arr[1]),
+      members: dco_decode_list_page_brief(arr[2]),
+      inHubs: dco_decode_list_page_brief(arr[3]),
+      nsPath: dco_decode_list_namespace_entry(arr[4]),
+      nsChildren: dco_decode_list_namespace_entry(arr[5]),
     );
   }
 
@@ -2327,6 +4004,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TagDto dco_decode_tag_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return TagDto(
+      name: dco_decode_String(arr[0]),
+      count: dco_decode_u_32(arr[1]),
+      suggested: dco_decode_bool(arr[2]),
+      icon: dco_decode_opt_String(arr[3]),
+      explicit: dco_decode_u_32(arr[4]),
+      typed: dco_decode_u_32(arr[5]),
+      fromHub: dco_decode_u_32(arr[6]),
+    );
+  }
+
+  @protected
   TimelineDayDto dco_decode_timeline_day_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2356,12 +4050,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TitleHit dco_decode_title_hit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return TitleHit(
       pageId: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
       isAlias: dco_decode_bool(arr[2]),
+      pageType: dco_decode_opt_String(arr[3]),
     );
   }
 
@@ -2502,11 +4197,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_pageId = sse_decode_String(deserializer);
     var var_pageTitle = sse_decode_String(deserializer);
     var var_isJournal = sse_decode_bool(deserializer);
+    var var_pageType = sse_decode_opt_String(deserializer);
     var var_blocks = sse_decode_list_block_dto(deserializer);
     return BacklinkGroup(
       pageId: var_pageId,
       pageTitle: var_pageTitle,
       isJournal: var_isJournal,
+      pageType: var_pageType,
       blocks: var_blocks,
     );
   }
@@ -2535,8 +4232,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_content = sse_decode_String(deserializer);
+    var var_pageId = sse_decode_String(deserializer);
     var var_pageTitle = sse_decode_String(deserializer);
-    return BlockHit(id: var_id, content: var_content, pageTitle: var_pageTitle);
+    return BlockHit(
+      id: var_id,
+      content: var_content,
+      pageId: var_pageId,
+      pageTitle: var_pageTitle,
+    );
   }
 
   @protected
@@ -2631,6 +4334,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_backlinks = sse_decode_u_32(deserializer);
     var var_cluster = sse_decode_u_32(deserializer);
     var var_primaryTag = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_isHub = sse_decode_bool(deserializer);
+    var var_homeHub = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_tags = sse_decode_list_String(deserializer);
+    var var_isTag = sse_decode_bool(deserializer);
+    var var_pageType = sse_decode_opt_String(deserializer);
     return GraphNode(
       id: var_id,
       title: var_title,
@@ -2641,7 +4349,58 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       backlinks: var_backlinks,
       cluster: var_cluster,
       primaryTag: var_primaryTag,
+      isHub: var_isHub,
+      homeHub: var_homeHub,
+      tags: var_tags,
+      isTag: var_isTag,
+      pageType: var_pageType,
     );
+  }
+
+  @protected
+  HubDto sse_decode_hub_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_description = sse_decode_String(deserializer);
+    var var_depth = sse_decode_u_32(deserializer);
+    var var_members = sse_decode_list_page_brief(deserializer);
+    var var_subHubs = sse_decode_list_String(deserializer);
+    return HubDto(
+      id: var_id,
+      title: var_title,
+      description: var_description,
+      depth: var_depth,
+      members: var_members,
+      subHubs: var_subHubs,
+    );
+  }
+
+  @protected
+  HubPreviewDto sse_decode_hub_preview_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_suggestedTitle = sse_decode_String(deserializer);
+    var var_suggestedDescription = sse_decode_String(deserializer);
+    var var_members = sse_decode_list_page_brief(deserializer);
+    var var_proseBlocks = sse_decode_u_32(deserializer);
+    var var_blocks = sse_decode_u_32(deserializer);
+    var var_suggestedNoteTitle = sse_decode_String(deserializer);
+    return HubPreviewDto(
+      suggestedTitle: var_suggestedTitle,
+      suggestedDescription: var_suggestedDescription,
+      members: var_members,
+      proseBlocks: var_proseBlocks,
+      blocks: var_blocks,
+      suggestedNoteTitle: var_suggestedNoteTitle,
+    );
+  }
+
+  @protected
+  HubsDto sse_decode_hubs_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_hubs = sse_decode_list_hub_dto(deserializer);
+    var var_roots = sse_decode_list_String(deserializer);
+    return HubsDto(hubs: var_hubs, roots: var_roots);
   }
 
   @protected
@@ -2662,6 +4421,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_positions = sse_decode_list_prim_f_32_strict(deserializer);
     var var_alpha = sse_decode_f_32(deserializer);
     return LayoutFrame(positions: var_positions, alpha: var_alpha);
+  }
+
+  @protected
+  LegacyCandidate sse_decode_legacy_candidate(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_reason = sse_decode_String(deserializer);
+    var var_blocks = sse_decode_u_32(deserializer);
+    var var_preselected = sse_decode_bool(deserializer);
+    return LegacyCandidate(
+      id: var_id,
+      title: var_title,
+      reason: var_reason,
+      blocks: var_blocks,
+      preselected: var_preselected,
+    );
   }
 
   @protected
@@ -2734,6 +4510,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <GraphNode>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_graph_node(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<HubDto> sse_decode_list_hub_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HubDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_hub_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<LegacyCandidate> sse_decode_list_legacy_candidate(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <LegacyCandidate>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_legacy_candidate(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ModuleDto> sse_decode_list_module_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ModuleDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_module_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ModuleViewDto> sse_decode_list_module_view_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ModuleViewDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_module_view_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<NamespaceEntry> sse_decode_list_namespace_entry(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <NamespaceEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_namespace_entry(deserializer));
     }
     return ans_;
   }
@@ -2829,6 +4671,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TagDto> sse_decode_list_tag_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TagDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tag_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<TimelineDayDto> sse_decode_list_timeline_day_dto(
     SseDeserializer deserializer,
   ) {
@@ -2852,6 +4706,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ans_.add(sse_decode_title_hit(deserializer));
     }
     return ans_;
+  }
+
+  @protected
+  ModuleDto sse_decode_module_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_version = sse_decode_String(deserializer);
+    var var_description = sse_decode_String(deserializer);
+    var var_author = sse_decode_String(deserializer);
+    var var_permissions = sse_decode_list_String(deserializer);
+    var var_views = sse_decode_list_module_view_dto(deserializer);
+    var var_macros = sse_decode_list_String(deserializer);
+    var var_tickSeconds = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_enabled = sse_decode_bool(deserializer);
+    var var_size = sse_decode_u_64(deserializer);
+    return ModuleDto(
+      id: var_id,
+      name: var_name,
+      version: var_version,
+      description: var_description,
+      author: var_author,
+      permissions: var_permissions,
+      views: var_views,
+      macros: var_macros,
+      tickSeconds: var_tickSeconds,
+      enabled: var_enabled,
+      size: var_size,
+    );
+  }
+
+  @protected
+  ModuleViewDto sse_decode_module_view_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_icon = sse_decode_opt_String(deserializer);
+    return ModuleViewDto(id: var_id, title: var_title, icon: var_icon);
+  }
+
+  @protected
+  NamespaceEntry sse_decode_namespace_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_title = sse_decode_String(deserializer);
+    var var_id = sse_decode_opt_String(deserializer);
+    return NamespaceEntry(title: var_title, id: var_id);
   }
 
   @protected
@@ -2919,7 +4819,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_title = sse_decode_String(deserializer);
     var var_isJournal = sse_decode_bool(deserializer);
-    return PageBrief(id: var_id, title: var_title, isJournal: var_isJournal);
+    var var_isHub = sse_decode_bool(deserializer);
+    var var_pageType = sse_decode_opt_String(deserializer);
+    return PageBrief(
+      id: var_id,
+      title: var_title,
+      isJournal: var_isJournal,
+      isHub: var_isHub,
+      pageType: var_pageType,
+    );
   }
 
   @protected
@@ -2948,6 +4856,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_originJournal = sse_decode_opt_String(deserializer);
     var var_createdAt = sse_decode_i_64(deserializer);
     var var_updatedAt = sse_decode_i_64(deserializer);
+    var var_isHub = sse_decode_bool(deserializer);
+    var var_description = sse_decode_String(deserializer);
+    var var_tags = sse_decode_list_String(deserializer);
+    var var_pageType = sse_decode_opt_String(deserializer);
     return PageDto(
       id: var_id,
       title: var_title,
@@ -2955,6 +4867,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       originJournal: var_originJournal,
       createdAt: var_createdAt,
       updatedAt: var_updatedAt,
+      isHub: var_isHub,
+      description: var_description,
+      tags: var_tags,
+      pageType: var_pageType,
+    );
+  }
+
+  @protected
+  PageStructure sse_decode_page_structure(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_isHub = sse_decode_bool(deserializer);
+    var var_description = sse_decode_String(deserializer);
+    var var_members = sse_decode_list_page_brief(deserializer);
+    var var_inHubs = sse_decode_list_page_brief(deserializer);
+    var var_nsPath = sse_decode_list_namespace_entry(deserializer);
+    var var_nsChildren = sse_decode_list_namespace_entry(deserializer);
+    return PageStructure(
+      isHub: var_isHub,
+      description: var_description,
+      members: var_members,
+      inHubs: var_inHubs,
+      nsPath: var_nsPath,
+      nsChildren: var_nsChildren,
     );
   }
 
@@ -2992,6 +4927,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TagDto sse_decode_tag_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_count = sse_decode_u_32(deserializer);
+    var var_suggested = sse_decode_bool(deserializer);
+    var var_icon = sse_decode_opt_String(deserializer);
+    var var_explicit = sse_decode_u_32(deserializer);
+    var var_typed = sse_decode_u_32(deserializer);
+    var var_fromHub = sse_decode_u_32(deserializer);
+    return TagDto(
+      name: var_name,
+      count: var_count,
+      suggested: var_suggested,
+      icon: var_icon,
+      explicit: var_explicit,
+      typed: var_typed,
+      fromHub: var_fromHub,
+    );
+  }
+
+  @protected
   TimelineDayDto sse_decode_timeline_day_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_date = sse_decode_String(deserializer);
@@ -3020,7 +4976,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_pageId = sse_decode_String(deserializer);
     var var_title = sse_decode_String(deserializer);
     var var_isAlias = sse_decode_bool(deserializer);
-    return TitleHit(pageId: var_pageId, title: var_title, isAlias: var_isAlias);
+    var var_pageType = sse_decode_opt_String(deserializer);
+    return TitleHit(
+      pageId: var_pageId,
+      title: var_title,
+      isAlias: var_isAlias,
+      pageType: var_pageType,
+    );
   }
 
   @protected
@@ -3160,6 +5122,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.pageId, serializer);
     sse_encode_String(self.pageTitle, serializer);
     sse_encode_bool(self.isJournal, serializer);
+    sse_encode_opt_String(self.pageType, serializer);
     sse_encode_list_block_dto(self.blocks, serializer);
   }
 
@@ -3179,6 +5142,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.content, serializer);
+    sse_encode_String(self.pageId, serializer);
     sse_encode_String(self.pageTitle, serializer);
   }
 
@@ -3263,6 +5227,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.backlinks, serializer);
     sse_encode_u_32(self.cluster, serializer);
     sse_encode_opt_box_autoadd_u_32(self.primaryTag, serializer);
+    sse_encode_bool(self.isHub, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.homeHub, serializer);
+    sse_encode_list_String(self.tags, serializer);
+    sse_encode_bool(self.isTag, serializer);
+    sse_encode_opt_String(self.pageType, serializer);
+  }
+
+  @protected
+  void sse_encode_hub_dto(HubDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.description, serializer);
+    sse_encode_u_32(self.depth, serializer);
+    sse_encode_list_page_brief(self.members, serializer);
+    sse_encode_list_String(self.subHubs, serializer);
+  }
+
+  @protected
+  void sse_encode_hub_preview_dto(
+    HubPreviewDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.suggestedTitle, serializer);
+    sse_encode_String(self.suggestedDescription, serializer);
+    sse_encode_list_page_brief(self.members, serializer);
+    sse_encode_u_32(self.proseBlocks, serializer);
+    sse_encode_u_32(self.blocks, serializer);
+    sse_encode_String(self.suggestedNoteTitle, serializer);
+  }
+
+  @protected
+  void sse_encode_hubs_dto(HubsDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_hub_dto(self.hubs, serializer);
+    sse_encode_list_String(self.roots, serializer);
   }
 
   @protected
@@ -3282,6 +5283,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_f_32_strict(self.positions, serializer);
     sse_encode_f_32(self.alpha, serializer);
+  }
+
+  @protected
+  void sse_encode_legacy_candidate(
+    LegacyCandidate self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.reason, serializer);
+    sse_encode_u_32(self.blocks, serializer);
+    sse_encode_bool(self.preselected, serializer);
   }
 
   @protected
@@ -3347,6 +5361,63 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_graph_node(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_hub_dto(List<HubDto> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_hub_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_legacy_candidate(
+    List<LegacyCandidate> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_legacy_candidate(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_module_dto(
+    List<ModuleDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_module_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_module_view_dto(
+    List<ModuleViewDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_module_view_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_namespace_entry(
+    List<NamespaceEntry> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_namespace_entry(item, serializer);
     }
   }
 
@@ -3462,6 +5533,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_tag_dto(List<TagDto> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tag_dto(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_timeline_day_dto(
     List<TimelineDayDto> self,
     SseSerializer serializer,
@@ -3483,6 +5563,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     for (final item in self) {
       sse_encode_title_hit(item, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_module_dto(ModuleDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.version, serializer);
+    sse_encode_String(self.description, serializer);
+    sse_encode_String(self.author, serializer);
+    sse_encode_list_String(self.permissions, serializer);
+    sse_encode_list_module_view_dto(self.views, serializer);
+    sse_encode_list_String(self.macros, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.tickSeconds, serializer);
+    sse_encode_bool(self.enabled, serializer);
+    sse_encode_u_64(self.size, serializer);
+  }
+
+  @protected
+  void sse_encode_module_view_dto(
+    ModuleViewDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_opt_String(self.icon, serializer);
+  }
+
+  @protected
+  void sse_encode_namespace_entry(
+    NamespaceEntry self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.title, serializer);
+    sse_encode_opt_String(self.id, serializer);
   }
 
   @protected
@@ -3550,6 +5667,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_bool(self.isJournal, serializer);
+    sse_encode_bool(self.isHub, serializer);
+    sse_encode_opt_String(self.pageType, serializer);
   }
 
   @protected
@@ -3571,6 +5690,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.originJournal, serializer);
     sse_encode_i_64(self.createdAt, serializer);
     sse_encode_i_64(self.updatedAt, serializer);
+    sse_encode_bool(self.isHub, serializer);
+    sse_encode_String(self.description, serializer);
+    sse_encode_list_String(self.tags, serializer);
+    sse_encode_opt_String(self.pageType, serializer);
+  }
+
+  @protected
+  void sse_encode_page_structure(PageStructure self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.isHub, serializer);
+    sse_encode_String(self.description, serializer);
+    sse_encode_list_page_brief(self.members, serializer);
+    sse_encode_list_page_brief(self.inHubs, serializer);
+    sse_encode_list_namespace_entry(self.nsPath, serializer);
+    sse_encode_list_namespace_entry(self.nsChildren, serializer);
   }
 
   @protected
@@ -3604,6 +5738,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_tag_dto(TagDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_32(self.count, serializer);
+    sse_encode_bool(self.suggested, serializer);
+    sse_encode_opt_String(self.icon, serializer);
+    sse_encode_u_32(self.explicit, serializer);
+    sse_encode_u_32(self.typed, serializer);
+    sse_encode_u_32(self.fromHub, serializer);
+  }
+
+  @protected
   void sse_encode_timeline_day_dto(
     TimelineDayDto self,
     SseSerializer serializer,
@@ -3628,6 +5774,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.pageId, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_bool(self.isAlias, serializer);
+    sse_encode_opt_String(self.pageType, serializer);
   }
 
   @protected
@@ -3730,6 +5877,22 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
         alias: alias,
       );
 
+  Future<PageDto> addPageTag({required String pageId, required String tag}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphAddPageTag(
+        that: this,
+        pageId: pageId,
+        tag: tag,
+      );
+
+  /// Puts a page in a hub (no-op when it already is). Fails for journals, non-hub targets,
+  /// the hub itself and memberships that would create a cycle.
+  Future<void> addToHub({required String pageId, required String hubId}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphAddToHub(
+        that: this,
+        pageId: pageId,
+        hubId: hubId,
+      );
+
   Future<List<String>> aliases({required String pageId}) => RustLib.instance.api
       .crateApiGraphSynapseGraphAliases(that: this, pageId: pageId);
 
@@ -3746,6 +5909,54 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   /// Target of a `((block ref))`.
   Future<BlockRefDto?> blockRef({required String id}) => RustLib.instance.api
       .crateApiGraphSynapseGraphBlockRef(that: this, id: id);
+
+  /// Turns a note into a hub in one transaction: renames it to `title` (links rewritten),
+  /// moves its outline to a new note `keep_outline_as` (or deletes it when `None`; a blank title is an error), sets the
+  /// description and adds `member_ids` (invalid members are skipped).
+  Future<PageDto> convertToHub({
+    required String pageId,
+    required String title,
+    required String description,
+    required List<String> memberIds,
+    String? keepOutlineAs,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphConvertToHub(
+    that: this,
+    pageId: pageId,
+    title: title,
+    description: description,
+    memberIds: memberIds,
+    keepOutlineAs: keepOutlineAs,
+  );
+
+  /// Turns a hub back into a note: description, then one `[[Member]]` block per member.
+  Future<PageDto> convertToNote({required String pageId}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphConvertToNote(that: this, pageId: pageId);
+
+  /// Creates an empty hub. Fails when the title is taken.
+  Future<PageDto> createHub({
+    required String title,
+    required String description,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphCreateHub(
+    that: this,
+    title: title,
+    description: description,
+  );
+
+  /// Creates a note in the hub, starting from a copy of the hub's template.
+  Future<PageDto> createPageFromTemplate({
+    required String hubId,
+    required String title,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphCreatePageFromTemplate(
+    that: this,
+    hubId: hubId,
+    title: title,
+  );
+
+  /// Adds a type to the vocabulary even if no page uses it; returns its spelling.
+  Future<String> createType({required String name}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphCreateType(that: this, name: name);
 
   /// Deletes a block and its subtree.
   Future<List<BlockDto>> deleteBlock({required String id}) => RustLib
@@ -3764,6 +5975,22 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   Future<GraphData> graphData() =>
       RustLib.instance.api.crateApiGraphSynapseGraphGraphData(that: this);
 
+  /// Defaults for converting a note into a hub.
+  Future<HubPreviewDto> hubConversionPreview({required String pageId}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphHubConversionPreview(
+        that: this,
+        pageId: pageId,
+      );
+
+  /// Id of the hub's template page (created empty when missing). Open it like any note to
+  /// edit the outline new notes of the hub start from.
+  Future<String> hubTemplate({required String hubId}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphHubTemplate(that: this, hubId: hubId);
+
+  /// Every hub with its members, and the root hubs.
+  Future<HubsDto> hubs() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphHubs(that: this);
+
   /// Tab: the block becomes the last child of its previous sibling (no-op for a first child).
   Future<List<BlockDto>> indentBlock({required String id}) => RustLib
       .instance
@@ -3779,6 +6006,22 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     pageId: pageId,
     place: place,
     content: content,
+  );
+
+  /// Reads and validates a module file without installing it (for the consent dialog).
+  Future<ModuleDto> inspectModule({required List<int> wasm}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphInspectModule(that: this, wasm: wasm);
+
+  /// Installs or updates a module; `granted` must list every permission it asks for.
+  Future<ModuleDto> installModule({
+    required List<int> wasm,
+    required List<String> granted,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphInstallModule(
+    that: this,
+    wasm: wasm,
+    granted: granted,
   );
 
   /// The journal of `date` (created if missing).
@@ -3798,6 +6041,14 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
         before: before,
         limit: limit,
       );
+
+  /// Pages worth cleaning up: leftovers of Logseq (its built-ins and pages with
+  /// `type:: system`) and empty pages (no text in any block, not a hub, no type, tags or
+  /// description), journals included except today's. Of the Logseq ones only the organisational files (`contents`, `card`,
+  /// `favorites`, `hls__*`) and empty pages are preselected, and never a hub: a built-in
+  /// title such as `todo` may hold real content. Empty pages are all preselected.
+  Future<List<LegacyCandidate>> legacyCandidates() => RustLib.instance.api
+      .crateApiGraphSynapseGraphLegacyCandidates(that: this);
 
   /// Pages ordered by last update, most recent first.
   Future<List<PageDto>> listPages({
@@ -3823,6 +6074,23 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     into: into,
   );
 
+  /// Sends a JSON request to a module and returns its JSON response.
+  Future<String> moduleCall({required String id, required String request}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphModuleCall(
+        that: this,
+        id: id,
+        request: request,
+      );
+
+  /// Whether the graph already holds data for module `id` (a module installed under that id
+  /// can read it; the consent dialog warns about it).
+  Future<bool> moduleHasData({required String id}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphModuleHasData(that: this, id: id);
+
+  /// Installed modules, by name.
+  Future<List<ModuleDto>> modules() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphModules(that: this);
+
   /// Moves a block with its subtree (drag and drop), possibly to another page.
   Future<List<BlockDto>> moveBlock({
     required String id,
@@ -3841,7 +6109,7 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
       .crateApiGraphSynapseGraphOpenPage(that: this, title: title);
 
   /// Shift-Tab: the block moves right after its parent, adopting its following siblings as
-  /// children so it keeps its visual place (Logseq's default outdenting).
+  /// children so it keeps its visual place (direct outdenting).
   Future<List<BlockDto>> outdentBlock({required String id}) => RustLib
       .instance
       .api
@@ -3859,6 +6127,22 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   /// Page by title or alias, without creating it.
   Future<PageData?> pageByTitle({required String title}) => RustLib.instance.api
       .crateApiGraphSynapseGraphPageByTitle(that: this, title: title);
+
+  /// Hub and namespace context of a page.
+  Future<PageStructure> pageStructure({required String pageId}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphPageStructure(that: this, pageId: pageId);
+
+  /// Pages carrying a tag (listed or via their type), most recently updated first.
+  Future<List<PageBrief>> pagesWithTag({required String tag}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphPagesWithTag(that: this, tag: tag);
+
+  /// Deletes pages and their blocks in one transaction. Returns how many existed.
+  Future<int> purgePages({required List<String> ids}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphPurgePages(that: this, ids: ids);
 
   /// Stores in-memory bytes (clipboard, Android content URIs).
   Future<AssetDto> putAssetBytes({
@@ -3899,12 +6183,51 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   Future<void> removeAlias({required String alias}) => RustLib.instance.api
       .crateApiGraphSynapseGraphRemoveAlias(that: this, alias: alias);
 
+  /// Takes a page out of a hub (no-op when it is not in it).
+  Future<void> removeFromHub({required String pageId, required String hubId}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphRemoveFromHub(
+        that: this,
+        pageId: pageId,
+        hubId: hubId,
+      );
+
+  Future<PageDto> removePageTag({
+    required String pageId,
+    required String tag,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphRemovePageTag(
+    that: this,
+    pageId: pageId,
+    tag: tag,
+  );
+
+  /// Removes the explicit tag from every page (types of that name stay); returns the number
+  /// of pages changed.
+  Future<int> removeTag({required String name}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphRemoveTag(that: this, name: name);
+
+  /// Deletes a type: its pages lose it and its icon is dropped; returns the pages changed.
+  Future<int> removeType({required String name}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphRemoveType(that: this, name: name);
+
   Future<PageDto> renamePage({required String id, required String newTitle}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphRenamePage(
         that: this,
         id: id,
         newTitle: newTitle,
       );
+
+  /// Renames a tag in the `tags` and `types` of every page carrying it; returns the number of
+  /// pages changed.
+  Future<int> renameTag({required String old, required String new_}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphRenameTag(that: this, old: old, new_: new_);
+
+  /// Renames a type (and same-name tags), keeping its icon; returns the pages changed.
+  Future<int> renameType({required String old, required String new_}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphRenameType(that: this, old: old, new_: new_);
 
   /// Blocks whose text contains `query` (for `((` autocomplete), most recent first.
   Future<List<BlockHit>> searchBlocks({
@@ -3934,6 +6257,56 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
         collapsed: collapsed,
       );
 
+  Future<PageDto> setHubDescription({
+    required String hubId,
+    required String description,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphSetHubDescription(
+    that: this,
+    hubId: hubId,
+    description: description,
+  );
+
+  Future<void> setModuleEnabled({required String id, required bool enabled}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphSetModuleEnabled(
+        that: this,
+        id: id,
+        enabled: enabled,
+      );
+
+  /// Replaces the tags of a page (names only, stored sorted). Journals and templates cannot
+  /// be tagged.
+  Future<PageDto> setPageTags({
+    required String pageId,
+    required List<String> tags,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphSetPageTags(
+    that: this,
+    pageId: pageId,
+    tags: tags,
+  );
+
+  /// Sets (or with `None` clears) the single type of a page. Journals and templates cannot be
+  /// typed.
+  Future<PageDto> setPageType({required String pageId, String? pageType}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphSetPageType(
+        that: this,
+        pageId: pageId,
+        pageType: pageType,
+      );
+
+  /// Sets (or with `None` clears) the emoji of a type, defining the type if needed.
+  Future<void> setTypeIcon({required String name, String? icon}) => RustLib
+      .instance
+      .api
+      .crateApiGraphSynapseGraphSetTypeIcon(that: this, name: name, icon: icon);
+
+  /// Stops a module's running instance (dropping its in-memory state).
+  Future<void> stopModule({required String id}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphStopModule(that: this, id: id);
+
+  /// Every tag in use (listed or implied by a type) with its number of pages, most used first.
+  Future<List<TagDto>> tagCatalog() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphTagCatalog(that: this);
+
   /// Timeline data for `[from, to]` (oldest first) with titles of every page it mentions.
   Future<TimelineDto> timeline({required String from, required String to}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphTimeline(
@@ -3945,6 +6318,22 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   /// Today's date (graph clock) as `YYYY-MM-DD`.
   String today() =>
       RustLib.instance.api.crateApiGraphSynapseGraphToday(that: this);
+
+  /// Types in use (most used first), then defined unused types, then the seeded suggestions
+  /// not used yet; each with its icon.
+  Future<List<TagDto>> typeCatalog() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphTypeCatalog(that: this);
+
+  /// Removes a module from this device; `delete_data` also deletes its synced data on every
+  /// device.
+  Future<void> uninstallModule({
+    required String id,
+    required bool deleteData,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphUninstallModule(
+    that: this,
+    id: id,
+    deleteData: deleteData,
+  );
 
   /// Replaces a block's Markdown (the debounced save while typing).
   Future<void> updateBlock({required String id, required String content}) =>

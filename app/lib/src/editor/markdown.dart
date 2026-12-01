@@ -65,6 +65,9 @@ class RenderContext {
     required this.onBlockRef,
     required this.onUrl,
     this.onToggleTodo,
+    this.onPageNewTab,
+    this.onBlockRefNewTab,
+    this.macro,
     this.maxWidth = 600,
   });
 
@@ -76,6 +79,13 @@ class RenderContext {
   final void Function(BlockRefDtoLike ref) onBlockRef;
   final void Function(String url) onUrl;
   final VoidCallback? onToggleTodo;
+
+  /// Middle-click on a page link or block ref.
+  final void Function(String title)? onPageNewTab;
+  final void Function(BlockRefDtoLike ref)? onBlockRefNewTab;
+
+  /// Widget for a `{{name args}}` macro a module renders; null leaves it as text.
+  final Widget? Function(String name, String args)? macro;
   final double maxWidth;
 }
 
@@ -86,14 +96,18 @@ class BlockRefDtoLike {
   final String pageId;
 }
 
+/// Characters a backslash can escape in a block (Markdown's ASCII punctuation).
+const escapable = r'\\`*_{}[]()#+-.!~=|<>:"';
+
 final _marker = RegExp(r'^(TODO|DOING|NOW|LATER|DONE|CANCELED|CANCELLED) ');
 final _heading = RegExp(r'^(#{1,6}) ');
 final _uuid = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
+final _macro = RegExp(r'^\s*([a-z0-9_-]+)(?:\s+([^{}]*))?$');
 final _property = RegExp(r'^([A-Za-z0-9_\-]+):: ?(.*)$');
 
-/// Renders Logseq-flavoured Markdown of one block into a single [InlineSpan] tree.
+/// Renders Synapse outline Markdown of one block into a single [InlineSpan] tree.
 class BlockRenderer {
   BlockRenderer(this.ctx);
 
@@ -245,6 +259,13 @@ class BlockRenderer {
 
     while (i < s.length) {
       final c = s[i];
+      // Backslash escape: `\*` shows a literal `*` and hides the backslash.
+      if (c == r'\' && i + 1 < s.length && escapable.contains(s[i + 1])) {
+        flush(i);
+        _text(s[i + 1], off + i + 1, style);
+        i = plain = i + 2;
+        continue;
+      }
       // `code`
       if (c == '`') {
         final j = s.indexOf('`', i + 1);
@@ -288,8 +309,28 @@ class BlockRenderer {
               fontWeight: FontWeight.w500,
             ),
             onTap: () => ctx.onPage(title),
+            onMiddle: ctx.onPageNewTab == null
+                ? null
+                : () => ctx.onPageNewTab!(title),
           );
           i = plain = close + 2;
+          continue;
+        }
+      }
+      // {{name args}}: a macro rendered by a module
+      if (ctx.macro != null && s.startsWith('{{', i)) {
+        final j = s.indexOf('}}', i + 2);
+        final m = j < 0 ? null : _macro.firstMatch(s.substring(i + 2, j));
+        final w = m == null ? null : ctx.macro!(m[1]!, (m[2] ?? '').trim());
+        if (w != null) {
+          flush(i);
+          _atomic(
+            WidgetSpan(alignment: PlaceholderAlignment.middle, child: w),
+            1,
+            off + i,
+            j + 2 - i,
+          );
+          i = plain = j + 2;
           continue;
         }
       }
@@ -466,11 +507,18 @@ class BlockRenderer {
     return null;
   }
 
-  void _text(String t, int s0, TextStyle style, {VoidCallback? onTap}) {
+  void _text(
+    String t,
+    int s0,
+    TextStyle style, {
+    VoidCallback? onTap,
+    VoidCallback? onMiddle,
+  }) {
     if (t.isEmpty) return;
     TapGestureRecognizer? rec;
     if (onTap != null) {
       rec = TapGestureRecognizer()..onTap = onTap;
+      if (onMiddle != null) rec.onTertiaryTapUp = (_) => onMiddle();
       _recognizers.add(rec);
     }
     _spans.add(
@@ -503,7 +551,9 @@ class BlockRenderer {
     TapGestureRecognizer? rec;
     if (ref != null) {
       rec = TapGestureRecognizer()
-        ..onTap = () => ctx.onBlockRef(BlockRefDtoLike(ref.id, ref.pageId));
+        ..onTap = (() => ctx.onBlockRef(BlockRefDtoLike(ref.id, ref.pageId)))
+        ..onTertiaryTapUp = (_) =>
+            ctx.onBlockRefNewTab?.call(BlockRefDtoLike(ref.id, ref.pageId));
       _recognizers.add(rec);
     }
     _spans.add(

@@ -19,6 +19,9 @@ pub struct CacheKey {
     seq: i64,
     synapses: i64,
     synapse_last: i64,
+    /// Sum of raw weights (micro-units): a re-fire within the same millisecond keeps count
+    /// and `last_fired` but changes the weight.
+    synapse_weight: i64,
     /// Synapse weights decay with time: rebuild at least hourly.
     hour: i64,
 }
@@ -47,15 +50,22 @@ impl SynapseGraph {
 }
 
 fn cache_key(g: &Graph) -> Result<CacheKey> {
-    let (synapses, synapse_last) = g.conn().query_row(
-        "SELECT count(*), coalesce(max(last_fired), 0) FROM synapses",
+    let (synapses, synapse_last, weight) = g.conn().query_row(
+        "SELECT count(*), coalesce(max(last_fired), 0), total(weight) FROM synapses",
         [],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        },
     )?;
     Ok(CacheKey {
         seq: g.last_seq()?,
         synapses,
         synapse_last,
+        synapse_weight: (weight * 1e6).round() as i64,
         hour: g.now_ms() / 3_600_000,
     })
 }
@@ -78,9 +88,20 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
     // Nodes.
     let mut nodes = Vec::new();
     let mut index: HashMap<String, u32> = HashMap::new();
+    let page_tags: HashMap<String, Vec<String>> = g
+        .all_page_tags()?
+        .into_iter()
+        .map(|(id, t)| (id.to_string(), t))
+        .collect();
+    let mut page_types: HashMap<String, String> = g
+        .all_page_types()?
+        .into_iter()
+        .map(|(id, t)| (id.to_string(), t))
+        .collect();
     {
         let mut st = conn.prepare(
             "SELECT id, title, journal_date, origin_journal, created_at FROM pages
+             WHERE kind != 'template'
              ORDER BY journal_date IS NOT NULL, created_at",
         )?;
         let rows = st.query_map([], |r| {
@@ -94,6 +115,8 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
         })?;
         for row in rows {
             let (id, title, journal_date, origin_journal, created_at) = row?;
+            let page_type = page_types.remove(&id);
+            let tags = page_tags.get(&id).cloned().unwrap_or_default();
             index.insert(id.clone(), nodes.len() as u32);
             nodes.push(GraphNode {
                 id,
@@ -105,6 +128,11 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
                 backlinks: 0,
                 cluster: 0,
                 primary_tag: None,
+                is_hub: false,
+                home_hub: None,
+                tags,
+                is_tag: false,
+                page_type,
             });
         }
     }
@@ -203,6 +231,22 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
         }
     }
 
+    // Hub membership (hub → member), cycles already broken by `structure()`.
+    let structure = g.structure()?;
+    for h in &structure.hubs {
+        let Some(&hi) = index.get(&h.page.to_string()) else {
+            continue;
+        };
+        nodes[hi as usize].is_hub = true;
+        for m in &h.members {
+            if let Some(&mi) = index.get(&m.to_string()) {
+                b.add(hi, mi, edge_kind::CONTAINS, 1.0);
+            }
+        }
+    }
+
+    tagged(g, &index, &mut nodes, &mut b)?;
+
     // Stable edge order (sources, then targets, then kind).
     let mut edges: Vec<((u32, u32, u8), f32)> = b.edges.into_iter().collect();
     edges.sort_by_key(|&(k, _)| k);
@@ -219,7 +263,7 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
         neigh[s as usize].insert(t);
         neigh[t as usize].insert(s);
         referrers[t as usize].insert(s);
-        if k == edge_kind::TAG {
+        if k == edge_kind::TAG || k == edge_kind::TAGGED {
             *tag_use[s as usize].entry(t).or_default() += w;
         }
     }
@@ -232,6 +276,12 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
             .iter()
             .max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0)))
             .map(|(&t, _)| t);
+    }
+
+    for (page, home) in &structure.home {
+        if let (Some(&i), Some(&h)) = (index.get(&page.to_string()), index.get(&home.to_string())) {
+            nodes[i as usize].home_hub = Some(h);
+        }
     }
 
     let mut out = GraphData {
@@ -249,6 +299,62 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
         out.weights.push(w);
     }
     Ok(out)
+}
+
+/// Tags are virtual nodes (`tag:<key>`, appended after the pages): every page carrying a tag,
+/// listed or implied by a type, gets one `TAGGED` edge to it. A tag named like a hub already
+/// in the graph (a hub's implicit tag) uses the hub's node instead of a second one.
+fn tagged(
+    g: &Graph,
+    index: &HashMap<String, u32>,
+    nodes: &mut Vec<GraphNode>,
+    b: &mut Builder,
+) -> Result<()> {
+    let display: HashMap<String, String> = g
+        .tag_catalog()?
+        .into_iter()
+        .map(|t| (title_key(&t.name), t.name))
+        .collect();
+    let mut st = g
+        .conn()
+        .prepare("SELECT tag_key, page_id FROM page_tags ORDER BY tag_key, page_id")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut tag_index: HashMap<String, u32> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.is_hub)
+        .map(|(i, n)| (title_key(&n.title), i as u32))
+        .collect();
+    for row in rows {
+        let (key, page) = row?;
+        let Some(&s) = index.get(&page) else {
+            continue;
+        };
+        let t = *tag_index.entry(key.clone()).or_insert_with(|| {
+            nodes.push(GraphNode {
+                id: format!("tag:{key}"),
+                title: display.get(&key).cloned().unwrap_or_else(|| key.clone()),
+                journal_date: None,
+                origin_journal: None,
+                created_at: 0,
+                degree: 0,
+                backlinks: 0,
+                cluster: 0,
+                primary_tag: None,
+                is_hub: false,
+                home_hub: None,
+                tags: Vec::new(),
+                is_tag: true,
+                page_type: None,
+            });
+            nodes.len() as u32 - 1
+        });
+        // A hub's members already hang from it by a CONTAINS edge.
+        if !b.edges.contains_key(&(t, s, edge_kind::CONTAINS)) {
+            b.add(s, t, edge_kind::TAGGED, 1.0);
+        }
+    }
+    Ok(())
 }
 
 /// Unlinked references: a non-journal page title (or alias) appearing as whole words in a

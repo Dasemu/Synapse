@@ -4,11 +4,43 @@ use uuid::Uuid;
 
 pub type PageId = Uuid;
 pub type BlockId = Uuid;
-/// Free-form properties (`key:: value` in Logseq).
+/// Free-form properties (`key:: value` in block Markdown).
 pub type Properties = serde_json::Map<String, serde_json::Value>;
 
 pub fn new_id() -> Uuid {
     Uuid::now_v7()
+}
+
+/// What a page is: a note (an outline of blocks), a hub (a container of pages with a short
+/// description and an ordered member list, and no blocks) or a template (the outline that new
+/// notes of a hub start from; every hub owns exactly one, see `Graph::hub_template`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageKind {
+    /// Also what the retired `tag` kind of schema v5 reads as (tags no longer have pages).
+    #[default]
+    #[serde(alias = "tag")]
+    Note,
+    Hub,
+    Template,
+}
+
+impl PageKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PageKind::Note => "note",
+            PageKind::Hub => "hub",
+            PageKind::Template => "template",
+        }
+    }
+    /// Unknown values read as notes.
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "hub" => PageKind::Hub,
+            "template" => PageKind::Template,
+            _ => PageKind::Note,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,11 +54,40 @@ pub struct Page {
     pub properties: Properties,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Defaults to `Note` so ops and snapshots from older versions parse.
+    #[serde(default)]
+    pub kind: PageKind,
+    /// Short plain-text description (hubs).
+    #[serde(default)]
+    pub description: String,
+    /// Hubs this page belongs to (its "parents", like tags). Ids may dangle (deleted pages,
+    /// pages no longer hubs); readers ignore those.
+    #[serde(default)]
+    pub hubs: Vec<PageId>,
+    /// Tag names this page is filed under, any number (names only: tags have no pages); see
+    /// `tags`. Its types count as tags too without being listed here.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// What kind of thing this is ("persona", "lugar"...): a name, not a page; see `types`.
+    /// Holds zero or one entry (a list only for compatibility with older replicas: readers
+    /// use the first, see [`Page::page_type`]). The type implies a tag of the same name.
+    #[serde(default)]
+    pub types: Vec<String>,
 }
 
 impl Page {
     pub fn is_journal(&self) -> bool {
         self.journal_date.is_some()
+    }
+    /// The page's single type, if any.
+    pub fn page_type(&self) -> Option<&str> {
+        self.types.first().map(String::as_str)
+    }
+    pub fn is_hub(&self) -> bool {
+        self.kind == PageKind::Hub
+    }
+    pub fn is_template(&self) -> bool {
+        self.kind == PageKind::Template
     }
 }
 
@@ -37,7 +98,7 @@ pub struct Block {
     pub parent_id: Option<BlockId>,
     /// Fractional index among siblings (see [`crate::position`]).
     pub position: String,
-    /// Logseq-flavoured Markdown (rich text source of truth).
+    /// Synapse outline Markdown (rich text source of truth).
     pub content: String,
     pub properties: Properties,
     pub collapsed: bool,
@@ -122,12 +183,51 @@ pub struct OpRecord {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Op {
-    UpsertPage { page: Page },
-    DeletePage { id: PageId },
-    UpsertBlock { block: Block },
-    DeleteBlock { id: BlockId },
-    PutAsset { asset: Asset },
-    SetAlias { alias: String, page: Option<PageId> },
+    UpsertPage {
+        page: Page,
+    },
+    DeletePage {
+        id: PageId,
+    },
+    UpsertBlock {
+        block: Block,
+    },
+    DeleteBlock {
+        id: BlockId,
+    },
+    PutAsset {
+        asset: Asset,
+    },
+    SetAlias {
+        alias: String,
+        page: Option<PageId>,
+    },
+    /// Metadata of a type name (its icon), last writer wins per [`title_key`] of the name.
+    PutTypeDef {
+        def: TypeDef,
+    },
+    /// An entry of a module's key-value store (`value: None` deletes it), last writer wins
+    /// per (module, key).
+    PutModuleData {
+        module: String,
+        key: String,
+        #[serde(default)]
+        value: Option<String>,
+    },
+}
+
+/// Graph-wide metadata of a type name: types are names, not pages, so this is where their
+/// icon lives (`type_defs` table, synced by [`Op::PutTypeDef`]). A definition also keeps a
+/// type in the vocabulary while no page uses it. `removed` is a tombstone: the type was
+/// deleted (it also hides a seeded suggestion of that name).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TypeDef {
+    pub name: String,
+    /// An emoji (a short string) shown next to the names of pages of this type.
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub removed: bool,
 }
 
 /// Fields for creating a page; defaults come from the graph clock.

@@ -1,5 +1,5 @@
 name: synapse
-description: "Synapse: a native, Logseq-like second brain."
+description: "Synapse: a native second brain: outliner notes with linked pages and journals."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -7,6 +7,7 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  file_selector: ^1.1.0
   flutter:
     sdk: flutter
   flutter_rust_bridge: 2.13.0
@@ -26,6 +27,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/modules/
   fonts:
     - family: Inter
       fonts:
