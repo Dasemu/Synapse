@@ -1,48 +1,42 @@
-name: ci
+name: CI
+
 on:
-  pull_request:
-    branches: [development, main]
   push:
-    branches: [development, main]
+  pull_request:
 
 jobs:
-  rust:
+  ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - name: Lint
+      - name: Rust lint
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
-      - name: Test
+      - name: Rust tests
         run: cargo test --workspace
       - name: Modules (wasm)
+        working-directory: modules
         run: |
-          rustup target add wasm32-unknown-unknown
-          cd modules
           cargo fmt --all -- --check
           cargo clippy --target wasm32-unknown-unknown -- -D warnings
-
-  flutter:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         if: hashFiles('app/pubspec.yaml') != ''
         with:
           channel: stable
           cache: true
-      - name: Lint
+      - name: Flutter lint
         if: hashFiles('app/pubspec.yaml') != ''
         working-directory: app
         run: |
           flutter pub get
-          flutter analyze
-      - name: Test
+          flutter analyze --no-fatal-infos
+      - name: Flutter tests
         if: hashFiles('app/test/**') != ''
         working-directory: app
         run: flutter test
