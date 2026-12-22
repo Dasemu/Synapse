@@ -13,6 +13,7 @@ anyhow = "1"
 chrono.workspace = true
 flutter_rust_bridge = "=2.13.0"
 synapse-ai = { path = "../synapse-ai" }
+synapse-caldav = { path = "../synapse-caldav" }
 synapse-core.workspace = true
 synapse-import = { path = "../synapse-import" }
 synapse-history = { path = "../synapse-history" }
@@ -20,9 +21,11 @@ synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 synapse-sync = { path = "../synapse-sync" }
 serde_json.workspace = true
-# Runtimes of the sync and AI clients.
-tokio = { version = "1.54.0", default-features = false, features = ["rt", "rt-multi-thread"] }
+# Runtimes of the sync, AI and calendar clients.
+tokio = { version = "1.54.0", default-features = false, features = ["rt", "rt-multi-thread", "net", "time"] }
 uuid.workspace = true
+chrono-tz = "0.10.4"
+iana-time-zone = "0.1.65"
 
 [dev-dependencies]
 tempfile = "3"

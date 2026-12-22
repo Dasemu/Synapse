@@ -7,7 +7,10 @@ use reqwest::header::{
     CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, IF_MATCH, IF_NONE_MATCH, LOCATION,
 };
 use reqwest::{Method, StatusCode, Url};
+use rustls::pki_types::CertificateDer;
+use rustls::pki_types::pem::PemObject;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(Clone)]
 pub struct Credentials {
@@ -58,9 +61,24 @@ pub struct DavClient {
 
 const NS: &str = r#"xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/""#;
 
-fn tls_client() -> Result<reqwest::Client> {
+/// Bundled webpki roots plus the caller's CA certificates (PEM), if any. Certificates are
+/// always verified.
+fn tls_client(ca_pem: Option<&[u8]>) -> Result<reqwest::Client> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    if let Some(pem) = ca_pem {
+        let mut added = 0;
+        for cert in CertificateDer::pem_slice_iter(pem) {
+            let cert = cert.map_err(|e| Error::Tls(format!("bad CA certificate: {e}")))?;
+            roots
+                .add(cert)
+                .map_err(|e| Error::Tls(format!("bad CA certificate: {e}")))?;
+            added += 1;
+        }
+        if added == 0 {
+            return Err(Error::Tls("no certificate in the CA file (PEM)".into()));
+        }
+    }
     let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
@@ -71,6 +89,9 @@ fn tls_client() -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .use_preconfigured_tls(cfg)
         .redirect(reqwest::redirect::Policy::none())
+        // A stuck server must not hang a sync for ever.
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(60))
         .user_agent("synapse-caldav")
         .build()?)
 }
@@ -84,9 +105,25 @@ fn strip_quotes_etag(h: &HeaderMap) -> Option<String> {
 impl DavClient {
     /// `base` is the server root (`https://cloud.example.com`) or any DAV URL below it.
     pub fn new(base: &str, creds: Credentials) -> Result<Self> {
+        Self::with_ca(base, creds, None)
+    }
+
+    /// Like [`DavClient::new`], also trusting the CA certificates in `ca_pem` (for servers
+    /// with a private CA).
+    pub fn with_ca(base: &str, creds: Credentials, ca_pem: Option<&[u8]>) -> Result<Self> {
+        let base = Url::parse(base).map_err(|e| Error::Discovery(format!("bad url: {e}")))?;
+        if !matches!(base.scheme(), "http" | "https") {
+            return Err(Error::Discovery("the URL must be http or https".into()));
+        }
+        if !base.username().is_empty() || base.password().is_some() {
+            // Errors quote the URL: never let it carry credentials.
+            return Err(Error::Discovery(
+                "leave user and password out of the URL".into(),
+            ));
+        }
         Ok(DavClient {
-            http: tls_client()?,
-            base: Url::parse(base).map_err(|e| Error::Discovery(format!("bad url: {e}")))?,
+            http: tls_client(ca_pem)?,
+            base,
             creds,
         })
     }
@@ -193,6 +230,12 @@ impl DavClient {
             let (st, ms) = self
                 .xml("PROPFIND", c, Some("0"), principal_body.clone())
                 .await?;
+            if st == StatusCode::UNAUTHORIZED {
+                return Err(Error::Status {
+                    status: st.as_u16(),
+                    what: "sign-in (check user and password)".into(),
+                });
+            }
             if st.as_u16() != 207 {
                 last = format!("{c}: HTTP {st}");
                 continue;

@@ -28,6 +28,7 @@
 // Section: imports
 
 use crate::api::ai::*;
+use crate::api::calendar::*;
 use crate::api::graph::*;
 use crate::api::history::*;
 use crate::api::importer::*;
@@ -47,7 +48,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1723183250;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1456946453;
 
 // Section: executor
 
@@ -1304,6 +1305,577 @@ fn wire__crate__api__ai__AiService_test_embeddings_impl(
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_create_event_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_create_event",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account =
+                <crate::api::calendar::CalendarAccountData>::sse_decode(&mut deserializer);
+            let api_calendar = <String>::sse_decode(&mut deserializer);
+            let api_fields =
+                <crate::api::calendar::CalendarEventFields>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::create_event(
+                            &*api_that_guard,
+                            api_account,
+                            api_calendar,
+                            api_fields,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_delete_event_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_delete_event",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account =
+                <crate::api::calendar::CalendarAccountData>::sse_decode(&mut deserializer);
+            let api_event =
+                <crate::api::calendar::CalendarEventData>::sse_decode(&mut deserializer);
+            let api_series = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::delete_event(
+                            &*api_that_guard,
+                            api_account,
+                            api_event,
+                            api_series,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_events_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_events",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_day = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::events(
+                            &*api_that_guard,
+                            api_day,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_open_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_open",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_graph = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SynapseGraph>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_graph_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_graph, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_graph_guard = Some(api_graph.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_graph_guard = api_graph_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::calendar::CalendarService::open(
+                    &*api_graph_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_remove_account_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_remove_account",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::remove_account(
+                            &*api_that_guard,
+                            api_account,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_set_source_enabled_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_set_source_enabled",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_href = <String>::sse_decode(&mut deserializer);
+            let api_enabled = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::set_source_enabled(
+                            &*api_that_guard,
+                            api_account,
+                            api_href,
+                            api_enabled,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_sources_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_sources",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::calendar::CalendarService::sources(&*api_that_guard)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_sync_account_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_sync_account",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account =
+                <crate::api::calendar::CalendarAccountData>::sse_decode(&mut deserializer);
+            let api_create_tasks = <bool>::sse_decode(&mut deserializer);
+            let api_task_list = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::sync_account(
+                            &*api_that_guard,
+                            api_account,
+                            api_create_tasks,
+                            api_task_list,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_test_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_test",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account =
+                <crate::api::calendar::CalendarAccountData>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::test(
+                            &*api_that_guard,
+                            api_account,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__calendar__CalendarService_update_event_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "CalendarService_update_event",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
+            >>::sse_decode(&mut deserializer);
+            let api_account =
+                <crate::api::calendar::CalendarAccountData>::sse_decode(&mut deserializer);
+            let api_event =
+                <crate::api::calendar::CalendarEventData>::sse_decode(&mut deserializer);
+            let api_fields =
+                <crate::api::calendar::CalendarEventFields>::sse_decode(&mut deserializer);
+            let api_series = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::calendar::CalendarService::update_event(
+                            &*api_that_guard,
+                            api_account,
+                            api_event,
+                            api_fields,
+                            api_series,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
                 )
             }
         },
@@ -7447,6 +8019,9 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForceLayout>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
@@ -7483,6 +8058,16 @@ impl SseDecode for AiService {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <RustOpaqueMoi<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for CalendarService {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
@@ -7560,6 +8145,16 @@ impl SseDecode for SyncService {
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7962,6 +8557,115 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarAccountData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_password = <String>::sse_decode(deserializer);
+        let mut var_caPem = <Option<String>>::sse_decode(deserializer);
+        return crate::api::calendar::CalendarAccountData {
+            id: var_id,
+            url: var_url,
+            username: var_username,
+            password: var_password,
+            ca_pem: var_caPem,
+        };
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarEventData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_account = <String>::sse_decode(deserializer);
+        let mut var_calendar = <String>::sse_decode(deserializer);
+        let mut var_calendarName = <String>::sse_decode(deserializer);
+        let mut var_href = <String>::sse_decode(deserializer);
+        let mut var_uid = <String>::sse_decode(deserializer);
+        let mut var_instance = <Option<String>>::sse_decode(deserializer);
+        let mut var_fields = <crate::api::calendar::CalendarEventFields>::sse_decode(deserializer);
+        return crate::api::calendar::CalendarEventData {
+            account: var_account,
+            calendar: var_calendar,
+            calendar_name: var_calendarName,
+            href: var_href,
+            uid: var_uid,
+            instance: var_instance,
+            fields: var_fields,
+        };
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarEventFields {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_summary = <String>::sse_decode(deserializer);
+        let mut var_start = <String>::sse_decode(deserializer);
+        let mut var_end = <String>::sse_decode(deserializer);
+        let mut var_allDay = <bool>::sse_decode(deserializer);
+        let mut var_location = <String>::sse_decode(deserializer);
+        let mut var_description = <String>::sse_decode(deserializer);
+        return crate::api::calendar::CalendarEventFields {
+            summary: var_summary,
+            start: var_start,
+            end: var_end,
+            all_day: var_allDay,
+            location: var_location,
+            description: var_description,
+        };
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarSaveResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::calendar::CalendarSaveResult::Saved,
+            1 => crate::api::calendar::CalendarSaveResult::Conflict,
+            2 => crate::api::calendar::CalendarSaveResult::Kept,
+            _ => unreachable!("Invalid variant for CalendarSaveResult: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarSourceData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_account = <String>::sse_decode(deserializer);
+        let mut var_href = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_events = <bool>::sse_decode(deserializer);
+        let mut var_tasks = <bool>::sse_decode(deserializer);
+        let mut var_enabled = <bool>::sse_decode(deserializer);
+        return crate::api::calendar::CalendarSourceData {
+            account: var_account,
+            href: var_href,
+            name: var_name,
+            events: var_events,
+            tasks: var_tasks,
+            enabled: var_enabled,
+        };
+    }
+}
+
+impl SseDecode for crate::api::calendar::CalendarSyncOutcome {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_calendars = <u32>::sse_decode(deserializer);
+        let mut var_changed = <bool>::sse_decode(deserializer);
+        let mut var_conflicts = <u32>::sse_decode(deserializer);
+        let mut var_warnings = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::calendar::CalendarSyncOutcome {
+            calendars: var_calendars,
+            changed: var_changed,
+            conflicts: var_conflicts,
+            warnings: var_warnings,
+        };
     }
 }
 
@@ -8458,6 +9162,34 @@ impl SseDecode for Vec<crate::api::dto::BlockHit> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::dto::BlockHit>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::calendar::CalendarEventData> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::calendar::CalendarEventData>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::calendar::CalendarSourceData> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::calendar::CalendarSourceData>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -9500,486 +10232,539 @@ fn pde_ffi_dispatcher_primary_impl(
         20 => {
             wire__crate__api__ai__AiService_test_embeddings_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => wire__crate__api__layout__ForceLayout_pin_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__layout__ForceLayout_reheat_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__layout__ForceLayout_step_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__layout__ForceLayout_unpin_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__history__HistoryService_diff_page_impl(
+        21 => wire__crate__api__calendar__CalendarService_create_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__history__HistoryService_maybe_snapshot_impl(
+        22 => wire__crate__api__calendar__CalendarService_delete_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => {
+        23 => wire__crate__api__calendar__CalendarService_events_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        25 => wire__crate__api__calendar__CalendarService_remove_account_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        26 => wire__crate__api__calendar__CalendarService_set_source_enabled_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        27 => wire__crate__api__calendar__CalendarService_sources_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        28 => wire__crate__api__calendar__CalendarService_sync_account_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        29 => {
+            wire__crate__api__calendar__CalendarService_test_impl(port, ptr, rust_vec_len, data_len)
+        }
+        30 => wire__crate__api__calendar__CalendarService_update_event_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        32 => wire__crate__api__layout__ForceLayout_pin_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__layout__ForceLayout_reheat_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__layout__ForceLayout_step_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__layout__ForceLayout_unpin_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__history__HistoryService_diff_page_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        37 => wire__crate__api__history__HistoryService_maybe_snapshot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        38 => {
             wire__crate__api__history__HistoryService_open_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => wire__crate__api__history__HistoryService_page_at_impl(
+        39 => wire__crate__api__history__HistoryService_page_at_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__history__HistoryService_page_history_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        31 => {
-            wire__crate__api__history__HistoryService_push_impl(port, ptr, rust_vec_len, data_len)
-        }
-        32 => wire__crate__api__history__HistoryService_restore_graph_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        33 => wire__crate__api__history__HistoryService_restore_page_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        34 => wire__crate__api__history__HistoryService_snapshot_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        35 => wire__crate__api__history__HistoryService_snapshots_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        38 => wire__crate__api__importer__ImportService_preview_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        39 => wire__crate__api__importer__ImportService_run_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__review__ReviewService_answer_card_impl(
+        40 => wire__crate__api__history__HistoryService_page_history_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
         41 => {
+            wire__crate__api__history__HistoryService_push_impl(port, ptr, rust_vec_len, data_len)
+        }
+        42 => wire__crate__api__history__HistoryService_restore_graph_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        43 => wire__crate__api__history__HistoryService_restore_page_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        44 => wire__crate__api__history__HistoryService_snapshot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        45 => wire__crate__api__history__HistoryService_snapshots_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        48 => wire__crate__api__importer__ImportService_preview_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        49 => wire__crate__api__importer__ImportService_run_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__review__ReviewService_answer_card_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        51 => {
             wire__crate__api__review__ReviewService_dismiss_impl(port, ptr, rust_vec_len, data_len)
         }
-        42 => wire__crate__api__review__ReviewService_due_cards_impl(
+        52 => wire__crate__api__review__ReviewService_due_cards_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__review__ReviewService_open_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__review__ReviewService_run_query_impl(
+        53 => wire__crate__api__review__ReviewService_open_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__review__ReviewService_run_query_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__review__ReviewService_suggestions_impl(
+        55 => wire__crate__api__review__ReviewService_suggestions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__search_service__SearchService_apply_link_impl(
+        56 => wire__crate__api__search_service__SearchService_apply_link_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__search_service__SearchService_link_suggestions_impl(
+        57 => wire__crate__api__search_service__SearchService_link_suggestions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__search_service__SearchService_open_impl(
+        58 => wire__crate__api__search_service__SearchService_open_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__search_service__SearchService_quick_search_impl(
+        59 => wire__crate__api__search_service__SearchService_quick_search_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__search_service__SearchService_rebuild_impl(
+        60 => wire__crate__api__search_service__SearchService_rebuild_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__search_service__SearchService_search_impl(
+        61 => wire__crate__api__search_service__SearchService_search_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__search_service__SearchService_set_stemming_impl(
+        62 => wire__crate__api__search_service__SearchService_set_stemming_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__search_service__SearchService_status_impl(
+        63 => wire__crate__api__search_service__SearchService_status_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__search_service__SearchService_sync_step_impl(
+        64 => wire__crate__api__search_service__SearchService_sync_step_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__search_service__SearchService_unlinked_references_impl(
+        65 => wire__crate__api__search_service__SearchService_unlinked_references_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => {
+        66 => {
             wire__crate__api__graph__SynapseGraph_add_alias_impl(port, ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__graph__SynapseGraph_add_page_tag_impl(
+        67 => wire__crate__api__graph__SynapseGraph_add_page_tag_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => {
+        68 => {
             wire__crate__api__graph__SynapseGraph_add_to_hub_impl(port, ptr, rust_vec_len, data_len)
         }
-        59 => wire__crate__api__graph__SynapseGraph_aliases_impl(port, ptr, rust_vec_len, data_len),
-        61 => {
+        69 => wire__crate__api__graph__SynapseGraph_aliases_impl(port, ptr, rust_vec_len, data_len),
+        71 => {
             wire__crate__api__graph__SynapseGraph_backlinks_impl(port, ptr, rust_vec_len, data_len)
         }
-        62 => {
+        72 => {
             wire__crate__api__graph__SynapseGraph_block_ref_impl(port, ptr, rust_vec_len, data_len)
         }
-        63 => wire__crate__api__graph__SynapseGraph_convert_to_hub_impl(
+        73 => wire__crate__api__graph__SynapseGraph_convert_to_hub_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        64 => wire__crate__api__graph__SynapseGraph_convert_to_note_impl(
+        74 => wire__crate__api__graph__SynapseGraph_convert_to_note_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        65 => {
+        75 => {
             wire__crate__api__graph__SynapseGraph_create_hub_impl(port, ptr, rust_vec_len, data_len)
         }
-        66 => wire__crate__api__graph__SynapseGraph_create_page_from_template_impl(
+        76 => wire__crate__api__graph__SynapseGraph_create_page_from_template_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        67 => wire__crate__api__graph__SynapseGraph_create_type_impl(
+        77 => wire__crate__api__graph__SynapseGraph_create_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        68 => wire__crate__api__graph__SynapseGraph_delete_block_impl(
+        78 => wire__crate__api__graph__SynapseGraph_delete_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        69 => wire__crate__api__graph__SynapseGraph_delete_page_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        71 => {
-            wire__crate__api__graph__SynapseGraph_graph_data_impl(port, ptr, rust_vec_len, data_len)
-        }
-        72 => wire__crate__api__graph__SynapseGraph_hub_conversion_preview_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        73 => wire__crate__api__graph__SynapseGraph_hub_template_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        74 => wire__crate__api__graph__SynapseGraph_hubs_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__graph__SynapseGraph_indent_block_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        76 => wire__crate__api__graph__SynapseGraph_insert_block_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        77 => wire__crate__api__graph__SynapseGraph_inspect_module_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        78 => wire__crate__api__graph__SynapseGraph_install_module_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        79 => wire__crate__api__graph__SynapseGraph_journal_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__graph__SynapseGraph_journal_neighbors_impl(
+        79 => wire__crate__api__graph__SynapseGraph_delete_page_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
         81 => {
+            wire__crate__api__graph__SynapseGraph_graph_data_impl(port, ptr, rust_vec_len, data_len)
+        }
+        82 => wire__crate__api__graph__SynapseGraph_hub_conversion_preview_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        83 => wire__crate__api__graph__SynapseGraph_hub_template_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        84 => wire__crate__api__graph__SynapseGraph_hubs_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__graph__SynapseGraph_indent_block_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        86 => wire__crate__api__graph__SynapseGraph_insert_block_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        87 => wire__crate__api__graph__SynapseGraph_inspect_module_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        88 => wire__crate__api__graph__SynapseGraph_install_module_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        89 => wire__crate__api__graph__SynapseGraph_journal_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__graph__SynapseGraph_journal_neighbors_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        91 => {
             wire__crate__api__graph__SynapseGraph_journals_impl(port, ptr, rust_vec_len, data_len)
         }
-        82 => wire__crate__api__graph__SynapseGraph_legacy_candidates_impl(
+        92 => wire__crate__api__graph__SynapseGraph_legacy_candidates_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        83 => {
+        93 => {
             wire__crate__api__graph__SynapseGraph_list_pages_impl(port, ptr, rust_vec_len, data_len)
         }
-        84 => wire__crate__api__graph__SynapseGraph_merge_block_impl(
+        94 => wire__crate__api__graph__SynapseGraph_merge_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        85 => wire__crate__api__graph__SynapseGraph_module_call_impl(
+        95 => wire__crate__api__graph__SynapseGraph_module_call_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        86 => wire__crate__api__graph__SynapseGraph_module_has_data_impl(
+        96 => wire__crate__api__graph__SynapseGraph_module_has_data_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        87 => wire__crate__api__graph__SynapseGraph_modules_impl(port, ptr, rust_vec_len, data_len),
-        88 => {
+        97 => wire__crate__api__graph__SynapseGraph_modules_impl(port, ptr, rust_vec_len, data_len),
+        98 => {
             wire__crate__api__graph__SynapseGraph_move_block_impl(port, ptr, rust_vec_len, data_len)
         }
-        89 => wire__crate__api__graph__SynapseGraph_open_impl(port, ptr, rust_vec_len, data_len),
-        90 => {
+        99 => wire__crate__api__graph__SynapseGraph_open_impl(port, ptr, rust_vec_len, data_len),
+        100 => {
             wire__crate__api__graph__SynapseGraph_open_page_impl(port, ptr, rust_vec_len, data_len)
         }
-        91 => wire__crate__api__graph__SynapseGraph_outdent_block_impl(
+        101 => wire__crate__api__graph__SynapseGraph_outdent_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        92 => wire__crate__api__graph__SynapseGraph_outline_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__graph__SynapseGraph_page_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__graph__SynapseGraph_page_by_title_impl(
+        102 => {
+            wire__crate__api__graph__SynapseGraph_outline_impl(port, ptr, rust_vec_len, data_len)
+        }
+        103 => wire__crate__api__graph__SynapseGraph_page_impl(port, ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__graph__SynapseGraph_page_by_title_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        95 => wire__crate__api__graph__SynapseGraph_page_structure_impl(
+        105 => wire__crate__api__graph__SynapseGraph_page_structure_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        96 => wire__crate__api__graph__SynapseGraph_pages_with_tag_impl(
+        106 => wire__crate__api__graph__SynapseGraph_pages_with_tag_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__graph__SynapseGraph_purge_pages_impl(
+        107 => wire__crate__api__graph__SynapseGraph_purge_pages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        98 => wire__crate__api__graph__SynapseGraph_put_asset_bytes_impl(
+        108 => wire__crate__api__graph__SynapseGraph_put_asset_bytes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => wire__crate__api__graph__SynapseGraph_put_asset_file_impl(
+        109 => wire__crate__api__graph__SynapseGraph_put_asset_file_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        100 => wire__crate__api__graph__SynapseGraph_record_visit_impl(
+        110 => wire__crate__api__graph__SynapseGraph_record_visit_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        101 => {
+        111 => {
             wire__crate__api__graph__SynapseGraph_related_impl(port, ptr, rust_vec_len, data_len)
         }
-        102 => wire__crate__api__graph__SynapseGraph_remove_alias_impl(
+        112 => wire__crate__api__graph__SynapseGraph_remove_alias_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        103 => wire__crate__api__graph__SynapseGraph_remove_from_hub_impl(
+        113 => wire__crate__api__graph__SynapseGraph_remove_from_hub_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        104 => wire__crate__api__graph__SynapseGraph_remove_page_tag_impl(
+        114 => wire__crate__api__graph__SynapseGraph_remove_page_tag_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        105 => {
+        115 => {
             wire__crate__api__graph__SynapseGraph_remove_tag_impl(port, ptr, rust_vec_len, data_len)
         }
-        106 => wire__crate__api__graph__SynapseGraph_remove_type_impl(
+        116 => wire__crate__api__graph__SynapseGraph_remove_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        107 => wire__crate__api__graph__SynapseGraph_rename_page_impl(
+        117 => wire__crate__api__graph__SynapseGraph_rename_page_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        108 => {
+        118 => {
             wire__crate__api__graph__SynapseGraph_rename_tag_impl(port, ptr, rust_vec_len, data_len)
         }
-        109 => wire__crate__api__graph__SynapseGraph_rename_type_impl(
+        119 => wire__crate__api__graph__SynapseGraph_rename_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        110 => wire__crate__api__graph__SynapseGraph_search_blocks_impl(
+        120 => wire__crate__api__graph__SynapseGraph_search_blocks_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        111 => wire__crate__api__graph__SynapseGraph_search_titles_impl(
+        121 => wire__crate__api__graph__SynapseGraph_search_titles_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__graph__SynapseGraph_set_collapsed_impl(
+        122 => wire__crate__api__graph__SynapseGraph_set_collapsed_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
+        123 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        114 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
+        124 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        115 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
+        125 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        116 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
+        126 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
+        127 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        118 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
+        128 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
+        129 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => {
+        130 => {
             wire__crate__api__graph__SynapseGraph_timeline_impl(port, ptr, rust_vec_len, data_len)
         }
-        122 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
+        132 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
+        133 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        124 => wire__crate__api__graph__SynapseGraph_update_block_impl(
+        134 => wire__crate__api__graph__SynapseGraph_update_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        125 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
-        126 => {
+        135 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
+        136 => {
             wire__crate__api__sync__SyncService_disconnect_impl(port, ptr, rust_vec_len, data_len)
         }
-        129 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
-        133 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9994,15 +10779,16 @@ fn pde_ffi_dispatcher_sync_impl(
     match func_id {
         5 => wire__crate__api__ai__AiService_cancel_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__ai__AiService_open_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__layout__ForceLayout_new_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__importer__ImportService_cancel_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__importer__ImportService_open_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__graph__SynapseGraph_asset_path_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__graph__SynapseGraph_dir_impl(ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__calendar__CalendarService_open_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__layout__ForceLayout_new_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__importer__ImportService_cancel_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__importer__ImportService_open_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__graph__SynapseGraph_asset_path_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__graph__SynapseGraph_dir_impl(ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -10020,6 +10806,21 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<AiService>> for AiService {
     fn into_into_dart(self) -> FrbWrapper<AiService> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<CalendarService> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<CalendarService> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<CalendarService>> for CalendarService {
+    fn into_into_dart(self) -> FrbWrapper<CalendarService> {
         self.into()
     }
 }
@@ -10478,6 +11279,151 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::dto::BlockRefDto>
     for crate::api::dto::BlockRefDto
 {
     fn into_into_dart(self) -> crate::api::dto::BlockRefDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarAccountData {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.password.into_into_dart().into_dart(),
+            self.ca_pem.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarAccountData
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarAccountData>
+    for crate::api::calendar::CalendarAccountData
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarAccountData {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarEventData {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.account.into_into_dart().into_dart(),
+            self.calendar.into_into_dart().into_dart(),
+            self.calendar_name.into_into_dart().into_dart(),
+            self.href.into_into_dart().into_dart(),
+            self.uid.into_into_dart().into_dart(),
+            self.instance.into_into_dart().into_dart(),
+            self.fields.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarEventData
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarEventData>
+    for crate::api::calendar::CalendarEventData
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarEventData {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarEventFields {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.summary.into_into_dart().into_dart(),
+            self.start.into_into_dart().into_dart(),
+            self.end.into_into_dart().into_dart(),
+            self.all_day.into_into_dart().into_dart(),
+            self.location.into_into_dart().into_dart(),
+            self.description.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarEventFields
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarEventFields>
+    for crate::api::calendar::CalendarEventFields
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarEventFields {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarSaveResult {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Saved => 0.into_dart(),
+            Self::Conflict => 1.into_dart(),
+            Self::Kept => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarSaveResult
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarSaveResult>
+    for crate::api::calendar::CalendarSaveResult
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarSaveResult {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarSourceData {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.account.into_into_dart().into_dart(),
+            self.href.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.events.into_into_dart().into_dart(),
+            self.tasks.into_into_dart().into_dart(),
+            self.enabled.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarSourceData
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarSourceData>
+    for crate::api::calendar::CalendarSourceData
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarSourceData {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::calendar::CalendarSyncOutcome {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.calendars.into_into_dart().into_dart(),
+            self.changed.into_into_dart().into_dart(),
+            self.conflicts.into_into_dart().into_dart(),
+            self.warnings.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::calendar::CalendarSyncOutcome
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::calendar::CalendarSyncOutcome>
+    for crate::api::calendar::CalendarSyncOutcome
+{
+    fn into_into_dart(self) -> crate::api::calendar::CalendarSyncOutcome {
         self
     }
 }
@@ -11616,6 +12562,13 @@ impl SseEncode for AiService {
     }
 }
 
+impl SseEncode for CalendarService {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
 impl SseEncode for ForceLayout {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11667,6 +12620,17 @@ impl SseEncode for SyncService {
 
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11966,6 +12930,81 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarAccountData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.url, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <String>::sse_encode(self.password, serializer);
+        <Option<String>>::sse_encode(self.ca_pem, serializer);
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarEventData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.account, serializer);
+        <String>::sse_encode(self.calendar, serializer);
+        <String>::sse_encode(self.calendar_name, serializer);
+        <String>::sse_encode(self.href, serializer);
+        <String>::sse_encode(self.uid, serializer);
+        <Option<String>>::sse_encode(self.instance, serializer);
+        <crate::api::calendar::CalendarEventFields>::sse_encode(self.fields, serializer);
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarEventFields {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.summary, serializer);
+        <String>::sse_encode(self.start, serializer);
+        <String>::sse_encode(self.end, serializer);
+        <bool>::sse_encode(self.all_day, serializer);
+        <String>::sse_encode(self.location, serializer);
+        <String>::sse_encode(self.description, serializer);
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarSaveResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::calendar::CalendarSaveResult::Saved => 0,
+                crate::api::calendar::CalendarSaveResult::Conflict => 1,
+                crate::api::calendar::CalendarSaveResult::Kept => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarSourceData {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.account, serializer);
+        <String>::sse_encode(self.href, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.events, serializer);
+        <bool>::sse_encode(self.tasks, serializer);
+        <bool>::sse_encode(self.enabled, serializer);
+    }
+}
+
+impl SseEncode for crate::api::calendar::CalendarSyncOutcome {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.calendars, serializer);
+        <bool>::sse_encode(self.changed, serializer);
+        <u32>::sse_encode(self.conflicts, serializer);
+        <Vec<String>>::sse_encode(self.warnings, serializer);
     }
 }
 
@@ -12306,6 +13345,26 @@ impl SseEncode for Vec<crate::api::dto::BlockHit> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::dto::BlockHit>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::calendar::CalendarEventData> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::calendar::CalendarEventData>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::calendar::CalendarSourceData> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::calendar::CalendarSourceData>::sse_encode(item, serializer);
         }
     }
 }
@@ -13094,6 +14153,7 @@ mod io {
 
     use super::*;
     use crate::api::ai::*;
+    use crate::api::calendar::*;
     use crate::api::graph::*;
     use crate::api::history::*;
     use crate::api::importer::*;
@@ -13123,6 +14183,20 @@ mod io {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_synapse_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_synapse_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>::decrement_strong_count(ptr as _);
     }
 
     #[unsafe(no_mangle)]
@@ -13236,6 +14310,7 @@ mod web {
 
     use super::*;
     use crate::api::ai::*;
+    use crate::api::calendar::*;
     use crate::api::graph::*;
     use crate::api::history::*;
     use crate::api::importer::*;
@@ -13267,6 +14342,20 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AiService>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CalendarService>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]

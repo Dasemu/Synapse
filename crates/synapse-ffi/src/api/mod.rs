@@ -12,12 +12,12 @@
 //! - `modules`: installed WebAssembly modules (synapse-modules) and requests to them.
 //! - `layout`: Barnes-Hut force-directed layout, stepped from Dart off the UI thread.
 //!
-//! Extension points for Phase 2 (one module each, methods on `SynapseGraph` or their own
-//! opaque handles): `ai` (synapse-ai), `history` (synapse-history) and `caldav`
-//! (synapse-caldav). Add `pub mod <name>;` here, implement it
-//! on top of the locked `Graph`, and regenerate the bindings.
+//! Optional features are their own opaque handles over the shared graph, one module each:
+//! `ai`, `calendar`, `history`, `importer`, `review` and `sync`. To add one, add
+//! `pub mod <name>;` here, implement it, and regenerate the bindings.
 
 pub mod ai;
+pub mod calendar;
 pub mod dto;
 pub mod graph;
 pub mod graph_view;
