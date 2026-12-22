@@ -398,6 +398,12 @@ impl SyncClient {
             self.inner
                 .quarantined
                 .fetch_add(quarantined, Ordering::SeqCst);
+            // Published per batch, so the UI hears of it even if the cycle fails later.
+            if applied > 0 {
+                self.inner
+                    .state
+                    .send_modify(|s| s.remote_changes += applied);
+            }
             cur.pull_cursor = next;
             applied_total += applied;
             got_assets |= assets;
@@ -486,7 +492,7 @@ impl SyncClient {
         for h in missing {
             debug!(hash = %h, "downloading blob");
             match self.ensure_blob(&h).await {
-                Ok(()) => {}
+                Ok(()) => self.inner.state.send_modify(|s| s.remote_changes += 1),
                 Err(e)
                     if e.is_offline() || matches!(e, Error::Unauthorized | Error::Forbidden(_)) =>
                 {

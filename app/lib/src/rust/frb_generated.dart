@@ -11,6 +11,7 @@ import 'api/importer.dart';
 import 'api/layout.dart';
 import 'api/review.dart';
 import 'api/search_service.dart';
+import 'api/sync.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -74,7 +75,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1057305506;
+  int get rustContentHash => -1723183250;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -752,6 +753,30 @@ abstract class RustLibApi extends BaseApi {
     required String content,
   });
 
+  Future<void> crateApiSyncSyncServiceConnect({
+    required SyncService that,
+    required String url,
+    required String graphId,
+    required String token,
+  });
+
+  Future<void> crateApiSyncSyncServiceDisconnect({required SyncService that});
+
+  SyncService crateApiSyncSyncServiceOpen({required SynapseGraph graph});
+
+  SyncSnapshot crateApiSyncSyncServiceStatus({required SyncService that});
+
+  Future<void> crateApiSyncSyncServiceSyncNow({required SyncService that});
+
+  Future<SyncProbe> crateApiSyncSyncServiceTest({
+    required SyncService that,
+    required String url,
+    required String graphId,
+    required String token,
+  });
+
+  void crateApiSyncSyncServiceTrigger({required SyncService that});
+
   Future<AiAskEvent> crateApiAiAiAskEventDefault();
 
   Future<AiTokens> crateApiAiAiTokensDefault();
@@ -815,6 +840,14 @@ abstract class RustLibApi extends BaseApi {
   get rust_arc_decrement_strong_count_SynapseGraph;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SynapseGraphPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_SyncService;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_SyncService;
+
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SyncServicePtr;
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -5620,6 +5653,249 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiSyncSyncServiceConnect({
+    required SyncService that,
+    required String url,
+    required String graphId,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          sse_encode_String(url, serializer);
+          sse_encode_String(graphId, serializer);
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 125,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSyncSyncServiceConnectConstMeta,
+        argValues: [that, url, graphId, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceConnectConstMeta =>
+      const TaskConstMeta(
+        debugName: "SyncService_connect",
+        argNames: ["that", "url", "graphId", "token"],
+      );
+
+  @override
+  Future<void> crateApiSyncSyncServiceDisconnect({required SyncService that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 126,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSyncSyncServiceDisconnectConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceDisconnectConstMeta =>
+      const TaskConstMeta(
+        debugName: "SyncService_disconnect",
+        argNames: ["that"],
+      );
+
+  @override
+  SyncService crateApiSyncSyncServiceOpen({required SynapseGraph graph}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            graph,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 127,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSyncSyncServiceOpenConstMeta,
+        argValues: [graph],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceOpenConstMeta =>
+      const TaskConstMeta(debugName: "SyncService_open", argNames: ["graph"]);
+
+  @override
+  SyncSnapshot crateApiSyncSyncServiceStatus({required SyncService that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 128,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_sync_snapshot,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSyncSyncServiceStatusConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceStatusConstMeta =>
+      const TaskConstMeta(debugName: "SyncService_status", argNames: ["that"]);
+
+  @override
+  Future<void> crateApiSyncSyncServiceSyncNow({required SyncService that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 129,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSyncSyncServiceSyncNowConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceSyncNowConstMeta =>
+      const TaskConstMeta(
+        debugName: "SyncService_sync_now",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<SyncProbe> crateApiSyncSyncServiceTest({
+    required SyncService that,
+    required String url,
+    required String graphId,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          sse_encode_String(url, serializer);
+          sse_encode_String(graphId, serializer);
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 130,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_sync_probe,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSyncSyncServiceTestConstMeta,
+        argValues: [that, url, graphId, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceTestConstMeta =>
+      const TaskConstMeta(
+        debugName: "SyncService_test",
+        argNames: ["that", "url", "graphId", "token"],
+      );
+
+  @override
+  void crateApiSyncSyncServiceTrigger({required SyncService that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 131,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSyncSyncServiceTriggerConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceTriggerConstMeta =>
+      const TaskConstMeta(debugName: "SyncService_trigger", argNames: ["that"]);
+
+  @override
   Future<AiAskEvent> crateApiAiAiAskEventDefault() {
     return handler.executeNormal(
       NormalTask(
@@ -5628,7 +5904,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 125,
+            funcId: 132,
             port: port_,
           );
         },
@@ -5655,7 +5931,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 126,
+            funcId: 133,
             port: port_,
           );
         },
@@ -5729,6 +6005,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   get rust_arc_decrement_strong_count_SynapseGraph => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph;
 
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_SyncService => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_SyncService => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -5799,6 +6083,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   ForceLayout
   dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     dynamic raw,
@@ -5862,6 +6155,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   AiService
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
     dynamic raw,
@@ -5922,6 +6224,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return SynapseGraphImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  SyncService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -6234,6 +6545,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   HistorySnapshot dco_decode_box_autoadd_history_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_history_snapshot(raw);
+  }
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_i_64(raw);
   }
 
   @protected
@@ -6966,6 +7283,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
+  }
+
+  @protected
   ImportReportData? dco_decode_opt_box_autoadd_import_report_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_import_report_data(raw);
@@ -7201,6 +7524,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncPhase dco_decode_sync_phase(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SyncPhase.values[raw as int];
+  }
+
+  @protected
+  SyncProbe dco_decode_sync_probe(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SyncProbe(
+      graphExists: dco_decode_bool(arr[0]),
+      readOnly: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
+  SyncSnapshot dco_decode_sync_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return SyncSnapshot(
+      phase: dco_decode_sync_phase(arr[0]),
+      message: dco_decode_opt_String(arr[1]),
+      pendingOps: dco_decode_u_32(arr[2]),
+      lastSyncMs: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      quarantinedOps: dco_decode_u_32(arr[4]),
+      skippedAssets: dco_decode_u_32(arr[5]),
+      failedBlobs: dco_decode_u_32(arr[6]),
+      refusedAssets: dco_decode_u_32(arr[7]),
+      readOnly: dco_decode_bool(arr[8]),
+      remoteChanges: dco_decode_u_32(arr[9]),
+    );
+  }
+
+  @protected
   TagDto dco_decode_tag_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -7379,6 +7740,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ForceLayout
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     SseDeserializer deserializer,
@@ -7463,6 +7836,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   AiService
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
     SseDeserializer deserializer,
@@ -7541,6 +7926,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return SynapseGraphImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  SyncService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return SyncServiceImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -7851,6 +8248,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_history_snapshot(deserializer));
+  }
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_i_64(deserializer));
   }
 
   @protected
@@ -8869,6 +9272,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_i_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ImportReportData? sse_decode_opt_box_autoadd_import_report_data(
     SseDeserializer deserializer,
   ) {
@@ -9139,6 +9553,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncPhase sse_decode_sync_phase(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return SyncPhase.values[inner];
+  }
+
+  @protected
+  SyncProbe sse_decode_sync_probe(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_graphExists = sse_decode_bool(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
+    return SyncProbe(graphExists: var_graphExists, readOnly: var_readOnly);
+  }
+
+  @protected
+  SyncSnapshot sse_decode_sync_snapshot(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_phase = sse_decode_sync_phase(deserializer);
+    var var_message = sse_decode_opt_String(deserializer);
+    var var_pendingOps = sse_decode_u_32(deserializer);
+    var var_lastSyncMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_quarantinedOps = sse_decode_u_32(deserializer);
+    var var_skippedAssets = sse_decode_u_32(deserializer);
+    var var_failedBlobs = sse_decode_u_32(deserializer);
+    var var_refusedAssets = sse_decode_u_32(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
+    var var_remoteChanges = sse_decode_u_32(deserializer);
+    return SyncSnapshot(
+      phase: var_phase,
+      message: var_message,
+      pendingOps: var_pendingOps,
+      lastSyncMs: var_lastSyncMs,
+      quarantinedOps: var_quarantinedOps,
+      skippedAssets: var_skippedAssets,
+      failedBlobs: var_failedBlobs,
+      refusedAssets: var_refusedAssets,
+      readOnly: var_readOnly,
+      remoteChanges: var_remoteChanges,
+    );
+  }
+
+  @protected
   TagDto sse_decode_tag_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_name = sse_decode_String(deserializer);
@@ -9328,6 +9784,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SyncService self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as SyncServiceImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
     SseSerializer serializer,
@@ -9419,6 +9888,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SyncService self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as SyncServiceImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
     AiService self,
     SseSerializer serializer,
@@ -9504,6 +9986,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as SynapseGraphImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+    SyncService self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as SyncServiceImpl).frbInternalSseEncode(move: null),
       serializer,
     );
   }
@@ -9759,6 +10254,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_history_snapshot(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self, serializer);
   }
 
   @protected
@@ -10631,6 +11135,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_i_64(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_import_report_data(
     ImportReportData? self,
     SseSerializer serializer,
@@ -10850,6 +11367,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_memory_dto(self.onThisDay, serializer);
     sse_encode_list_forgotten_dto(self.forgotten, serializer);
+  }
+
+  @protected
+  void sse_encode_sync_phase(SyncPhase self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_sync_probe(SyncProbe self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.graphExists, serializer);
+    sse_encode_bool(self.readOnly, serializer);
+  }
+
+  @protected
+  void sse_encode_sync_snapshot(SyncSnapshot self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_sync_phase(self.phase, serializer);
+    sse_encode_opt_String(self.message, serializer);
+    sse_encode_u_32(self.pendingOps, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.lastSyncMs, serializer);
+    sse_encode_u_32(self.quarantinedOps, serializer);
+    sse_encode_u_32(self.skippedAssets, serializer);
+    sse_encode_u_32(self.failedBlobs, serializer);
+    sse_encode_u_32(self.refusedAssets, serializer);
+    sse_encode_bool(self.readOnly, serializer);
+    sse_encode_u_32(self.remoteChanges, serializer);
   }
 
   @protected
@@ -11919,4 +12464,64 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
         id: id,
         content: content,
       );
+}
+
+@sealed
+class SyncServiceImpl extends RustOpaque implements SyncService {
+  // Not to be used by end users
+  SyncServiceImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  SyncServiceImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        RustLib.instance.api.rust_arc_increment_strong_count_SyncService,
+    rustArcDecrementStrongCount:
+        RustLib.instance.api.rust_arc_decrement_strong_count_SyncService,
+    rustArcDecrementStrongCountPtr:
+        RustLib.instance.api.rust_arc_decrement_strong_count_SyncServicePtr,
+  );
+
+  /// Starts syncing in the background, replacing any previous connection. Does not wait for
+  /// the server: watch [`SyncService::status`].
+  Future<void> connect({
+    required String url,
+    required String graphId,
+    required String token,
+  }) => RustLib.instance.api.crateApiSyncSyncServiceConnect(
+    that: this,
+    url: url,
+    graphId: graphId,
+    token: token,
+  );
+
+  /// Stops syncing. Local edits stay pending and are pushed on the next connection.
+  Future<void> disconnect() =>
+      RustLib.instance.api.crateApiSyncSyncServiceDisconnect(that: this);
+
+  SyncSnapshot status() =>
+      RustLib.instance.api.crateApiSyncSyncServiceStatus(that: this);
+
+  /// Runs a full cycle right away and waits for it, also while backing off from a failure.
+  Future<void> syncNow() =>
+      RustLib.instance.api.crateApiSyncSyncServiceSyncNow(that: this);
+
+  /// Checks the server and the token without creating or changing anything.
+  Future<SyncProbe> test({
+    required String url,
+    required String graphId,
+    required String token,
+  }) => RustLib.instance.api.crateApiSyncSyncServiceTest(
+    that: this,
+    url: url,
+    graphId: graphId,
+    token: token,
+  );
+
+  /// Asks for a sync soon (call after local edits). Ignored while backing off from a failure.
+  void trigger() =>
+      RustLib.instance.api.crateApiSyncSyncServiceTrigger(that: this);
 }

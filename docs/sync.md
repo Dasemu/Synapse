@@ -112,6 +112,23 @@ runtime (`start()` spawns onto the current one). After local edits call `trigger
 - **Uploads** only complete when the server reports the blob stored (`HEAD` 200); `202`/`409`
   responses make the client resume until done.
 
+## In the app
+Settings → Sync: server URL, graph ID (generate one on the first device, type the same on the
+others), token, "Test connection" (changes nothing on the server), "Enable sync", "Sync now"
+and the client's state. It is off by default. While enabled, a top-bar icon shows the state.
+`http://` addresses outside this machine, a private network or a VPN range are flagged as
+unencrypted.
+
+- URL, graph ID and the on/off switch are preferences (`sync.*`); the token is only kept in the
+  OS keystore: Android Keystore (AES-GCM, ciphertext in preferences excluded from backup),
+  libsecret on Linux (needs a running secret service such as GNOME Keyring or KWallet) and the
+  Credential Manager on Windows.
+- `SyncService` (`synapse-ffi/src/api/sync.rs`) runs one client on its own tokio runtime. The
+  app triggers it after local writes and on resume, and polls its state while visible.
+- When remote changes arrive the open view is reloaded from the graph, but not while a text
+  field has focus, a write is queued or the settings are open: it waits. A reload returns the
+  view to the top.
+
 ## Op kinds
 `upsert_page`, `delete_page`, `upsert_block`, `delete_block`, `put_asset`, `set_alias` and
 `put_type_def` (type metadata: name, emoji, tombstone; LWW per type name key, schema v8) and

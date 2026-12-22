@@ -21,8 +21,8 @@
   (rust 1.99) cannot reuse artifacts built by rustup's toolchain (1.97) and cargokit picks up
   whichever `cargo` is first: `export PATH="$HOME/.cargo/bin:$PATH"` (check with
   `cargo --version`), or remove the distro `cargo`/`rust` packages.
-- Linux desktop: `clang cmake ninja-build gtk3-devel` (Fedora) / `clang cmake ninja-build
-  libgtk-3-dev` (Debian/Ubuntu).
+- Linux desktop: `clang cmake ninja-build gtk3-devel libsecret-devel` (Fedora) / `clang cmake
+  ninja-build libgtk-3-dev libsecret-1-dev` (Debian/Ubuntu).
 - Android: Android SDK + NDK (cargokit installs the Rust targets with rustup).
 - Windows: Visual Studio 2022 with "Desktop development with C++", Rust MSVC toolchain.
 

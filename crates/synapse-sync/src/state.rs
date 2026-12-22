@@ -41,6 +41,9 @@ pub struct SyncState {
     pub refused_assets: u64,
     /// The token may only read: remote changes arrive, local ones stay pending.
     pub read_only: bool,
+    /// Remote ops applied plus blobs downloaded since the client was created. Only grows:
+    /// when it changes, the local graph changed under the UI.
+    pub remote_changes: u64,
 }
 
 impl Default for SyncState {
@@ -57,6 +60,7 @@ impl Default for SyncState {
             failed_blobs: 0,
             refused_assets: 0,
             read_only: false,
+            remote_changes: 0,
         }
     }
 }

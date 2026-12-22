@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../state/keymap.dart';
 import '../theme/theme.dart';
 import '../widgets/dates.dart';
+import '../widgets/sync_indicator.dart';
 import 'all_pages_view.dart';
 import 'ask_view.dart';
 import 'journals_view.dart';
@@ -220,6 +221,7 @@ class _TopBar extends StatelessWidget {
           ),
           const Spacer(),
           if (narrow) const TabCountButton(),
+          const SyncIndicator(),
           // Phones: an icon instead of the pill keeps the bar from overflowing.
           if (MediaQuery.sizeOf(context).width < 600)
             icon(

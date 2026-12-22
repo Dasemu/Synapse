@@ -3616,6 +3616,8 @@ dependencies = [
  "synapse-import",
  "synapse-modules",
  "synapse-search",
+ "synapse-server",
+ "synapse-sync",
  "tempfile",
  "tokio",
  "uuid",
