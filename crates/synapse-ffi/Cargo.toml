@@ -13,6 +13,7 @@ anyhow = "1"
 chrono.workspace = true
 flutter_rust_bridge = "=2.13.0"
 synapse-core.workspace = true
+synapse-history = { path = "../synapse-history" }
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 serde_json.workspace = true
