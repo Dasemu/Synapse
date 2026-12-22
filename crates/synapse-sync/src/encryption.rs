@@ -187,8 +187,8 @@ impl GraphKey {
         }
         let mut data_key: Key = Zeroizing::new([0; KEY_LEN]);
         let mut sum = [0u8; 4];
-        for (i, pair) in digits.chunks_exact(2).enumerate() {
-            let byte = pair[0] << 4 | pair[1];
+        for (i, [high, low]) in digits.as_chunks::<2>().0.iter().enumerate() {
+            let byte = high << 4 | low;
             match i.checked_sub(KEY_LEN) {
                 None => data_key[i] = byte,
                 Some(j) => sum[j] = byte,
