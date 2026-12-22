@@ -374,18 +374,29 @@ fn joined_operations_are_one_step() {
     let p = g.create_page(NewPage::titled("P")).unwrap().id;
     let a = add(&g, p, None, "ab");
     g.pause();
-    let mark = g.undo_mark();
+    // Even right after typing in the same block.
+    g.update_block(a, "abc").unwrap();
+    g.undo_group_begin().unwrap();
     g.update_block(a, "a").unwrap();
-    g.insert_block(p, Placement::After(a), "b").unwrap();
-    g.undo_join(mark).unwrap();
+    g.insert_block(p, Placement::After(a), "bc").unwrap();
+    g.undo_group_end().unwrap();
+    done(g.undo());
+    assert_eq!(shape(&g, p), vec![(0, "abc".into())]);
+    done(g.redo());
+    assert_eq!(shape(&g, p), vec![(0, "a".into()), (0, "bc".into())]);
+    for want in ["abc", "ab"] {
+        done(g.undo());
+        assert_eq!(shape(&g, p), vec![(0, want.into())]);
+    }
+    // A group around each save still lets typing coalesce.
+    g.pause();
+    for t in ["x", "xy"] {
+        g.undo_group_begin().unwrap();
+        g.update_block(a, t).unwrap();
+        g.undo_group_end().unwrap();
+    }
     done(g.undo());
     assert_eq!(shape(&g, p), vec![(0, "ab".into())]);
-    done(g.redo());
-    assert_eq!(shape(&g, p), vec![(0, "a".into()), (0, "b".into())]);
-    g.undo_join(g.undo_mark()).unwrap();
-    done(g.undo());
-    done(g.undo());
-    assert!(shape(&g, p).is_empty());
 }
 
 #[test]

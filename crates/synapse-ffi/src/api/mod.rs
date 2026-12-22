@@ -7,6 +7,9 @@
 //! - `graph_view`: the whole page-level graph for the graph views (cached by op seq).
 //! - `structure`: hubs (folder-like pages), namespaces and the legacy page purge.
 //! - `tags`: free-form tags on pages (names, not pages) and their vocabulary.
+//! - `undo`: undo and redo of this device's edits.
+//! - `templates`: page, block and journal templates.
+//! - `annotations`: notes on regions of an image (child blocks of the image's block).
 //! - `modules`: installed WebAssembly modules (synapse-modules) and requests to them.
 //! - `layout`: Barnes-Hut force-directed layout, stepped from Dart off the UI thread.
 //!
@@ -15,6 +18,7 @@
 //! (synapse-caldav) and `sync` (synapse-sync client). Add `pub mod <name>;` here, implement it
 //! on top of the locked `Graph`, and regenerate the bindings.
 
+pub mod annotations;
 pub mod dto;
 pub mod graph;
 pub mod graph_view;
@@ -25,3 +29,5 @@ pub mod search;
 pub mod search_service;
 pub mod structure;
 pub mod tags;
+pub mod templates;
+pub mod undo;

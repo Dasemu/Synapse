@@ -44,6 +44,8 @@ pub struct UndoStep {
     pub block: Option<BlockId>,
     /// Pages the step deleted (e.g. undoing a creation).
     pub deleted: Vec<PageId>,
+    /// Only outlines changed: no title, tag, hub, alias or type did.
+    pub blocks_only: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -103,6 +105,8 @@ struct Log {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     next_seq: u64,
+    /// First sequence number of the open group.
+    group: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -255,17 +259,24 @@ impl Graph {
         !self.undo.log.borrow().redo.is_empty()
     }
 
-    /// A position in the history for [`Graph::undo_join`].
-    pub fn undo_mark(&self) -> u64 {
-        self.undo.log.borrow().next_seq
+    /// Opens a group: everything recorded until [`Graph::undo_group_end`] is one step. For user
+    /// actions made of several graph operations that cannot share a transaction. Groups do not
+    /// nest (opening one closes the one before).
+    pub fn undo_group_begin(&self) -> Result<()> {
+        self.undo_group_end()?;
+        let mut log = self.undo.log.borrow_mut();
+        log.group = Some(log.next_seq);
+        Ok(())
     }
 
-    /// Makes every step recorded since `mark` a single one, for user actions made of several
-    /// graph operations that cannot share a transaction.
-    pub fn undo_join(&self, mark: u64) -> Result<()> {
+    /// Closes the open group, if any.
+    pub fn undo_group_end(&self) -> Result<()> {
         let joined = {
             let mut log = self.undo.log.borrow_mut();
-            let at = log.undo.partition_point(|s| s.seq < mark);
+            let Some(start) = log.group.take() else {
+                return Ok(());
+            };
+            let at = log.undo.partition_point(|s| s.seq < start);
             let mut steps = log.undo.split_off(at).into_iter();
             let Some(mut first) = steps.next() else {
                 return Ok(());
@@ -273,11 +284,14 @@ impl Graph {
             for s in steps {
                 absorb(&mut first.changes, s.changes);
                 first.at = s.at;
-                first.typing = None;
+                if first.typing != s.typing {
+                    first.typing = None;
+                }
             }
             first
         };
-        self.push_pruned(joined)
+        self.push_pruned(joined)?;
+        self.join_typing()
     }
 
     /// Reverts the last recorded step by writing new ops.
@@ -399,8 +413,7 @@ impl Graph {
 
     /// Adds a committed transaction to the history.
     pub(crate) fn undo_commit(&self, done: Collected) -> Result<()> {
-        let now = self.now_ms();
-        let joined = {
+        {
             let mut log = self.undo.log.borrow_mut();
             log.remap(&done.remaps);
             if done.changes.is_empty() {
@@ -411,37 +424,46 @@ impl Graph {
             let step = Step {
                 seq,
                 typing: done.typing,
-                at: now,
+                at: self.now_ms(),
                 changes: done.changes,
             };
             match self.undo.mode.get() {
-                Mode::Undo => {
-                    log.redo.push(step);
-                    return Ok(());
-                }
-                Mode::Redo => {
-                    log.undo.push_back(step);
-                    return Ok(());
-                }
-                Mode::Edit => {}
-            }
-            log.redo.clear();
-            let same_typing = step.typing.is_some()
-                && log.undo.back().is_some_and(|last| {
-                    last.typing == step.typing && (0..=TYPING_GAP_MS).contains(&(now - last.at))
-                });
-            match same_typing.then(|| log.undo.pop_back()).flatten() {
-                Some(mut last) => {
-                    absorb(&mut last.changes, step.changes);
-                    last.at = now;
-                    last
-                }
-                None => {
+                Mode::Undo => log.redo.push(step),
+                Mode::Redo => log.undo.push_back(step),
+                Mode::Edit => {
+                    log.redo.clear();
                     log.undo.push_back(step);
                     log.trim(self.undo.max_steps.get());
-                    return Ok(());
                 }
             }
+            if log.group.is_some() {
+                return Ok(());
+            }
+        }
+        self.join_typing()
+    }
+
+    /// Joins the last step to the one before when both are the same stretch of typing.
+    fn join_typing(&self) -> Result<()> {
+        let joined = {
+            let mut log = self.undo.log.borrow_mut();
+            let n = log.undo.len();
+            if n < 2 {
+                return Ok(());
+            }
+            let (prev, last) = (&log.undo[n - 2], &log.undo[n - 1]);
+            if last.typing.is_none()
+                || last.typing != prev.typing
+                || !(0..=TYPING_GAP_MS).contains(&(last.at - prev.at))
+            {
+                return Ok(());
+            }
+            let (Some(last), Some(mut prev)) = (log.undo.pop_back(), log.undo.pop_back()) else {
+                return Ok(());
+            };
+            absorb(&mut prev.changes, last.changes);
+            prev.at = last.at;
+            prev
         };
         self.push_pruned(joined)
     }
@@ -538,7 +560,12 @@ impl Graph {
             }
         }
 
-        let mut out = UndoStep::default();
+        let mut out = UndoStep {
+            blocks_only: changes
+                .iter()
+                .all(|c| c.soft || matches!(c.key, Key::Block(_))),
+            ..Default::default()
+        };
         // Blocks leave a page before it is deleted (deleting a page drops the blocks on it).
         for c in &changes {
             let _soft = set(&self.undo.soft, c.soft);
