@@ -19,6 +19,9 @@ pub struct Info {
     /// recreated and clients must restart their cursors.
     pub server_id: String,
     pub last_seq: i64,
+    /// The token may not push: the client only pulls.
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 /// An op to push: the local HLC plus the payload.
