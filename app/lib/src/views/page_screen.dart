@@ -11,6 +11,7 @@ import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
+import 'ai_dialogs.dart';
 import 'convert_dialog.dart';
 import 'graph_view.dart';
 import 'hub_screen.dart';
@@ -779,6 +780,7 @@ class PageMenu extends StatelessWidget {
       'hub' => _toHub(context),
       'note' => _toNote(context),
       'delete' => _delete(context),
+      'ai' => suggestForPage(context, page.id),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
@@ -787,6 +789,11 @@ class PageMenu extends StatelessWidget {
       if (page.isHub)
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
       const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
+      if (AppScope.read(context).ai.backend != null)
+        const PopupMenuItem(
+          value: 'ai',
+          child: Text('Suggest links and tags…'),
+        ),
       const PopupMenuDivider(),
       PopupMenuItem(
         key: const ValueKey('page-delete'),

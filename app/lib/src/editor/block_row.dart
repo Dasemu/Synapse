@@ -13,6 +13,7 @@ import '../theme/theme.dart';
 import 'completion.dart';
 import 'markdown.dart';
 import '../widgets/module_ui.dart';
+import '../views/ai_menu.dart';
 
 const indentWidth = 24.0;
 const _gutter = 18.0;
@@ -152,6 +153,10 @@ class _BlockRowState extends State<BlockRow> {
         cursor: SystemMouseCursors.grab,
         child: GestureDetector(
           onTap: widget.hasChildren ? () => c.toggleCollapsed(n) : null,
+          onSecondaryTapUp: (d) =>
+              showBlockAiMenu(context, d.globalPosition, n),
+          onLongPressStart: (d) =>
+              showBlockAiMenu(context, d.globalPosition, n),
           child: dot,
         ),
       ),

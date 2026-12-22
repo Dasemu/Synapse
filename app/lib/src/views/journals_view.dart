@@ -7,6 +7,7 @@ import '../state/outline_controller.dart';
 import '../theme/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
+import 'weekly_review_card.dart';
 
 /// Continuous feed of journals, today on top, loading older days as you scroll.
 class JournalsView extends StatefulWidget {
@@ -97,6 +98,10 @@ class _JournalsViewState extends State<JournalsView> {
           child: CustomScrollView(
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                sliver: const SliverToBoxAdapter(child: WeeklyReviewCard()),
+              ),
               for (final d in _days)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
