@@ -10,6 +10,7 @@ import '../state/keymap.dart';
 import '../state/outline_controller.dart';
 import '../state/outline_ops.dart';
 import '../theme/theme.dart';
+import '../views/query_block.dart';
 import 'completion.dart';
 import 'markdown.dart';
 import '../widgets/module_ui.dart';
@@ -325,6 +326,8 @@ class _BlockViewState extends State<BlockView> {
       onUrl: openUrl,
       onToggleTodo: () => widget.controller.cycleTodo(widget.node),
       macro: (name, args) {
+        final own = reviewMacro(app, name, args);
+        if (own != null) return own;
         final id = app.modules.macroOwner(name);
         return id == null
             ? null

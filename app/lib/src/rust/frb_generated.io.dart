@@ -6,6 +6,7 @@
 import 'api/dto.dart';
 import 'api/graph.dart';
 import 'api/layout.dart';
+import 'api/review.dart';
 import 'api/search_service.dart';
 
 import 'dart:async';
@@ -29,6 +30,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayoutPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ReviewServicePtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewServicePtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_SearchServicePtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchServicePtr;
 
@@ -42,6 +47,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  ReviewService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     dynamic raw,
   );
 
@@ -64,6 +75,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReviewService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    dynamic raw,
+  );
+
+  @protected
   SynapseGraph
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     dynamic raw,
@@ -72,6 +89,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  ReviewService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     dynamic raw,
   );
 
@@ -121,10 +144,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  CardGrade dco_decode_card_grade(dynamic raw);
+
+  @protected
+  CardLineDto dco_decode_card_line_dto(dynamic raw);
+
+  @protected
   EditDto dco_decode_edit_dto(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  ForgottenDto dco_decode_forgotten_dto(dynamic raw);
 
   @protected
   GraphData dco_decode_graph_data(dynamic raw);
@@ -166,7 +198,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockHit> dco_decode_list_block_hit(dynamic raw);
 
   @protected
+  List<CardLineDto> dco_decode_list_card_line_dto(dynamic raw);
+
+  @protected
   List<EditDto> dco_decode_list_edit_dto(dynamic raw);
+
+  @protected
+  List<ForgottenDto> dco_decode_list_forgotten_dto(dynamic raw);
 
   @protected
   List<GraphNode> dco_decode_list_graph_node(dynamic raw);
@@ -176,6 +214,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw);
+
+  @protected
+  List<MemoryDto> dco_decode_list_memory_dto(dynamic raw);
 
   @protected
   List<ModuleDto> dco_decode_list_module_dto(dynamic raw);
@@ -214,7 +255,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<QueryHitDto> dco_decode_list_query_hit_dto(dynamic raw);
+
+  @protected
   List<RelatedDto> dco_decode_list_related_dto(dynamic raw);
+
+  @protected
+  List<ReviewCardDto> dco_decode_list_review_card_dto(dynamic raw);
 
   @protected
   List<TagDto> dco_decode_list_tag_dto(dynamic raw);
@@ -224,6 +271,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TitleHit> dco_decode_list_title_hit(dynamic raw);
+
+  @protected
+  MemoryDto dco_decode_memory_dto(dynamic raw);
 
   @protected
   ModuleDto dco_decode_module_dto(dynamic raw);
@@ -268,10 +318,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind dco_decode_place_kind(dynamic raw);
 
   @protected
+  QueryHitDto dco_decode_query_hit_dto(dynamic raw);
+
+  @protected
+  QueryResultDto dco_decode_query_result_dto(dynamic raw);
+
+  @protected
   (String?, String?) dco_decode_record_opt_string_opt_string(dynamic raw);
 
   @protected
   RelatedDto dco_decode_related_dto(dynamic raw);
+
+  @protected
+  ReviewCardDto dco_decode_review_card_dto(dynamic raw);
+
+  @protected
+  SuggestionsDto dco_decode_suggestions_dto(dynamic raw);
 
   @protected
   TagDto dco_decode_tag_dto(dynamic raw);
@@ -310,6 +372,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReviewService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SearchService
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
     SseDeserializer deserializer,
@@ -328,6 +396,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReviewService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SynapseGraph
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SseDeserializer deserializer,
@@ -336,6 +410,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     SseDeserializer deserializer,
   );
 
@@ -387,10 +467,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  CardGrade sse_decode_card_grade(SseDeserializer deserializer);
+
+  @protected
+  CardLineDto sse_decode_card_line_dto(SseDeserializer deserializer);
+
+  @protected
   EditDto sse_decode_edit_dto(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  ForgottenDto sse_decode_forgotten_dto(SseDeserializer deserializer);
 
   @protected
   GraphData sse_decode_graph_data(SseDeserializer deserializer);
@@ -434,7 +523,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockHit> sse_decode_list_block_hit(SseDeserializer deserializer);
 
   @protected
+  List<CardLineDto> sse_decode_list_card_line_dto(SseDeserializer deserializer);
+
+  @protected
   List<EditDto> sse_decode_list_edit_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ForgottenDto> sse_decode_list_forgotten_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GraphNode> sse_decode_list_graph_node(SseDeserializer deserializer);
@@ -446,6 +543,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LegacyCandidate> sse_decode_list_legacy_candidate(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<MemoryDto> sse_decode_list_memory_dto(SseDeserializer deserializer);
 
   @protected
   List<ModuleDto> sse_decode_list_module_dto(SseDeserializer deserializer);
@@ -488,7 +588,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<QueryHitDto> sse_decode_list_query_hit_dto(SseDeserializer deserializer);
+
+  @protected
   List<RelatedDto> sse_decode_list_related_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ReviewCardDto> sse_decode_list_review_card_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<TagDto> sse_decode_list_tag_dto(SseDeserializer deserializer);
@@ -500,6 +608,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TitleHit> sse_decode_list_title_hit(SseDeserializer deserializer);
+
+  @protected
+  MemoryDto sse_decode_memory_dto(SseDeserializer deserializer);
 
   @protected
   ModuleDto sse_decode_module_dto(SseDeserializer deserializer);
@@ -548,12 +659,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind sse_decode_place_kind(SseDeserializer deserializer);
 
   @protected
+  QueryHitDto sse_decode_query_hit_dto(SseDeserializer deserializer);
+
+  @protected
+  QueryResultDto sse_decode_query_result_dto(SseDeserializer deserializer);
+
+  @protected
   (String?, String?) sse_decode_record_opt_string_opt_string(
     SseDeserializer deserializer,
   );
 
   @protected
   RelatedDto sse_decode_related_dto(SseDeserializer deserializer);
+
+  @protected
+  ReviewCardDto sse_decode_review_card_dto(SseDeserializer deserializer);
+
+  @protected
+  SuggestionsDto sse_decode_suggestions_dto(SseDeserializer deserializer);
 
   @protected
   TagDto sse_decode_tag_dto(SseDeserializer deserializer);
@@ -597,6 +720,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
     SearchService self,
     SseSerializer serializer,
@@ -618,6 +748,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SynapseGraph self,
     SseSerializer serializer,
@@ -627,6 +764,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
     SseSerializer serializer,
   );
 
@@ -684,10 +828,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_card_grade(CardGrade self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_card_line_dto(CardLineDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_edit_dto(EditDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_forgotten_dto(ForgottenDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_graph_data(GraphData self, SseSerializer serializer);
@@ -735,7 +888,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_block_hit(List<BlockHit> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_card_line_dto(
+    List<CardLineDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_edit_dto(List<EditDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_forgotten_dto(
+    List<ForgottenDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_graph_node(
@@ -749,6 +914,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_legacy_candidate(
     List<LegacyCandidate> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_memory_dto(
+    List<MemoryDto> self,
     SseSerializer serializer,
   );
 
@@ -816,8 +987,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_query_hit_dto(
+    List<QueryHitDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_related_dto(
     List<RelatedDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_review_card_dto(
+    List<ReviewCardDto> self,
     SseSerializer serializer,
   );
 
@@ -832,6 +1015,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_title_hit(List<TitleHit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_memory_dto(MemoryDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_module_dto(ModuleDto self, SseSerializer serializer);
@@ -888,6 +1074,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_place_kind(PlaceKind self, SseSerializer serializer);
 
   @protected
+  void sse_encode_query_hit_dto(QueryHitDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_query_result_dto(
+    QueryResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_record_opt_string_opt_string(
     (String?, String?) self,
     SseSerializer serializer,
@@ -895,6 +1090,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_related_dto(RelatedDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_review_card_dto(ReviewCardDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_suggestions_dto(
+    SuggestionsDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_tag_dto(TagDto self, SseSerializer serializer);
@@ -973,6 +1177,40 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayoutPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewServicePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewServicePtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
