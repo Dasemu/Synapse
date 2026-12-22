@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/calendar.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
 import 'api/layout.dart';
@@ -27,6 +28,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_CalendarServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ForceLayoutPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout;
 
@@ -40,6 +45,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  CalendarService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    dynamic raw,
+  );
 
   @protected
   ForceLayout
@@ -66,8 +77,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CalendarService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    dynamic raw,
+  );
+
+  @protected
   SynapseGraph
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+    dynamic raw,
+  );
+
+  @protected
+  CalendarService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
     dynamic raw,
   );
 
@@ -114,6 +137,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  CalendarAccountData dco_decode_box_autoadd_calendar_account_data(dynamic raw);
+
+  @protected
+  CalendarEventData dco_decode_box_autoadd_calendar_event_data(dynamic raw);
+
+  @protected
+  CalendarEventFields dco_decode_box_autoadd_calendar_event_fields(dynamic raw);
+
+  @protected
   PageData dco_decode_box_autoadd_page_data(dynamic raw);
 
   @protected
@@ -121,6 +153,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  CalendarAccountData dco_decode_calendar_account_data(dynamic raw);
+
+  @protected
+  CalendarEventData dco_decode_calendar_event_data(dynamic raw);
+
+  @protected
+  CalendarEventFields dco_decode_calendar_event_fields(dynamic raw);
+
+  @protected
+  CalendarSaveResult dco_decode_calendar_save_result(dynamic raw);
+
+  @protected
+  CalendarSourceData dco_decode_calendar_source_data(dynamic raw);
+
+  @protected
+  CalendarSyncOutcome dco_decode_calendar_sync_outcome(dynamic raw);
 
   @protected
   EditDto dco_decode_edit_dto(dynamic raw);
@@ -166,6 +216,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BlockHit> dco_decode_list_block_hit(dynamic raw);
+
+  @protected
+  List<CalendarEventData> dco_decode_list_calendar_event_data(dynamic raw);
+
+  @protected
+  List<CalendarSourceData> dco_decode_list_calendar_source_data(dynamic raw);
 
   @protected
   List<EditDto> dco_decode_list_edit_dto(dynamic raw);
@@ -306,6 +362,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  CalendarService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ForceLayout
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     SseDeserializer deserializer,
@@ -330,8 +392,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CalendarService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SynapseGraph
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
     SseDeserializer deserializer,
   );
 
@@ -380,6 +454,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CalendarAccountData sse_decode_box_autoadd_calendar_account_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventData sse_decode_box_autoadd_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventFields sse_decode_box_autoadd_calendar_event_fields(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PageData sse_decode_box_autoadd_page_data(SseDeserializer deserializer);
 
   @protected
@@ -387,6 +476,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  CalendarAccountData sse_decode_calendar_account_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventData sse_decode_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventFields sse_decode_calendar_event_fields(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSaveResult sse_decode_calendar_save_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSourceData sse_decode_calendar_source_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSyncOutcome sse_decode_calendar_sync_outcome(
+    SseDeserializer deserializer,
+  );
 
   @protected
   EditDto sse_decode_edit_dto(SseDeserializer deserializer);
@@ -434,6 +553,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BlockHit> sse_decode_list_block_hit(SseDeserializer deserializer);
+
+  @protected
+  List<CalendarEventData> sse_decode_list_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CalendarSourceData> sse_decode_list_calendar_source_data(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<EditDto> sse_decode_list_edit_dto(SseDeserializer deserializer);
@@ -592,6 +721,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
     SseSerializer serializer,
@@ -620,8 +756,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SynapseGraph self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
     SseSerializer serializer,
   );
 
@@ -674,6 +824,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_calendar_account_data(
+    CalendarAccountData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_calendar_event_data(
+    CalendarEventData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_calendar_event_fields(
+    CalendarEventFields self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_page_data(
     PageData self,
     SseSerializer serializer,
@@ -684,6 +852,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_calendar_account_data(
+    CalendarAccountData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_event_data(
+    CalendarEventData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_event_fields(
+    CalendarEventFields self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_save_result(
+    CalendarSaveResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_source_data(
+    CalendarSourceData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_sync_outcome(
+    CalendarSyncOutcome self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_edit_dto(EditDto self, SseSerializer serializer);
@@ -735,6 +939,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_block_hit(List<BlockHit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_calendar_event_data(
+    List<CalendarEventData> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_calendar_source_data(
+    List<CalendarSourceData> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_edit_dto(List<EditDto> self, SseSerializer serializer);
@@ -935,6 +1151,22 @@ class RustLibWire implements BaseWire {
   RustLibWire.fromExternalLibrary(ExternalLibrary lib);
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     int ptr,
   ) => wasmModule
@@ -989,6 +1221,16 @@ external RustLibWasmModule get wasmModule;
 @JS()
 @anonymous
 extension type RustLibWasmModule._(JSObject _) implements JSObject {
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  );
+
   external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     int ptr,

@@ -5,6 +5,7 @@ import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/calendar_events.dart';
 import '../widgets/type_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
@@ -33,15 +34,21 @@ class _PageScreenState extends State<PageScreen> {
   PageStructure? _structure;
   Map<String, int> _hubSizes = const {};
   Object? _error;
+  late final ValueNotifier<int> _synced;
 
   @override
   void initState() {
     super.initState();
+    _synced = AppScope.read(context).calendar.graphChanged
+      ..addListener(_refresh);
     _load();
   }
 
+  void _refresh() => _outline?.refresh();
+
   @override
   void dispose() {
+    _synced.removeListener(_refresh);
     _outline?.dispose();
     super.dispose();
   }
@@ -232,6 +239,8 @@ class _Header extends StatelessWidget {
                 JournalChain(view: view),
               ],
             ),
+            const SizedBox(height: 10),
+            CalendarDayEvents(day: journal),
           ] else ...[
             if (structure != null && structure!.nsPath.isNotEmpty) ...[
               Breadcrumb(path: structure!.nsPath),

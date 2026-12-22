@@ -15,6 +15,7 @@
 //! (synapse-caldav) and `sync` (synapse-sync client). Add `pub mod <name>;` here, implement it
 //! on top of the locked `Graph`, and regenerate the bindings.
 
+pub mod calendar;
 pub mod dto;
 pub mod graph;
 pub mod graph_view;

@@ -5,6 +5,7 @@ import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/calendar_events.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
 
@@ -28,15 +29,25 @@ class _JournalsViewState extends State<JournalsView> {
   bool _loading = false;
   bool _exhausted = false;
   Object? _error;
+  late final ValueNotifier<int> _synced;
 
   @override
   void initState() {
     super.initState();
+    _synced = AppScope.read(context).calendar.graphChanged
+      ..addListener(_refresh);
     _loadMore();
+  }
+
+  void _refresh() {
+    for (final d in _days) {
+      d.controller.refresh();
+    }
   }
 
   @override
   void dispose() {
+    _synced.removeListener(_refresh);
     for (final d in _days) {
       d.controller.dispose();
     }
@@ -186,6 +197,7 @@ class _JournalHeader extends StatelessWidget {
               ),
             ],
           ),
+          CalendarDayEvents(day: date),
           // No previous/next links here: the list itself is the chain (scroll up or
           // down). A journal opened on its own (PageScreen) keeps them.
         ],

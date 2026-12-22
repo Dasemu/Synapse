@@ -12,11 +12,15 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 anyhow = "1"
 chrono.workspace = true
 flutter_rust_bridge = "=2.13.0"
+synapse-caldav = { path = "../synapse-caldav" }
 synapse-core.workspace = true
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 serde_json.workspace = true
 uuid.workspace = true
+chrono-tz = "0.10.4"
+iana-time-zone = "0.1.65"
+tokio = { version = "1.54.0", features = ["rt", "net", "time"] }
 
 [dev-dependencies]
 tempfile = "3"

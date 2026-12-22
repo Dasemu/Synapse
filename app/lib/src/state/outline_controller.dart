@@ -356,6 +356,33 @@ class OutlineController extends ChangeNotifier {
     });
   }
 
+  /// Re-reads the outline after the graph was changed outside this editor (e.g. by a
+  /// calendar sync). Text that is being typed or is not saved yet is kept.
+  void refresh() {
+    _enqueue(() async {
+      final structural = _structuralEdits;
+      final before = {for (final n in nodes) n: n.content};
+      final server = await backend.outline(pageId);
+      if (_disposed || structural != _structuralEdits) return;
+      if (nodes.any((n) => n.id.startsWith('_tmp'))) return;
+      final local = {for (final n in nodes) n.id: n};
+      final adopted = server.map((b) {
+        final n = local[b.id];
+        if (n == null) return OutlineNode.fromDto(b);
+        final typed = _timers.containsKey(n) || n.content != before[n];
+        if (!typed) n.content = b.content;
+        return n
+          ..depth = b.depth
+          ..parentId = b.parentId
+          ..collapsed = b.collapsed;
+      }).toList();
+      nodes
+        ..clear()
+        ..addAll(adopted);
+      notifyListeners();
+    });
+  }
+
   void _enqueue(Future<void> Function() task) {
     queue.run(task).ignore();
   }

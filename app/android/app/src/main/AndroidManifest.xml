@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Calendar sync (release builds do not get it from the debug manifest). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Synapse"
         android:name="${applicationName}"
