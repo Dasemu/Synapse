@@ -515,43 +515,103 @@ fn write_tools_curate_pages() {
     assert!(gp.hubs.is_empty());
 }
 
+/// The text of a day's journal blocks, in order.
+fn journal_text(g: &Graph, d: &str) -> Vec<String> {
+    g.page_tree(synapse_core::store::journal_id(day(d)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, b)| b.content)
+        .collect()
+}
+
+fn append(g: &Graph, page: &str, content: &str) -> ToolResult {
+    let (page, content) = (page.to_string(), content.to_string());
+    write(g, move |g| {
+        tools::append_blocks(
+            g,
+            &AppendBlocksParams {
+                page: page.clone(),
+                content: content.clone(),
+                parent: None,
+            },
+        )
+    })
+}
+
 #[test]
-fn write_tools_refuse_journals_and_roll_back_on_error() {
+fn journals_can_be_written() {
     let (_d, g) = fixture();
-    let jblock = g
-        .page_tree(synapse_core::store::journal_id(day("2026-03-10")))
+    // An existing journal keeps what it had.
+    let out = append(&g, "today", "- Called Ana\n  - about [[Dune]]").unwrap();
+    assert!(
+        out.starts_with("Appended 2 blocks to [[2026-03-10]]"),
+        "{out}"
+    );
+    assert_eq!(
+        journal_text(&g, "2026-03-10"),
+        [
+            "Talked about Dune and [[Gardening]] with Ana",
+            "Called Ana",
+            "about [[Dune]]"
+        ]
+    );
+    // A missing one is created, whatever the way to name the day.
+    append(&g, "yesterday", "- one").unwrap();
+    append(&g, "[[2026-03-09]]", "- two").unwrap();
+    assert_eq!(journal_text(&g, "2026-03-09"), ["one", "two"]);
+
+    let id = g
+        .page_tree(synapse_core::store::journal_id(day("2026-03-09")))
         .unwrap()[0]
         .1
         .id;
+    write(&g, move |g| {
+        tools::update_block(
+            g,
+            &UpdateBlockParams {
+                block: id.to_string(),
+                content: "uno".into(),
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(journal_text(&g, "2026-03-09"), ["uno", "two"]);
+    write(&g, move |g| {
+        tools::delete_block(
+            g,
+            &DeleteBlockParams {
+                block: id.to_string(),
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(journal_text(&g, "2026-03-09"), ["two"]);
+
+    // A page that does not exist is still an error, not a new journal.
+    assert!(append(&g, "No such page", "- x").is_err());
+}
+
+#[test]
+fn a_journal_started_here_gets_the_template() {
+    let dir = tempfile::tempdir().unwrap();
+    let g = Graph::open(dir.path()).unwrap();
+    let t = g.create_page(NewPage::titled("Daily")).unwrap();
+    g.insert_block(t.id, Placement::LastChildOf(None), "Plan")
+        .unwrap();
+    g.set_page_template(t.id, true).unwrap();
+    g.set_journal_template(Some(t.id)).unwrap();
+    append(&g, "today", "- written").unwrap();
+    let today = g.today().to_string();
+    assert_eq!(journal_text(&g, &today), ["Plan", "written"]);
+}
+
+#[test]
+fn journal_metadata_is_refused_and_errors_roll_back() {
+    let (_d, g) = fixture();
     let seq = g.last_seq().unwrap();
     for e in [
-        write(&g, |g| {
-            tools::append_blocks(
-                g,
-                &AppendBlocksParams {
-                    page: "today".into(),
-                    content: "- x".into(),
-                    parent: None,
-                },
-            )
-        }),
-        write(&g, move |g| {
-            tools::update_block(
-                g,
-                &UpdateBlockParams {
-                    block: jblock.to_string(),
-                    content: "x".into(),
-                },
-            )
-        }),
-        write(&g, move |g| {
-            tools::delete_block(
-                g,
-                &DeleteBlockParams {
-                    block: jblock.to_string(),
-                },
-            )
-        }),
+        // Fails after creating the journal: the day must not stay behind.
+        append(&g, "2026-03-09", "   "),
         write(&g, |g| {
             tools::set_page_tags(
                 g,

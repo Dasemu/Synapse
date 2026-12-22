@@ -10,7 +10,7 @@
 //! Read tools run inside a transaction that is always rolled back, so they can never change
 //! the graph. Write tools run in `BEGIN IMMEDIATE` (short write lock, retried while SQLite is
 //! busy) through the normal `Graph` API, so every change is logged as ops and syncs.
-//! Journals are read-only: write tools refuse journal pages.
+//! Journal blocks can be written like any other; the type, tags and hub tools refuse journals.
 
 pub use rmcp;
 
@@ -198,8 +198,9 @@ nested Markdown blocks, daily journals (pages titled YYYY-MM-DD), [[links]], #ta
 type per page, and hubs (folders). Pages are addressed by title, alias or id; blocks by the \
 ((id)) shown after them. Typical workflow: read recent journals (get_journal, journal_links, \
 timeline), then curate pages: create pages for things mentioned in journals, type and tag them \
-reusing the existing vocabulary (list_types, list_tags) and file them in hubs. Journals are \
-read-only through this server.";
+reusing the existing vocabulary (list_types, list_tags) and file them in hubs. Journals \
+are the user's own diary: append to them (append_blocks with page \"today\" or a date), but edit or \
+delete what is already there only when the user asks.";
 
 /// The MCP handler. Cheap to clone.
 #[derive(Clone)]
@@ -418,7 +419,7 @@ impl SynapseMcp {
     }
 
     #[tool(
-        description = "Append a Markdown outline to a page (at the end, or under a parent block). Journals are read-only.",
+        description = "Append a Markdown outline to a page or journal (at the end, or under a parent block). `page` may be \"today\" or a date (YYYY-MM-DD): a journal that does not exist yet is created.",
         annotations(read_only_hint = false, destructive_hint = false)
     )]
     async fn append_blocks(
@@ -430,7 +431,7 @@ impl SynapseMcp {
     }
 
     #[tool(
-        description = "Replace the text of a block on a page (children are kept). Journal blocks are read-only.",
+        description = "Replace the text of a block on a page or journal (children are kept). Change existing journal blocks only when the user asks.",
         annotations(read_only_hint = false, destructive_hint = true)
     )]
     async fn update_block(
@@ -442,7 +443,7 @@ impl SynapseMcp {
     }
 
     #[tool(
-        description = "Delete a block and its children from a page. Journal blocks are read-only.",
+        description = "Delete a block and its children from a page or journal. Delete journal blocks only when the user asks.",
         annotations(read_only_hint = false, destructive_hint = true)
     )]
     async fn delete_block(
