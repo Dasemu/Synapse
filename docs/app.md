@@ -63,7 +63,8 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
   indent/outdent (direct outdenting), Backspace at start merges into the previous
   block, Delete at end pulls the next one in, ↑/↓/←/→ cross block edges, Alt+Shift+↑/↓ move
   among siblings, Ctrl+↑/↓ collapse/expand, Ctrl+Enter cycles TODO/DONE, Esc leaves editing.
-- `[[`, `((` auto-pair; `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
+- `[[`, `((` auto-pair (skipped when typing outruns the app); typing `]]` or `))` goes over the
+  closing brackets it added. `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - `/` at the start of a word opens the command menu: `/link` (page link, then the page picker),
   `/ref`, `/url`, `/image`, `/bold`, `/italic`, `/strike`, `/highlight`, `/code`, `/codeblock`,
   `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`,

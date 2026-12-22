@@ -117,6 +117,72 @@ void main() {
       expect(v!.text, 'a[[]]');
       expect(v.selection.baseOffset, 3);
     });
+
+    /// Types `keys` at the caret (`|`) of `start`. The first `late` updates of the platform
+    /// arrive once all the keys have been declined, as when typing faster than the app.
+    String type(String start, String keys, {int late = 0}) {
+      final caret = start.indexOf('|');
+      var v = TextEditingValue(
+        text: start.replaceFirst('|', ''),
+        selection: TextSelection.collapsed(offset: caret),
+      );
+      final pairer = BracketPairer();
+      final chars = keys.split('');
+      chars.take(late).forEach(pairer.keyDeclined);
+      for (final (i, ch) in chars.indexed) {
+        if (i >= late) pairer.keyDeclined(ch);
+        final at = v.selection.baseOffset;
+        final now = TextEditingValue(
+          text: v.text.replaceRange(at, at, ch),
+          selection: TextSelection.collapsed(offset: at + 1),
+        );
+        final edited = pairer.changed(v, now);
+        if (i < late - 1) {
+          expect(edited, isNull, reason: 'edited with keys in flight');
+        }
+        v = edited ?? now;
+      }
+      final at = v.selection.baseOffset;
+      return v.text.replaceRange(at, at, '|');
+    }
+
+    test('types over the closing brackets it added', () {
+      expect(type('|', '[[Page]'), '[[Page]|]');
+      expect(type('|', 'a [[Page]] b'), 'a [[Page]] b|');
+      expect(type('|', 'a ((ref)) b'), 'a ((ref)) b|');
+      expect(type('| tail', '[[Page]]'), '[[Page]]| tail');
+      expect(type('|', '[[a]b]]'), '[[a]b]]|');
+      expect(type('|', '[[a]][[b]]'), '[[a]][[b]]|');
+    });
+
+    test('keeps closing brackets it did not add', () {
+      expect(type('[[a|]]', ']]'), '[[a]]|]]');
+      expect(type('|', 'x]] y))'), 'x]] y))|');
+      expect(type('|', '[[a]]]]'), '[[a]]]]|');
+      expect(type('|]]', '[[a]]'), '[[a]]|]]');
+      expect(type('|', '[[a)'), '[[a)|]]');
+    });
+
+    test('never edits the text while typed keys are in flight', () {
+      const keys = 'a [[Page]] b';
+      for (var late = 0; late <= keys.length; late++) {
+        expect(type('|', keys, late: late), '$keys|', reason: 'late: $late');
+      }
+    });
+
+    test('types over late closing brackets once the platform catches up', () {
+      final pairer = BracketPairer();
+      TextEditingValue at(String s) => TextEditingValue(
+        text: s.replaceFirst('|', ''),
+        selection: TextSelection.collapsed(offset: s.indexOf('|')),
+      );
+      expect(pairer.changed(at('[|'), at('[[|')), at('[[|]]'));
+      '´a]] '.split('').forEach(pairer.keyDeclined); // `´` is a dead key.
+      expect(pairer.changed(at('[[|]]'), at('[[a|]]')), isNull);
+      expect(pairer.changed(at('[[a|]]'), at('[[a]|]]')), isNull);
+      expect(pairer.changed(at('[[a]|]]'), at('[[a]]|]]')), isNull);
+      expect(pairer.changed(at('[[a]]|]]'), at('[[a]] |]]')), at('[[a]] |'));
+    });
   });
 
   group('markdown', () {

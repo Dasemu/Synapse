@@ -448,6 +448,7 @@ class _BlockEditorState extends State<BlockEditor> {
   final _portal = OverlayPortalController();
   TextEditingValue _last = TextEditingValue.empty;
   bool _allowNewline = false;
+  final _pairer = BracketPairer();
 
   CompletionQuery? _query;
   List<CompletionItem> _items = const [];
@@ -472,7 +473,7 @@ class _BlockEditorState extends State<BlockEditor> {
       ),
     );
     _last = _text.value;
-    _focus = FocusNode(debugLabel: 'block', onKeyEvent: _onKey);
+    _focus = FocusNode(debugLabel: 'block', onKeyEvent: _onKeyEvent);
     _focus.addListener(_focusChanged);
     c.addListener(_controllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -514,6 +515,7 @@ class _BlockEditorState extends State<BlockEditor> {
         selection: TextSelection.collapsed(offset: off),
       );
       _last = _text.value;
+      _pairer.replaced(_last);
     }
     if (!_focus.hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -538,10 +540,10 @@ class _BlockEditorState extends State<BlockEditor> {
       return;
     }
     _allowNewline = false;
-    final paired = autoPair(_last, v);
-    if (paired != null) {
-      _text.value = paired;
-      v = paired;
+    final edited = _pairer.changed(_last, v);
+    if (edited != null) {
+      _text.value = edited;
+      v = edited;
     }
     _last = v;
     c.setText(n, v.text);
@@ -630,6 +632,7 @@ class _BlockEditorState extends State<BlockEditor> {
     _closeCompletion();
     _text.value = v;
     _last = v;
+    _pairer.replaced(v, paired: again);
     c.setText(n, v.text);
     if (command == 'template') {
       _pickTemplate();
@@ -669,6 +672,7 @@ class _BlockEditorState extends State<BlockEditor> {
     final v = wrapSelection(_text.value, open, close);
     _text.value = v;
     _last = v;
+    _pairer.replaced(v, paired: a == AppAction.link);
     c.setText(n, v.text);
     _updateCompletion();
     return true;
@@ -707,6 +711,30 @@ class _BlockEditorState extends State<BlockEditor> {
     final lineStart =
         _text.text.lastIndexOf('\n', caret == 0 ? 0 : caret - 1) + 1;
     return caret - lineStart;
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent e) {
+    final result = _onKey(node, e);
+    if (result == KeyEventResult.ignored && e is! KeyUpEvent) {
+      final typed = _typedBy(e);
+      if (typed != null) _pairer.keyDeclined(typed);
+    }
+    return result;
+  }
+
+  /// The text the platform inserts for a key event, if any.
+  String? _typedBy(KeyEvent e) {
+    final kb = HardwareKeyboard.instance;
+    if (e.logicalKey == LogicalKeyboardKey.enter ||
+        e.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      return '\n';
+    }
+    // Ctrl+Alt is AltGr on Windows, which types brackets on many layouts.
+    if (kb.isMetaPressed || kb.isControlPressed != kb.isAltPressed) return null;
+    final ch = e.character;
+    return ch == null || ch.isEmpty || ch.codeUnitAt(0) < 0x20 || ch == '\x7f'
+        ? null
+        : ch;
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {

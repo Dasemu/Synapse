@@ -323,6 +323,60 @@ void main() {
     expect(h.stored, [(0, '[[Rust]]')]);
   });
 
+  testWidgets('fast typing around brackets is not overwritten', (tester) async {
+    final h = await pumpOutline(tester, [(0, '')]);
+    await edit(tester, h, '');
+    void platform(String text, int caret) =>
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: caret),
+          ),
+        );
+    Future<void> press(LogicalKeyboardKey key, String character) =>
+        tester.sendKeyEvent(key, character: character);
+
+    await press(LogicalKeyboardKey.bracketLeft, '[');
+    platform('[', 1);
+    await press(LogicalKeyboardKey.bracketLeft, '[');
+    await press(LogicalKeyboardKey.keyS, 'S');
+    tester.testTextInput.log.clear();
+    platform('[[', 2);
+    expect(
+      tester.testTextInput.log.where(
+        (m) => m.method == 'TextInput.setEditingState',
+      ),
+      isEmpty,
+      reason: 'the platform already has the S',
+    );
+    platform('[[S', 3);
+    expect(field(tester).text, '[[S');
+    await settle(tester, h);
+    expect(h.stored, [(0, '[[S')]);
+  });
+
+  testWidgets('closing brackets are typed over after /link', (tester) async {
+    final h = await pumpOutline(tester, [(0, '')]);
+    await edit(tester, h, '');
+    // No frame before Enter: the command popup overflows with the wide test font.
+    await tester.enterText(find.byType(TextField), '/link');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(field(tester).text, '[[]]');
+    for (final (text, caret) in [('[[A]]', 3), ('[[A]]]', 4), ('[[A]]]', 5)]) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: caret),
+        ),
+      );
+    }
+    expect(field(tester).text, '[[A]]');
+    expect(field(tester).selection.baseOffset, 5);
+    await settle(tester, h);
+    expect(h.stored, [(0, '[[A]]')]);
+  });
+
   testWidgets('Escape leaves editing and the block renders', (tester) async {
     final h = await pumpOutline(tester, [(0, 'some **bold** text')]);
     await edit(tester, h, 'some **bold** text');
