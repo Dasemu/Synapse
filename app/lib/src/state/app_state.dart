@@ -12,6 +12,7 @@ import '../widgets/dates.dart';
 import 'ai_controller.dart';
 import 'app_service.dart';
 import 'calendar_controller.dart';
+import 'capture_controller.dart';
 import 'history_controller.dart';
 import 'importer_controller.dart';
 import 'keymap.dart';
@@ -317,6 +318,7 @@ class AppState extends ChangeNotifier {
   late final calendar = CalendarController(this);
   late final importer = ImporterController(this);
   late final review = ReviewController(this);
+  late final capture = CaptureController(this);
 
   late final List<AppService> services = [
     history,
@@ -326,6 +328,7 @@ class AppState extends ChangeNotifier {
     calendar,
     importer,
     review,
+    capture,
   ];
 
   /// Installed modules, their views, macros and effects.

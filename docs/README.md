@@ -12,3 +12,5 @@
 - [queries.md](queries.md): `{{query}}` blocks.
 - [review.md](review.md): flashcards and resurfacing.
 - [mcp.md](mcp.md): MCP server for AI assistants (stdio and HTTP), tools, security.
+- [release.md](release.md): release packages, Android signing, forge setup.
+- [capture.md](capture.md): quick capture (share target, global hotkey, dialog).

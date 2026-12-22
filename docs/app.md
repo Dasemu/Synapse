@@ -83,7 +83,7 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+F
   search, Ctrl+Shift+J journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar,
   Ctrl+Shift+\ graph sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
-  Ctrl+Tab / Ctrl+Shift+Tab next/previous tab.
+  Ctrl+Tab / Ctrl+Shift+Tab next/previous tab, Ctrl+Shift+N [quick capture](capture.md).
 - Quick switcher (Ctrl+K): page titles and aliases first, then "In notes": pages whose blocks
   contain the text (from two characters; one row per page with the first matching block as
   a highlighted snippet), then "Create page". The last row, "Search all for …", opens the search

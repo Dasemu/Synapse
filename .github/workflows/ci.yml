@@ -40,3 +40,48 @@ jobs:
         if: hashFiles('app/test/**') != ''
         working-directory: app
         run: flutter test
+
+  # The platform builds compile the Kotlin, C++ and cross-compiled Rust that `ci` does not.
+  # Nothing is published, so Android signs with the debug key.
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build APK
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+
+  # Skipped on Gitea unless the repository variable WINDOWS_RUNNER is "true". There it is
+  # also sent to a Linux runner, so a skipped job never waits for a Windows one.
+  build-windows:
+    if: github.server_url == 'https://github.com' || vars.WINDOWS_RUNNER == 'true'
+    runs-on: ${{ (github.server_url == 'https://github.com' || vars.WINDOWS_RUNNER == 'true') && 'windows-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release
