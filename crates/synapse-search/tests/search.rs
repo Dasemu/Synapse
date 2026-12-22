@@ -349,3 +349,88 @@ fn hub_titles_and_descriptions_are_indexed() {
     assert!(s.search(&g, "animation", &f, 5).unwrap().is_empty());
     assert_eq!(s.search(&g, "cartoons", &f, 5).unwrap()[0].page_id, h.id);
 }
+
+#[test]
+fn batched_sync_resumes_and_refreshes_aliases_at_the_end() {
+    let (_d, g) = setup();
+    for i in 0..30 {
+        add(
+            &g,
+            &format!("Page {i}"),
+            &format!("note number {i} about ferrets"),
+        );
+    }
+    let p = g.page_by_title("Page 3").unwrap().unwrap();
+    g.set_alias("Mustela", Some(p.id)).unwrap();
+    add(&g, "Last", "the end");
+    let mut s = Search::open(&g).unwrap();
+    let first = s.sync_batch(&g, 7).unwrap();
+    assert!(first.more);
+    assert!(s.indexed_seq(&g).unwrap() > 0);
+    drop(s);
+    let mut s = Search::open(&g).unwrap();
+    let mut steps = 0;
+    while s.sync_batch(&g, 7).unwrap().more {
+        steps += 1;
+    }
+    assert!(steps > 3);
+    assert_eq!(s.indexed_seq(&g).unwrap(), g.last_seq().unwrap());
+    let f = Filter::default();
+    assert_eq!(s.search(&g, "ferrets", &f, 100).unwrap().len(), 30);
+    assert_eq!(s.quick_switch(&g, "muste", 5).unwrap()[0].page_id, p.id);
+}
+
+#[test]
+fn damaged_index_is_rebuilt_but_a_locked_one_is_not() {
+    let (d, g) = setup();
+    add(&g, "Music", "guitars");
+    let mut s = Search::open(&g).unwrap();
+    s.sync(&g).unwrap();
+    // Second writer on the same index: an error, and the index stays.
+    assert!(Search::open_or_rebuild(&g, Default::default()).is_err());
+    assert_eq!(
+        s.search(&g, "guitars", &Filter::default(), 5)
+            .unwrap()
+            .len(),
+        1
+    );
+    drop(s);
+    for f in std::fs::read_dir(d.path().join("index")).unwrap() {
+        let path = f.unwrap().path();
+        std::fs::write(path, b"garbage").unwrap();
+    }
+    let mut s = Search::open_or_rebuild(&g, Default::default()).unwrap();
+    s.sync(&g).unwrap();
+    assert_eq!(
+        s.search(&g, "guitars", &Filter::default(), 5)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn highlights_follow_the_analyzer() {
+    let (_d, g) = setup();
+    let s = Search::open(&g).unwrap();
+    let text = "Una canción sobre guitarras";
+    let got: Vec<&str> = s
+        .highlights("cancion guit", text)
+        .into_iter()
+        .map(|r| &text[r])
+        .collect();
+    assert_eq!(got, ["canción", "guitarras"]);
+    assert_eq!(s.highlights("guitarrra", text).len(), 1, "one typo");
+    assert!(s.highlights("piano", text).is_empty());
+}
+
+#[test]
+fn a_suggestion_that_is_now_inside_code_is_stale() {
+    let (_d, g) = setup();
+    g.ensure_page("Rust", None).unwrap();
+    let b = add(&g, "Notes", "learning Rust` today");
+    let m = LinkMatcher::new(&g).unwrap();
+    let sug = m.suggest_block(&b, true).remove(0);
+    g.update_block(b.id, "`earning Rust` today").unwrap();
+    assert!(apply_suggestion(&g, &sug).is_err());
+}
