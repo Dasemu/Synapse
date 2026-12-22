@@ -94,8 +94,14 @@ class _SyncFormState extends State<_SyncForm> {
     setState(() => _tested = _invalid = null);
     final bool ok;
     if (!_encrypt) {
-      if (sync.encrypted && !await _confirmPlaintext()) return;
-      ok = await sync.enable(_url.text, _graph.text, _token.text);
+      final leaving = sync.encrypted;
+      if (leaving && !await _confirmPlaintext()) return;
+      ok = await sync.enable(
+        _url.text,
+        _graph.text,
+        _token.text,
+        allowUnencrypted: leaving,
+      );
     } else if (_keyReady && _passphrase.text.isEmpty) {
       ok = await sync.enableEncrypted(_url.text, _graph.text, _token.text);
     } else {
@@ -131,7 +137,7 @@ class _SyncFormState extends State<_SyncForm> {
         title: const Text('Sync without encryption?'),
         content: const Text(
           'All the notes and files of this graph will be stored on the server where anyone '
-          'with access to it can read them.',
+          'with access to it can read them, also what you wrote while it was encrypted.',
         ),
         actions: [
           TextButton(
@@ -492,8 +498,22 @@ class _SyncFormState extends State<_SyncForm> {
     );
   }
 
+  /// The switch is on but the running connection is still the unencrypted one.
+  bool get _notEncryptedYet => _encrypt && sync.connected && !sync.encrypted;
+
   List<Widget> _status(SyncSnapshot s, TextStyle muted, TextStyle warning) => [
-    Text('Status: ${syncStatusLabel(s)}'),
+    if (_notEncryptedYet) ...[
+      Text(
+        'NOT encrypted: this graph still syncs as "${sync.graphId}", which the server can '
+        'read. Encryption starts when you save these settings without errors.',
+        key: const ValueKey('sync-not-encrypted'),
+        style: warning.copyWith(fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 8),
+    ],
+    Text(
+      'Status: ${syncStatusLabel(s)}${_notEncryptedYet ? ', NOT encrypted' : ''}',
+    ),
     Text('Changes waiting to be sent: ${s.pendingOps}', style: muted),
     Text('Last sync: ${_when(s.lastSyncMs)}', style: muted),
     if (s.readOnly)

@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -191733485;
+  int get rustContentHash => 1451705070;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -490,6 +490,7 @@ abstract class RustLibApi extends BaseApi {
     required String url,
     required String graphId,
     required String token,
+    required bool allowUnencrypted,
   });
 
   Future<void> crateApiSyncSyncServiceConnectEncrypted({
@@ -509,6 +510,8 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<void> crateApiSyncSyncServiceDisconnect({required SyncService that});
+
+  String? crateApiSyncSyncServiceEncryptedGraph({required SyncService that});
 
   SyncService crateApiSyncSyncServiceOpen({required SynapseGraph graph});
 
@@ -3471,6 +3474,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String url,
     required String graphId,
     required String token,
+    required bool allowUnencrypted,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -3483,6 +3487,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(url, serializer);
           sse_encode_String(graphId, serializer);
           sse_encode_String(token, serializer);
+          sse_encode_bool(allowUnencrypted, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -3495,7 +3500,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiSyncSyncServiceConnectConstMeta,
-        argValues: [that, url, graphId, token],
+        argValues: [that, url, graphId, token, allowUnencrypted],
         apiImpl: this,
       ),
     );
@@ -3504,7 +3509,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiSyncSyncServiceConnectConstMeta =>
       const TaskConstMeta(
         debugName: "SyncService_connect",
-        argNames: ["that", "url", "graphId", "token"],
+        argNames: ["that", "url", "graphId", "token", "allowUnencrypted"],
       );
 
   @override
@@ -3630,6 +3635,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String? crateApiSyncSyncServiceEncryptedGraph({required SyncService that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSyncService(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 80)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSyncSyncServiceEncryptedGraphConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSyncSyncServiceEncryptedGraphConstMeta =>
+      const TaskConstMeta(
+        debugName: "SyncService_encrypted_graph",
+        argNames: ["that"],
+      );
+
+  @override
   SyncService crateApiSyncSyncServiceOpen({required SynapseGraph graph}) {
     return handler.executeSync(
       SyncTask(
@@ -3639,7 +3673,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             graph,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 80)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 81)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -3681,7 +3715,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 81,
+            funcId: 82,
             port: port_,
           );
         },
@@ -3712,7 +3746,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 82)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 83)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_sync_snapshot,
@@ -3741,7 +3775,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 83,
+            funcId: 84,
             port: port_,
           );
         },
@@ -3783,7 +3817,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 84,
+            funcId: 85,
             port: port_,
           );
         },
@@ -3814,7 +3848,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 85)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 86)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -3853,7 +3887,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 86,
+            funcId: 87,
             port: port_,
           );
         },
@@ -7259,21 +7293,25 @@ class SyncServiceImpl extends RustOpaque implements SyncService {
   );
 
   /// Starts syncing in the background, replacing any previous connection. Does not wait for
-  /// the server: watch [`SyncService::status`]. Unencrypted; refuses to sync a graph id this
-  /// device already used encrypted.
+  /// the server: watch [`SyncService::status`]. Unencrypted: refused if the graph only syncs
+  /// encrypted ([`SyncService::encrypted_graph`]), unless `allow_unencrypted` says that the
+  /// user decided to go back, and always refused for a graph id that was encrypted.
   Future<void> connect({
     required String url,
     required String graphId,
     required String token,
+    required bool allowUnencrypted,
   }) => RustLib.instance.api.crateApiSyncSyncServiceConnect(
     that: this,
     url: url,
     graphId: graphId,
     token: token,
+    allowUnencrypted: allowUnencrypted,
   );
 
   /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
-  /// unencrypted. `key` comes from [`SyncService::create_encrypted`] or
+  /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
+  /// happens next. `key` comes from [`SyncService::create_encrypted`] or
   /// [`SyncService::unlock`].
   Future<void> connectEncrypted({
     required String url,
@@ -7306,6 +7344,11 @@ class SyncServiceImpl extends RustOpaque implements SyncService {
   /// Stops syncing. Local edits stay pending and are pushed on the next connection.
   Future<void> disconnect() =>
       RustLib.instance.api.crateApiSyncSyncServiceDisconnect(that: this);
+
+  /// The id of the encrypted graph this one syncs with, if it must not be synced
+  /// unencrypted. Kept in the graph itself, so it does not depend on the app's settings.
+  String? encryptedGraph() =>
+      RustLib.instance.api.crateApiSyncSyncServiceEncryptedGraph(that: this);
 
   /// Changes the passphrase of an encrypted graph. The key stays the same, so nothing is
   /// uploaded again and the other devices go on. Also creates the graph again if the server

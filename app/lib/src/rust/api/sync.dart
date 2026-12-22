@@ -8,23 +8,26 @@ import 'graph.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `connection`, `parse_key`, `remote_config`, `run`, `start`
+// These functions are ignored because they are not marked as `pub`: `connection`, `graph`, `parse_key`, `remote_config`, `run`, `start`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Connection`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>>
 abstract class SyncService implements RustOpaqueInterface {
   /// Starts syncing in the background, replacing any previous connection. Does not wait for
-  /// the server: watch [`SyncService::status`]. Unencrypted; refuses to sync a graph id this
-  /// device already used encrypted.
+  /// the server: watch [`SyncService::status`]. Unencrypted: refused if the graph only syncs
+  /// encrypted ([`SyncService::encrypted_graph`]), unless `allow_unencrypted` says that the
+  /// user decided to go back, and always refused for a graph id that was encrypted.
   Future<void> connect({
     required String url,
     required String graphId,
     required String token,
+    required bool allowUnencrypted,
   });
 
   /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
-  /// unencrypted. `key` comes from [`SyncService::create_encrypted`] or
+  /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
+  /// happens next. `key` comes from [`SyncService::create_encrypted`] or
   /// [`SyncService::unlock`].
   Future<void> connectEncrypted({
     required String url,
@@ -44,6 +47,10 @@ abstract class SyncService implements RustOpaqueInterface {
 
   /// Stops syncing. Local edits stay pending and are pushed on the next connection.
   Future<void> disconnect();
+
+  /// The id of the encrypted graph this one syncs with, if it must not be synced
+  /// unencrypted. Kept in the graph itself, so it does not depend on the app's settings.
+  String? encryptedGraph();
 
   static SyncService open({required SynapseGraph graph}) =>
       RustLib.instance.api.crateApiSyncSyncServiceOpen(graph: graph);

@@ -230,15 +230,15 @@ impl Remote {
         &self,
         since: i64,
         limit: u32,
-        exclude_actor: &str,
+        exclude_actor: Option<&str>,
     ) -> Result<PullSealed> {
-        let query = [
-            ("since", since.to_string()),
-            ("limit", limit.to_string()),
-            ("exclude_actor", exclude_actor.to_string()),
-        ];
-        let rb = self.json_req(Method::GET, "/encrypted/ops");
-        Self::json(rb.query(&query)).await
+        let mut rb = self
+            .json_req(Method::GET, "/encrypted/ops")
+            .query(&[("since", since.to_string()), ("limit", limit.to_string())]);
+        if let Some(a) = exclude_actor {
+            rb = rb.query(&[("exclude_actor", a)]);
+        }
+        Self::json(rb).await
     }
 
     // ----------------------------------------------------------------- blobs
@@ -335,10 +335,21 @@ impl Remote {
     /// Downloads blob `hash` into `dest`, streaming through `part` (resumed if it exists), and
     /// verifies the hash. `part` and `dest` must be on the same filesystem.
     pub async fn download_blob(&self, hash: &str, part: &Path, dest: &Path) -> Result<()> {
+        self.download(hash, None, part, dest).await
+    }
+
+    /// Like [`Remote::download_blob`]; stops if there are more than `size` bytes.
+    pub(crate) async fn download(
+        &self,
+        hash: &str,
+        size: Option<u64>,
+        part: &Path,
+        dest: &Path,
+    ) -> Result<()> {
         if let Some(dir) = dest.parent() {
             tokio::fs::create_dir_all(dir).await?;
         }
-        self.fetch_blob(hash, part).await?;
+        self.fetch_blob(hash, part, size).await?;
         let part_owned = part.to_path_buf();
         let actual = blocking(move || hash_file(&part_owned)).await?;
         if actual != hash {
@@ -352,8 +363,8 @@ impl Remote {
     }
 
     /// Downloads what the server stores as blob `hash` into `part` (resumed if it exists),
-    /// without checking it.
-    pub(crate) async fn fetch_blob(&self, hash: &str, part: &Path) -> Result<()> {
+    /// without checking it, except that it has at most `max` bytes.
+    pub(crate) async fn fetch_blob(&self, hash: &str, part: &Path, max: Option<u64>) -> Result<()> {
         if let Some(dir) = part.parent() {
             tokio::fs::create_dir_all(dir).await?;
         }
@@ -366,8 +377,10 @@ impl Remote {
             rb = rb.header(header::RANGE, format!("bytes={have}-"));
         }
         let resp = rb.send().await?;
+        let mut written = 0;
         let mut out = match resp.status() {
             StatusCode::PARTIAL_CONTENT => {
+                written = have;
                 tokio::fs::OpenOptions::new()
                     .append(true)
                     .open(part)
@@ -383,7 +396,16 @@ impl Remote {
         let resp = Self::check(resp).await?;
         let mut stream = resp.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            out.write_all(&chunk?).await?;
+            let chunk = chunk?;
+            written += chunk.len() as u64;
+            if max.is_some_and(|max| written > max) {
+                drop(out);
+                let _ = tokio::fs::remove_file(part).await;
+                return Err(Error::Protocol(format!(
+                    "blob {hash}: larger than the file it should be"
+                )));
+            }
+            out.write_all(&chunk).await?;
         }
         out.flush().await?;
         Ok(())

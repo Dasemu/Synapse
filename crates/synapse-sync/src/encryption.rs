@@ -18,6 +18,7 @@ use synapse_crypto::{
     KEY_LEN, Key, MAX_KDF_ITERATIONS, MAX_KDF_LANES, MAX_KDF_MEMORY_KIB, NONCE_LEN, TAG_LEN,
     Zeroizing, derive_key, open, open_with_nonce, random_bytes, random_key, seal, seal_with_nonce,
 };
+use unicode_normalization::UnicodeNormalization;
 
 /// Version of the whole scheme (key derivation, associated data, blob format).
 pub const ENCRYPTION_VERSION: u32 = 1;
@@ -206,7 +207,7 @@ impl GraphKey {
 
     /// Wraps the data key with a passphrase. Slow and memory-hungry on purpose.
     pub fn wrap(&self, passphrase: &str) -> Result<Keyset> {
-        let passphrase = passphrase.trim();
+        let passphrase = normalized(passphrase);
         if passphrase.chars().count() < MIN_PASSPHRASE_CHARS {
             return Err(Error::Encryption(format!(
                 "the passphrase must have at least {MIN_PASSPHRASE_CHARS} characters"
@@ -233,8 +234,7 @@ impl GraphKey {
         })
     }
 
-    /// Opens a keyset with the passphrase or, instead of it, the recovery key. Spaces around
-    /// it do not count: phone keyboards add them.
+    /// Opens a keyset with the passphrase or, instead of it, the recovery key.
     pub fn unlock(graph_id: &str, keyset: &Keyset, secret: &str) -> Result<Self> {
         keyset
             .validate()
@@ -253,7 +253,7 @@ impl GraphKey {
         let wrapped = BASE64.decode(&keyset.wrapped_key).map_err(bad)?;
         let kdf = &keyset.kdf;
         let kek = derive_key(
-            secret.trim().as_bytes(),
+            normalized(secret).as_bytes(),
             &salt,
             kdf.memory_kib,
             kdf.iterations,
@@ -406,6 +406,16 @@ impl GraphKey {
     }
 }
 
+/// The bytes a passphrase stands for: without spaces around it (phone keyboards add them) and in
+/// Unicode's NFC, because some keyboards type "ñ" as one character and others as two. Part of
+/// the format: changing it locks people out.
+fn normalized(passphrase: &str) -> Zeroizing<String> {
+    // Room for the longest result, so that no copy is left behind by growing.
+    let mut out = Zeroizing::new(String::with_capacity(passphrase.len() * 3));
+    out.extend(passphrase.trim().nfc());
+    out
+}
+
 fn checksum(data_key: &Key) -> [u8; 4] {
     let sum = subkey(data_key, "recovery key checksum");
     [sum[0], sum[1], sum[2], sum[3]]
@@ -436,9 +446,9 @@ fn padded_size(n: u64) -> u64 {
 }
 
 /// Size of an encrypted blob whose content has `size` bytes.
-#[cfg(test)]
-fn encrypted_size(size: u64) -> u64 {
-    let total = padded_size(size + BLOB_HEADER);
+pub(crate) fn encrypted_size(size: u64) -> u64 {
+    // The size comes from an op: another device may have written anything there.
+    let total = padded_size(size.min(1 << 60) + BLOB_HEADER);
     total + total.div_ceil(BLOB_CHUNK as u64) * TAG_LEN as u64
 }
 
@@ -517,6 +527,20 @@ mod tests {
 
     /// Existing graphs must stay readable: if this fails, the format changed and
     /// `ENCRYPTION_VERSION` has to go up.
+    #[test]
+    fn a_passphrase_opens_the_graph_however_the_keyboard_composes_it() {
+        let (composed, decomposed) = ("contrase\u{f1}a muy larga", "contrasen\u{303}a muy larga");
+        for (set, typed) in [(composed, decomposed), (decomposed, composed)] {
+            let key = GraphKey::generate("g").unwrap();
+            let keyset = key.wrap(set).unwrap();
+            let opened = GraphKey::unlock("g", &keyset, typed).unwrap();
+            assert_eq!(opened.key_id(), key.key_id());
+        }
+        // Counted as the user sees it: 11 characters, however they are encoded.
+        let key = GraphKey::generate("g").unwrap();
+        assert!(key.wrap(&"n\u{303}".repeat(11)).is_err());
+    }
+
     #[test]
     fn format_is_stable() {
         let k = fixed_key("main");

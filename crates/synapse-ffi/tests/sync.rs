@@ -96,7 +96,7 @@ fn edits_and_blobs_cross_both_ways() {
         .unwrap();
     for d in [&a, &b] {
         d.sync
-            .connect(url.clone(), "main".into(), TOKEN.into())
+            .connect(url.clone(), "main".into(), TOKEN.into(), false)
             .unwrap();
     }
     a.sync.sync_now().unwrap();
@@ -133,7 +133,9 @@ fn edits_and_blobs_cross_both_ways() {
     assert_eq!(a.sync.status().phase, SyncPhase::Off);
     b.block("Later", "while A was away");
     b.sync.sync_now().unwrap();
-    a.sync.connect(url, "main".into(), TOKEN.into()).unwrap();
+    a.sync
+        .connect(url, "main".into(), TOKEN.into(), false)
+        .unwrap();
     a.sync.sync_now().unwrap();
     assert_eq!(a.texts("Later"), ["while A was away"]);
     server.shutdown();
@@ -153,7 +155,7 @@ fn read_only_tokens_and_refused_files_are_reported() {
     a.block("Shared", "from the owner");
     a.graph.put_asset_bytes(vec![3; 4096], None, None).unwrap();
     a.sync
-        .connect(url.clone(), "main".into(), TOKEN.into())
+        .connect(url.clone(), "main".into(), TOKEN.into(), false)
         .unwrap();
     a.sync.sync_now().unwrap();
     // The background loop may be in a cycle of its own.
@@ -173,7 +175,7 @@ fn read_only_tokens_and_refused_files_are_reported() {
     );
     viewer
         .sync
-        .connect(url, "main".into(), VIEWER.into())
+        .connect(url, "main".into(), VIEWER.into(), false)
         .unwrap();
     viewer.sync.sync_now().unwrap();
     assert_eq!(viewer.texts("Shared"), ["from the owner"]);
@@ -232,7 +234,20 @@ fn an_encrypted_graph_is_created_joined_and_never_synced_in_the_clear() {
     assert_eq!(a.texts("From B"), ["written on B"]);
 
     let (u, g, t) = at();
-    a.sync.connect(u, g, t).unwrap();
-    assert!(a.sync.sync_now().is_err());
+    // Not in the clear, neither with this id nor with another one...
+    assert_eq!(a.sync.encrypted_graph().unwrap(), Some("main".into()));
+    assert!(a.sync.connect(u, g, t, false).is_err());
+    let open = |allow| {
+        a.sync
+            .connect(url.clone(), "open".into(), TOKEN.into(), allow)
+    };
+    assert!(open(false).is_err());
+    let (u, g, t) = at();
+    assert!(a.sync.connect(u, g, t, true).is_err());
+    assert_eq!(a.sync.encrypted_graph().unwrap(), Some("main".into()));
+    // ... unless the user decides so.
+    open(true).unwrap();
+    assert_eq!(a.sync.encrypted_graph().unwrap(), None);
+    a.sync.sync_now().unwrap();
     server.shutdown();
 }

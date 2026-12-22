@@ -5,8 +5,18 @@ export '../rust/api/sync.dart' show SyncPhase, SyncProbe, SyncSnapshot;
 
 /// Replication with a self-hosted server (`synapse-sync`). Null in [GraphServices] when unavailable.
 abstract class SyncBackend {
-  /// Starts syncing in the background, replacing any previous connection.
-  Future<void> connect(String url, String graphId, String token);
+  /// Starts syncing in the background, replacing any previous connection. Refused if this graph
+  /// only syncs encrypted ([encryptedGraph]), unless [allowUnencrypted]: the user decided so.
+  Future<void> connect(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  });
+
+  /// The id of the encrypted graph this one syncs with, or null. Kept in the graph itself: it
+  /// holds even if the preferences were lost or are out of date.
+  String? encryptedGraph();
 
   /// Like [connect], for an end-to-end encrypted graph: nothing leaves this device
   /// unencrypted, whatever the server says.
@@ -62,8 +72,19 @@ class FfiSyncBackend implements SyncBackend {
   final SyncService _service;
 
   @override
-  Future<void> connect(String url, String graphId, String token) =>
-      _service.connect(url: url, graphId: graphId, token: token);
+  Future<void> connect(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  }) => _service.connect(
+    url: url,
+    graphId: graphId,
+    token: token,
+    allowUnencrypted: allowUnencrypted,
+  );
+  @override
+  String? encryptedGraph() => _service.encryptedGraph();
   @override
   Future<void> connectEncrypted(
     String url,

@@ -33,6 +33,17 @@ or stop the service for a consistent copy of `synapse.db`). End-to-end encrypted
 read: the read API and MCP answer `409` for them. Back them up the same way. Never rename their
 directory: the graph ID is part of the encryption.
 
+## Restoring a backup
+Stop the service, put the whole directory of the graph back (the database without `-wal` and
+`-shm` files of the newer one, `blobs/`), and start it again. Then, depending on the graph:
+- **Encrypted**: open Synapse on every device and let it sync. Each one notices that the server
+  went back and uploads what the backup lacks. What only existed on a device that never syncs again
+  is lost.
+- **Plaintext**: devices do not notice. What was pushed after the backup stays on the devices that
+  have it but does not go up again, and they may miss ops written after the restore. Give the
+  restored graph a new ID (rename its directory) and set that ID on every device: with a new ID
+  each one starts from zero and uploads its own edits again.
+
 ## Deleting a graph
 There is no endpoint for it, on purpose. Do it by hand, for example after moving to an encrypted
 graph. Make sure that no device uses it any more: one with a read-write token would create it

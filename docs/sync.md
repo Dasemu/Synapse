@@ -125,7 +125,8 @@ it; the server stores bytes it cannot read. Code: `synapse-sync/src/encryption.r
   from the passphrase (Argon2id, 64 MiB, 3 iterations, random salt), plus the data key's
   fingerprint (`key_id`). Clients refuse parameters outside 19-128 MiB, 2-10 iterations and 1-4
   lanes, so a server cannot make them exhaust memory.
-- The passphrase has at least 12 characters; spaces around it are ignored. Whoever has the
+- The passphrase has at least 12 characters; spaces around it are ignored, and it is
+  normalised to Unicode NFC (an "ñ" may be typed as one character or two). Whoever has the
   server's data can try to guess it offline, at the cost of one Argon2id per attempt: several
   random words are a good choice.
 - The **recovery key** is the data key itself with a checksum (9 groups of 8 hex digits). It
@@ -163,13 +164,14 @@ the one that registers the file).
 
 ### What a hostile server can and cannot do
 It **cannot** read or alter content, make up ops, move them between graphs or HLCs, or swap
-files: such data fails to open, is not applied, and the app shows it (`sync_quarantine`, reason
-`not authentic`). It cannot turn encryption off (next section).
+files: such data fails to open, is not applied, and the app shows it. Only a digest of the latest 200
+is kept (`sync_quarantine`, reason `not authentic`), and a download stops when it is larger than
+the file should be, so junk does not fill the disk of the devices. It cannot turn encryption off (next section).
 
 It **can**:
 - withhold ops or files, from everybody or from some devices, or say it stored what it did not;
-- go back to an older state and show it to a new device. A device that had pulled further than
-  the server's last op notices, and uploads everything it knows again; otherwise nobody notices;
+- go back to an older state and show it to a new device. Devices that already synced
+  notice (see "Restored backups"); a new one cannot;
 - repeat or reorder ops, which changes nothing (last writer wins by the HLC, which is
   authenticated);
 - offer an old keyset, so that an old passphrase works again for whoever knows it;
@@ -184,12 +186,32 @@ again. Every device with the key is trusted: there are no per-author signatures.
 ### No way back to plaintext
 A client with a key uses the encrypted endpoints only. If the server says that the graph is
 plaintext, missing or has another key, it stops with an error and neither sends nor accepts
-anything; it never creates the graph by itself. The device also remembers (in `sync_state`, by
-graph ID) that the graph is encrypted, and refuses to sync that ID unencrypted with any server.
-Without the key in the keystore the app does not connect at all.
+anything; it never creates the graph by itself. Without the key in the keystore the app does not
+connect at all.
+
+The local graph itself remembers that it only syncs encrypted (`encrypted_only` in `sync_state`,
+with the ID of the encrypted graph). It is written once the key is safe in the keystore and before
+anything is sent to the new graph. From then on every unencrypted sync is refused, with any graph
+ID and any server, so that new notes do not end up in the old graph because of preferences that
+were lost or overwritten. A second instance of the app may be syncing the old graph in the
+meantime: the client checks the mark in every cycle and before each upload, after reading what it
+is about to send, so nothing written after the move goes out unencrypted. The app also uses the
+mark to repair its preferences when it starts.
+
+Only turning encryption off in the settings and confirming it (`connect` with
+`allow_unencrypted`) lifts the mark. The ID of the encrypted graph can never be synced
+unencrypted from that device (`encrypted:<graph ID>`).
 
 In the other direction, the plain endpoints of an encrypted graph answer `409` (older clients
 stop there, before sending any note), and so do the read API and MCP.
+
+### Restored backups
+The client keeps the seq and a digest of the latest op it knows to be on the server (`anchor` in
+`sync_state`), and asks for it again in every cycle. If it is missing or different, the server went
+back to an older state, even if other devices have written since. The client then starts from zero:
+it pulls everything and uploads its whole log, and the server drops what it already has. No edit
+is lost as long as one device that has it syncs again. Plaintext graphs do **not** have this
+check yet (see "Limits").
 
 ### Situations
 | Situation | What happens |
@@ -247,6 +269,9 @@ unencrypted.
   passphrase" and "Recovery key". After moving from a plaintext graph it reminds the user that
   the old one is still on the server.
 - The key of an encrypted graph is in the keystore too, as `sync.key.<graph ID>`.
+- While encryption is switched on in the form but the running connection is still unencrypted
+  (for example, because the passphrase was refused), the status says "NOT encrypted".
+- Settings that cannot be written to disk are reported as an error.
 - URL, graph ID and the on/off switch are preferences (`sync.*`); the token is only kept in the
   OS keystore: Android Keystore (AES-GCM, ciphertext in preferences excluded from backup),
   libsecret on Linux (needs a running secret service such as GNOME Keyring or KWallet) and the
@@ -268,4 +293,6 @@ containing it, so new op kinds bump the protocol: v2 added `put_type_def` and
 ## Limits / not in v1
 - No op-log compaction. Blobs that were registered once are kept even if no note uses them.
 - Quotas cover blobs, not the op log.
+- After restoring a server backup, plaintext clients do not send again what the backup lacks, and
+  may miss the first ops written after it (`docs/server.md`, "Restoring a backup").
 - A client with a wrong clock can win LWW; HLCs are not validated against the server time.

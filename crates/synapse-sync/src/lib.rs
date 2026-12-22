@@ -14,4 +14,7 @@ pub use encryption::{GraphKey, Keyset, MIN_PASSPHRASE_CHARS};
 pub use error::{Error, Result};
 pub use remote::{Remote, RemoteConfig};
 pub use setup::{Unlocked, create_encrypted_graph, set_passphrase, unlock_graph};
-pub use state::{Cursors, SyncState, SyncStatus};
+pub use state::{
+    Anchor, Cursors, SyncState, SyncStatus, allow_unencrypted, check_never_encrypted,
+    check_unencrypted, encrypted_only,
+};

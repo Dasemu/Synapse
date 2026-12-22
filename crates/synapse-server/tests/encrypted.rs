@@ -789,3 +789,160 @@ async fn bad_ops_and_keysets_are_rejected_and_a_restart_keeps_the_graph() {
     assert_eq!(srv.remote("main").encrypted_info().await.unwrap(), before);
     assert!(srv.remote("main").ensure_graph().await.is_err());
 }
+
+/// After the move nothing goes out in the clear, whatever the settings say: neither to the old
+/// graph nor to any other, not even from a second instance of the app on the same graph.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_moved_graph_does_not_go_back_to_its_old_plaintext_one() {
+    let srv = Server::start().await;
+    let a = Device::new(srv.cfg("old"), None);
+    a.note("Shopping", "bread");
+    a.sync().await;
+    // Another process with the same graph and the settings it read before the move.
+    let graph = Arc::new(Mutex::new(Graph::open(a.dir.path()).unwrap()));
+    let second = Device::on(graph, a.dir.clone(), srv.cfg("old"), None);
+    second.sync().await;
+
+    let key = srv.create("new").await;
+    let moved = a.with(srv.cfg("new"), Some(&key));
+    moved.note("Zanzibar", "hunter2-swordfish");
+    let needles = ["Zanzibar", "hunter2-swordfish"];
+    let other = Server::start().await;
+    let elsewhere = a.with(other.cfg("fresh"), None);
+    for d in [&second, &a, &elsewhere] {
+        assert!(d.refused().await.contains("end-to-end encrypted"));
+    }
+    assert!(found(&srv.graph_dir("old"), &needles).is_empty());
+    assert!(!other.graph_dir("fresh").exists());
+
+    // The refused attempts did not disturb the encrypted sync.
+    moved.sync().await;
+    second.refused().await;
+    moved.sync().await;
+    let fresh = Device::new(srv.cfg("new"), Some(&key));
+    fresh.sync().await;
+    assert_eq!(
+        fresh.texts("Zanzibar"),
+        Some(vec!["hunter2-swordfish".into()])
+    );
+
+    // Only an explicit decision lifts it, and never for the id of the encrypted graph.
+    synapse_sync::allow_unencrypted(&a.g()).unwrap();
+    a.sync().await;
+    assert_eq!(found(&srv.graph_dir("old"), &needles).len(), 2);
+    assert!(
+        a.with(srv.cfg("new"), None)
+            .client
+            .sync_once()
+            .await
+            .is_err()
+    );
+}
+
+/// A backup is restored and another device writes before this one comes back: the last seq says
+/// nothing, only the op at the cursor does.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restored_backup_is_noticed_even_if_other_devices_wrote_since() {
+    let srv = Server::start().await;
+    let key = srv.create("main").await;
+    let a = Device::new(srv.cfg("main"), Some(&key));
+    let b = Device::new(srv.cfg("main"), Some(&key));
+    a.note("Before", "1");
+    a.sync().await;
+    b.sync().await;
+    let backup = srv.remote("main").encrypted_info().await.unwrap().unwrap();
+    a.note("After", "2");
+    a.sync().await;
+    let end = srv.remote("main").encrypted_info().await.unwrap().unwrap();
+
+    let db = srv.db("main");
+    db.execute("DELETE FROM ops WHERE seq > ?1", [backup.last_seq])
+        .unwrap();
+    db.execute("UPDATE sqlite_sequence SET seq = ?1", [backup.last_seq])
+        .unwrap();
+    for i in 0..5 {
+        b.note(&format!("From B {i}"), "3");
+    }
+    b.sync().await;
+    let now = srv.remote("main").encrypted_info().await.unwrap().unwrap();
+    assert!(now.last_seq > end.last_seq);
+
+    a.sync().await;
+    b.sync().await;
+    let fresh = Device::new(srv.cfg("main"), Some(&key));
+    fresh.sync().await;
+    for d in [&a, &b, &fresh] {
+        assert_eq!(d.texts("Before"), Some(vec!["1".into()]));
+        assert_eq!(d.texts("After"), Some(vec!["2".into()]));
+        for i in 0..5 {
+            assert_eq!(d.texts(&format!("From B {i}")), Some(vec!["3".into()]));
+        }
+        assert_eq!(d.client.state().pending_ops, 0);
+    }
+    // It settles: no op is stored twice, and nobody starts again and again.
+    let last = srv.remote("main").encrypted_info().await.unwrap().unwrap();
+    for d in [&a, &b, &fresh, &a] {
+        d.sync().await;
+        assert_eq!(d.client.state().last_pushed, 0);
+    }
+    assert_eq!(
+        srv.remote("main").encrypted_info().await.unwrap().unwrap(),
+        last
+    );
+    let (ops, distinct): (i64, i64) = db
+        .query_row("SELECT count(*), count(DISTINCT hlc) FROM ops", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(ops, distinct);
+}
+
+/// A server cannot fill the disk of the devices.
+#[tokio::test(flavor = "multi_thread")]
+async fn junk_from_the_server_takes_no_space() {
+    let srv = Server::start().await;
+    let key = srv.create("main").await;
+    let a = Device::new(srv.cfg("main"), Some(&key));
+    let hash = a
+        .g()
+        .put_asset_reader(&b"small"[..], None, None)
+        .unwrap()
+        .hash;
+    a.sync().await;
+
+    let db = srv.db("main");
+    let ms = chrono::Utc::now().timestamp_millis();
+    for i in 0..300 {
+        let hlc = format!("{ms:013}-{i:05}-evil{}", "x".repeat(5_000));
+        db.execute(
+            "INSERT INTO ops(hlc, digest, data) VALUES (?1, x'00', zeroblob(20000))",
+            [hlc],
+        )
+        .unwrap();
+    }
+    let id = key.blob_id(&hash);
+    let stored = srv
+        .graph_dir("main")
+        .join("blobs")
+        .join(&id[..2])
+        .join(&id[2..]);
+    let file = std::fs::File::options().append(true).open(stored).unwrap();
+    file.set_len(50_000_000).unwrap();
+
+    let b = Device::new(srv.cfg("main"), Some(&key));
+    b.sync().await;
+    assert_eq!(b.client.state().quarantined_ops, 300);
+    let (rows, bytes): (i64, i64) = b
+        .g()
+        .conn()
+        .query_row(
+            "SELECT count(*), sum(length(hlc) + length(payload)) FROM sync_quarantine",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert!(rows <= 200 && bytes < 100_000, "{rows} rows, {bytes} bytes");
+    assert_eq!(b.client.state().failed_blobs, 1);
+    let err = b.client.ensure_blob(&hash).await.unwrap_err();
+    assert!(err.to_string().contains("larger than"), "{err}");
+}

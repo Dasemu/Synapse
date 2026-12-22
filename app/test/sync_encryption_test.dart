@@ -21,6 +21,11 @@ class _BrokenKeystore extends MemorySecretStore {
       throw PlatformException(code: 'keystore', message: 'no keyring');
 }
 
+class _FullDisk extends MemorySettings {
+  @override
+  bool save(Map<String, dynamic> d) => false;
+}
+
 void main() {
   late FakeSync fake;
   late MemorySettings settings;
@@ -102,6 +107,68 @@ void main() {
     );
     expect(secrets.values[syncKeySecret('g')], 'key-g');
     again.dispose();
+  });
+
+  test('old preferences do not take the graph back to plaintext', () async {
+    final app = newApp();
+    await app.sync.enable(_url, 'old', 't');
+    final before = {
+      ...settings.data,
+      'prefs': {...settings.data['prefs'] as Map},
+    };
+    await app.sync.enableEncrypted(
+      _url,
+      'new',
+      '',
+      passphrase: _passphrase,
+      create: true,
+    );
+    app.dispose();
+
+    // Another instance of the app wrote the preferences it had read before the move.
+    settings.data = {
+      ...before,
+      'prefs': Map<String, dynamic>.from(before['prefs'] as Map),
+    };
+    fake.calls.clear();
+    final again = newApp();
+    again.sync.start();
+    await pumpEventQueue();
+    expect(fake.calls, ['connectEncrypted $_url new t key-new']);
+    expect(again.sync.graphId, 'new');
+    expect(again.pref('sync.encrypted'), isTrue);
+    expect(again.pref('sync.graph'), 'new');
+    expect(again.sync.oldPlainGraph, 'old');
+    // Only an explicit decision goes back.
+    expect(await again.sync.enable(_url, 'open', ''), isFalse);
+    expect(again.sync.encrypted, isTrue);
+    expect(
+      await again.sync.enable(_url, 'open', '', allowUnencrypted: true),
+      isTrue,
+    );
+    expect(again.sync.encrypted, isFalse);
+    again.dispose();
+  });
+
+  test('says when the settings could not be saved', () async {
+    settings = _FullDisk();
+    final app = newApp();
+    expect(
+      await app.sync.enableEncrypted(
+        _url,
+        'g',
+        't',
+        passphrase: _passphrase,
+        create: true,
+      ),
+      isFalse,
+    );
+    expect(app.sync.connected, isTrue);
+    expect(app.sync.error, contains('could not be saved'));
+    expect(await app.sync.disable(), isFalse);
+    expect(app.sync.connected, isFalse);
+    expect(app.sync.error, contains('could not be saved'));
+    app.dispose();
   });
 
   test('a wrong passphrase or a broken keystore changes nothing', () async {
@@ -207,6 +274,41 @@ void main() {
     await tester.tap(find.text('I have deleted it'));
     await settle(tester);
     expect(find.textContaining('old-graph'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
+  testWidgets('says that it is not encrypted while turning it on fails', (
+    tester,
+  ) async {
+    settings.data = {
+      'prefs': {'sync.url': _url, 'sync.graph': 'old-graph'},
+    };
+    secrets.values[syncTokenSecret] = 't';
+    final app = await openSettings(tester);
+    final warning = key('sync-not-encrypted');
+    await app.sync.enable(_url, 'old-graph', '');
+    await settle(tester);
+    expect(find.text('Status: up to date'), findsOneWidget);
+    expect(warning, findsNothing);
+
+    await tester.tap(key('sync-encrypt'));
+    await tester.pump();
+    await tester.enterText(key('sync-passphrase'), _passphrase);
+    await tester.enterText(key('sync-passphrase-repeat'), _passphrase);
+    fake.failure = Exception('server says no');
+    await tester.tap(key('sync-enable'));
+    await settle(tester);
+    expect(find.textContaining('server says no'), findsOneWidget);
+    expect(warning, findsOneWidget);
+    expect(find.text('Status: up to date, NOT encrypted'), findsOneWidget);
+
+    fake.failure = null;
+    await tester.tap(key('sync-enable'));
+    await settle(tester);
+    expect(warning, findsNothing);
+    expect(find.text('Status: up to date'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     app.dispose();

@@ -93,14 +93,44 @@ impl SyncService {
     }
 
     /// Starts syncing in the background, replacing any previous connection. Does not wait for
-    /// the server: watch [`SyncService::status`]. Unencrypted; refuses to sync a graph id this
-    /// device already used encrypted.
-    pub fn connect(&self, url: String, graph_id: String, token: String) -> Result<()> {
-        self.start(SyncConfig::new(remote_config(&url, &graph_id, token)?))
+    /// the server: watch [`SyncService::status`]. Unencrypted: refused if the graph only syncs
+    /// encrypted ([`SyncService::encrypted_graph`]), unless `allow_unencrypted` says that the
+    /// user decided to go back, and always refused for a graph id that was encrypted.
+    pub fn connect(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        allow_unencrypted: bool,
+    ) -> Result<()> {
+        let cfg = SyncConfig::new(remote_config(&url, &graph_id, token)?);
+        // Checks the rest of the settings before any change.
+        Remote::new(cfg.remote.clone())?;
+        if allow_unencrypted {
+            synapse_sync::check_never_encrypted(&self.graph(), &cfg.remote.graph_id)?;
+            // First: a running encrypted client would mark the graph again.
+            self.disconnect();
+            synapse_sync::allow_unencrypted(&self.graph())?;
+        } else {
+            synapse_sync::check_unencrypted(&self.graph(), &cfg.remote.graph_id)?;
+        }
+        self.start(cfg)
+    }
+
+    /// The id of the encrypted graph this one syncs with, if it must not be synced
+    /// unencrypted. Kept in the graph itself, so it does not depend on the app's settings.
+    #[frb(sync)]
+    pub fn encrypted_graph(&self) -> Result<Option<String>> {
+        Ok(synapse_sync::encrypted_only(&self.graph())?)
+    }
+
+    fn graph(&self) -> MutexGuard<'_, Graph> {
+        self.graph.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
-    /// unencrypted. `key` comes from [`SyncService::create_encrypted`] or
+    /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
+    /// happens next. `key` comes from [`SyncService::create_encrypted`] or
     /// [`SyncService::unlock`].
     pub fn connect_encrypted(
         &self,
@@ -316,7 +346,8 @@ mod tests {
             ("https://notes.example.com", "g", ""),
         ] {
             assert!(
-                sync.connect(url.into(), id.into(), token.into()).is_err(),
+                sync.connect(url.into(), id.into(), token.into(), false)
+                    .is_err(),
                 "{url} {id}"
             );
         }
@@ -332,7 +363,7 @@ mod tests {
         // Port 1 has no listener.
         let url = "http://127.0.0.1:1".to_string();
         assert!(sync.test(url.clone(), "g".into(), "t".into()).is_err());
-        sync.connect(url, "g".into(), "t".into()).unwrap();
+        sync.connect(url, "g".into(), "t".into(), false).unwrap();
         assert!(sync.sync_now().is_err());
         // The background loop may be running its own attempt.
         let start = std::time::Instant::now();
