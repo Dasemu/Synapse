@@ -43,17 +43,15 @@ impl Device {
     }
 }
 
-fn server() -> (tokio::runtime::Runtime, RunningServer, tempfile::TempDir) {
+fn server(extra: Config) -> (tokio::runtime::Runtime, RunningServer, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let rt = tokio::runtime::Runtime::new().unwrap();
     let cfg = Config {
         bind: "127.0.0.1:0".parse().unwrap(),
         data_dir: dir.path().join("data"),
         auth_tokens: vec![TOKEN.into()],
-        update_token: None,
         update_script: "/nonexistent".into(),
-        max_clock_skew: Duration::from_secs(600),
-        mcp: None,
+        ..extra
     };
     let server = rt.block_on(synapse_server::start(&cfg)).unwrap();
     (rt, server, dir)
@@ -62,14 +60,17 @@ fn server() -> (tokio::runtime::Runtime, RunningServer, tempfile::TempDir) {
 fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
     let start = Instant::now();
     while !done() {
-        assert!(start.elapsed() < Duration::from_secs(30), "timed out: {what}");
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "timed out: {what}"
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
 }
 
 #[test]
 fn edits_and_blobs_cross_both_ways() {
-    let (_rt, server, _data) = server();
+    let (_rt, server, _data) = server(Config::default());
     let url = format!("http://{}", server.addr);
     let (a, b) = (device(), device());
 
@@ -84,11 +85,15 @@ fn edits_and_blobs_cross_both_ways() {
             !a.sync
                 .test(url.clone(), "main".into(), TOKEN.into())
                 .unwrap()
+                .graph_exists
         );
     }
 
     a.block("From A", "written on A");
-    let first = a.graph.put_asset_bytes(vec![1; 100_000], None, None).unwrap();
+    let first = a
+        .graph
+        .put_asset_bytes(vec![1; 100_000], None, None)
+        .unwrap();
     for d in [&a, &b] {
         d.sync
             .connect(url.clone(), "main".into(), TOKEN.into())
@@ -99,11 +104,18 @@ fn edits_and_blobs_cross_both_ways() {
     assert_eq!(b.texts("From A"), ["written on A"]);
     assert!(b.graph.asset_path(first.hash).is_some());
     assert!(b.sync.status().remote_changes > 0);
-    assert!(a.sync.test(url.clone(), "main".into(), TOKEN.into()).unwrap());
+    let probe = a
+        .sync
+        .test(url.clone(), "main".into(), TOKEN.into())
+        .unwrap();
+    assert!(probe.graph_exists && !probe.read_only);
 
     // The other way round, through the background loop alone (trigger + server events).
     let before = a.sync.status().remote_changes;
-    let second = b.graph.put_asset_bytes(vec![2; 100_000], None, None).unwrap();
+    let second = b
+        .graph
+        .put_asset_bytes(vec![2; 100_000], None, None)
+        .unwrap();
     b.block("From B", "written on B");
     b.sync.trigger();
     wait_for("A to receive B's edit and blob", || {
@@ -124,5 +136,50 @@ fn edits_and_blobs_cross_both_ways() {
     a.sync.connect(url, "main".into(), TOKEN.into()).unwrap();
     a.sync.sync_now().unwrap();
     assert_eq!(a.texts("Later"), ["while A was away"]);
+    server.shutdown();
+}
+
+#[test]
+fn read_only_tokens_and_refused_files_are_reported() {
+    const VIEWER: &str = "viewer-token-0123456789abcdef";
+    let (_rt, server, _data) = server(Config {
+        tokens: synapse_server::tokens::parse_env(&format!("viewer:ro:main:{VIEWER}")).unwrap(),
+        max_blob_bytes: Some(1024),
+        ..Config::default()
+    });
+    let url = format!("http://{}", server.addr);
+
+    let a = device();
+    a.block("Shared", "from the owner");
+    a.graph.put_asset_bytes(vec![3; 4096], None, None).unwrap();
+    a.sync
+        .connect(url.clone(), "main".into(), TOKEN.into())
+        .unwrap();
+    a.sync.sync_now().unwrap();
+    // The background loop may be in a cycle of its own.
+    wait_for("idle", || a.sync.status().phase == SyncPhase::Idle);
+    let status = a.sync.status();
+    assert_eq!((status.phase, status.refused_assets), (SyncPhase::Idle, 1));
+    assert!(status.message.is_some(), "{status:?}");
+
+    let viewer = device();
+    viewer.block("Mine", "never leaves");
+    assert!(
+        viewer
+            .sync
+            .test(url.clone(), "main".into(), VIEWER.into())
+            .unwrap()
+            .read_only
+    );
+    viewer
+        .sync
+        .connect(url, "main".into(), VIEWER.into())
+        .unwrap();
+    viewer.sync.sync_now().unwrap();
+    assert_eq!(viewer.texts("Shared"), ["from the owner"]);
+    // The background loop may be in a cycle of its own.
+    wait_for("idle", || viewer.sync.status().phase == SyncPhase::Idle);
+    let status = viewer.sync.status();
+    assert!(status.read_only && status.pending_ops > 0, "{status:?}");
     server.shutdown();
 }

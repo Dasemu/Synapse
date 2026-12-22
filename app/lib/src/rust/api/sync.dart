@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `connection`, `remote_config`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Connection`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>>
 abstract class SyncService implements RustOpaqueInterface {
@@ -33,9 +33,8 @@ abstract class SyncService implements RustOpaqueInterface {
   /// Runs a full cycle right away and waits for it, also while backing off from a failure.
   Future<void> syncNow();
 
-  /// Checks the server and the token without creating or changing anything. Returns whether
-  /// the graph already exists there.
-  Future<bool> test({
+  /// Checks the server and the token without creating or changing anything.
+  Future<SyncProbe> test({
     required String url,
     required String graphId,
     required String token,
@@ -59,9 +58,31 @@ enum SyncPhase {
   error,
 }
 
+/// Result of [`SyncService::test`].
+class SyncProbe {
+  /// The graph is already on the server (otherwise the first sync creates it).
+  final bool graphExists;
+  final bool readOnly;
+
+  const SyncProbe({required this.graphExists, required this.readOnly});
+
+  @override
+  int get hashCode => graphExists.hashCode ^ readOnly.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SyncProbe &&
+          runtimeType == other.runtimeType &&
+          graphExists == other.graphExists &&
+          readOnly == other.readOnly;
+}
+
 /// What the UI shows about sync.
 class SyncSnapshot {
   final SyncPhase phase;
+
+  /// The error or, after a successful cycle, why some files were refused.
   final String? message;
 
   /// Local ops not yet pushed.
@@ -79,6 +100,12 @@ class SyncSnapshot {
   /// Files that could not be downloaded in the last cycle.
   final int failedBlobs;
 
+  /// Files the server does not accept (size limit, quota); offered again from time to time.
+  final int refusedAssets;
+
+  /// The token may only read: local edits stay pending.
+  final bool readOnly;
+
   /// Grows whenever remote ops or files arrived: the UI must reload.
   final int remoteChanges;
 
@@ -90,6 +117,8 @@ class SyncSnapshot {
     required this.quarantinedOps,
     required this.skippedAssets,
     required this.failedBlobs,
+    required this.refusedAssets,
+    required this.readOnly,
     required this.remoteChanges,
   });
 
@@ -102,6 +131,8 @@ class SyncSnapshot {
       quarantinedOps.hashCode ^
       skippedAssets.hashCode ^
       failedBlobs.hashCode ^
+      refusedAssets.hashCode ^
+      readOnly.hashCode ^
       remoteChanges.hashCode;
 
   @override
@@ -116,5 +147,7 @@ class SyncSnapshot {
           quarantinedOps == other.quarantinedOps &&
           skippedAssets == other.skippedAssets &&
           failedBlobs == other.failedBlobs &&
+          refusedAssets == other.refusedAssets &&
+          readOnly == other.readOnly &&
           remoteChanges == other.remoteChanges;
 }

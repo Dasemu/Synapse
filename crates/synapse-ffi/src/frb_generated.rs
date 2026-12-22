@@ -5421,6 +5421,18 @@ impl SseDecode for crate::api::sync::SyncPhase {
     }
 }
 
+impl SseDecode for crate::api::sync::SyncProbe {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_graphExists = <bool>::sse_decode(deserializer);
+        let mut var_readOnly = <bool>::sse_decode(deserializer);
+        return crate::api::sync::SyncProbe {
+            graph_exists: var_graphExists,
+            read_only: var_readOnly,
+        };
+    }
+}
+
 impl SseDecode for crate::api::sync::SyncSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5431,6 +5443,8 @@ impl SseDecode for crate::api::sync::SyncSnapshot {
         let mut var_quarantinedOps = <u32>::sse_decode(deserializer);
         let mut var_skippedAssets = <u32>::sse_decode(deserializer);
         let mut var_failedBlobs = <u32>::sse_decode(deserializer);
+        let mut var_refusedAssets = <u32>::sse_decode(deserializer);
+        let mut var_readOnly = <bool>::sse_decode(deserializer);
         let mut var_remoteChanges = <u32>::sse_decode(deserializer);
         return crate::api::sync::SyncSnapshot {
             phase: var_phase,
@@ -5440,6 +5454,8 @@ impl SseDecode for crate::api::sync::SyncSnapshot {
             quarantined_ops: var_quarantinedOps,
             skipped_assets: var_skippedAssets,
             failed_blobs: var_failedBlobs,
+            refused_assets: var_refusedAssets,
+            read_only: var_readOnly,
             remote_changes: var_remoteChanges,
         };
     }
@@ -6467,6 +6483,24 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sync::SyncPhase>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sync::SyncProbe {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.graph_exists.into_into_dart().into_dart(),
+            self.read_only.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sync::SyncProbe {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sync::SyncProbe>
+    for crate::api::sync::SyncProbe
+{
+    fn into_into_dart(self) -> crate::api::sync::SyncProbe {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::sync::SyncSnapshot {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6477,6 +6511,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::sync::SyncSnapshot {
             self.quarantined_ops.into_into_dart().into_dart(),
             self.skipped_assets.into_into_dart().into_dart(),
             self.failed_blobs.into_into_dart().into_dart(),
+            self.refused_assets.into_into_dart().into_dart(),
+            self.read_only.into_into_dart().into_dart(),
             self.remote_changes.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -7247,6 +7283,14 @@ impl SseEncode for crate::api::sync::SyncPhase {
     }
 }
 
+impl SseEncode for crate::api::sync::SyncProbe {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.graph_exists, serializer);
+        <bool>::sse_encode(self.read_only, serializer);
+    }
+}
+
 impl SseEncode for crate::api::sync::SyncSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7257,6 +7301,8 @@ impl SseEncode for crate::api::sync::SyncSnapshot {
         <u32>::sse_encode(self.quarantined_ops, serializer);
         <u32>::sse_encode(self.skipped_assets, serializer);
         <u32>::sse_encode(self.failed_blobs, serializer);
+        <u32>::sse_encode(self.refused_assets, serializer);
+        <bool>::sse_encode(self.read_only, serializer);
         <u32>::sse_encode(self.remote_changes, serializer);
     }
 }

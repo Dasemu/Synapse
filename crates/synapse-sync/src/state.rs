@@ -1,5 +1,6 @@
 //! Persistent sync cursors (table `sync_state`) and the UI-facing state.
 
+use crate::protocol::WireOp;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use synapse_core::Graph;
@@ -19,6 +20,7 @@ pub enum SyncStatus {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SyncState {
     pub status: SyncStatus,
+    /// The error or, after a successful cycle, why some assets were refused.
     pub message: Option<String>,
     /// Local ops not yet pushed to the server.
     pub pending_ops: u64,
@@ -34,6 +36,11 @@ pub struct SyncState {
     pub skipped_assets: u64,
     /// Blobs that could not be downloaded in the last cycle (retried next cycle).
     pub failed_blobs: u64,
+    /// Local assets the server refused (too large, or its quota is full). They are kept and
+    /// offered again from time to time; everything else syncs.
+    pub refused_assets: u64,
+    /// The token may only read: remote changes arrive, local ones stay pending.
+    pub read_only: bool,
     /// Remote ops applied plus blobs downloaded since the client was created. Only grows:
     /// when it changes, the local graph changed under the UI.
     pub remote_changes: u64,
@@ -51,6 +58,8 @@ impl Default for SyncState {
             quarantined_ops: 0,
             skipped_assets: 0,
             failed_blobs: 0,
+            refused_assets: 0,
+            read_only: false,
             remote_changes: 0,
         }
     }
@@ -73,6 +82,11 @@ pub(crate) fn init(conn: &Connection) -> rusqlite::Result<()> {
              hlc TEXT NOT NULL,
              payload TEXT NOT NULL,
              reason TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS sync_refused_assets (
+             hash TEXT PRIMARY KEY,
+             op TEXT NOT NULL,
+             reason TEXT NOT NULL
          );",
     )
 }
@@ -90,6 +104,49 @@ pub(crate) fn quarantine(
         params![server_seq, hlc, payload, reason],
     )?;
     Ok(())
+}
+
+/// Remembers the `PutAsset` op of a blob the server refused, to push both later.
+pub(crate) fn refuse(g: &Graph, hash: &str, op: &WireOp, reason: &str) -> synapse_core::Result<()> {
+    g.conn().execute(
+        "INSERT OR REPLACE INTO sync_refused_assets(hash, op, reason) VALUES (?1, ?2, ?3)",
+        params![hash, serde_json::to_string(op)?, reason],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn refused(g: &Graph) -> synapse_core::Result<Vec<(String, WireOp)>> {
+    let mut st = g
+        .conn()
+        .prepare("SELECT hash, op FROM sync_refused_assets ORDER BY rowid")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    rows.map(|r| {
+        let (hash, op) = r?;
+        Ok((hash, serde_json::from_str(&op)?))
+    })
+    .collect()
+}
+
+pub(crate) fn unrefuse(g: &Graph, hash: &str) -> rusqlite::Result<()> {
+    g.conn()
+        .execute("DELETE FROM sync_refused_assets WHERE hash=?1", [hash])?;
+    Ok(())
+}
+
+/// How many assets are refused, and the latest reason.
+pub(crate) fn refused_summary(g: &Graph) -> rusqlite::Result<(u64, Option<String>)> {
+    let n: i64 = g
+        .conn()
+        .query_row("SELECT count(*) FROM sync_refused_assets", [], |r| r.get(0))?;
+    let reason = g
+        .conn()
+        .query_row(
+            "SELECT reason FROM sync_refused_assets ORDER BY rowid DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok((n as u64, reason))
 }
 
 fn get(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
@@ -121,6 +178,8 @@ pub(crate) fn load(g: &Graph, remote_key: &str, server_id: &str) -> rusqlite::Re
         set(c, "server_id", server_id)?;
         set(c, "pushed_seq", "0")?;
         set(c, "pull_cursor", "0")?;
+        // The whole log is pushed again, refused assets included.
+        c.execute("DELETE FROM sync_refused_assets", [])?;
         return Ok(Cursors::default());
     }
     let num =

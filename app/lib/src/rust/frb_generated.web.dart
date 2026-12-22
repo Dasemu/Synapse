@@ -308,6 +308,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SyncPhase dco_decode_sync_phase(dynamic raw);
 
   @protected
+  SyncProbe dco_decode_sync_probe(dynamic raw);
+
+  @protected
   SyncSnapshot dco_decode_sync_snapshot(dynamic raw);
 
   @protected
@@ -618,6 +621,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SyncPhase sse_decode_sync_phase(SseDeserializer deserializer);
+
+  @protected
+  SyncProbe sse_decode_sync_probe(SseDeserializer deserializer);
 
   @protected
   SyncSnapshot sse_decode_sync_snapshot(SseDeserializer deserializer);
@@ -998,6 +1004,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sync_phase(SyncPhase self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_probe(SyncProbe self, SseSerializer serializer);
 
   @protected
   void sse_encode_sync_snapshot(SyncSnapshot self, SseSerializer serializer);

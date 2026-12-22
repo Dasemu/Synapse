@@ -500,7 +500,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiSyncSyncServiceSyncNow({required SyncService that});
 
-  Future<bool> crateApiSyncSyncServiceTest({
+  Future<SyncProbe> crateApiSyncSyncServiceTest({
     required SyncService that,
     required String url,
     required String graphId,
@@ -3596,7 +3596,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<bool> crateApiSyncSyncServiceTest({
+  Future<SyncProbe> crateApiSyncSyncServiceTest({
     required SyncService that,
     required String url,
     required String graphId,
@@ -3621,7 +3621,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
+          decodeSuccessData: sse_decode_sync_probe,
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiSyncSyncServiceTestConstMeta,
@@ -4395,11 +4395,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncProbe dco_decode_sync_probe(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SyncProbe(
+      graphExists: dco_decode_bool(arr[0]),
+      readOnly: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
   SyncSnapshot dco_decode_sync_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return SyncSnapshot(
       phase: dco_decode_sync_phase(arr[0]),
       message: dco_decode_opt_String(arr[1]),
@@ -4408,7 +4420,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       quarantinedOps: dco_decode_u_32(arr[4]),
       skippedAssets: dco_decode_u_32(arr[5]),
       failedBlobs: dco_decode_u_32(arr[6]),
-      remoteChanges: dco_decode_u_32(arr[7]),
+      refusedAssets: dco_decode_u_32(arr[7]),
+      readOnly: dco_decode_bool(arr[8]),
+      remoteChanges: dco_decode_u_32(arr[9]),
     );
   }
 
@@ -5420,6 +5434,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SyncProbe sse_decode_sync_probe(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_graphExists = sse_decode_bool(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
+    return SyncProbe(graphExists: var_graphExists, readOnly: var_readOnly);
+  }
+
+  @protected
   SyncSnapshot sse_decode_sync_snapshot(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_phase = sse_decode_sync_phase(deserializer);
@@ -5429,6 +5451,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_quarantinedOps = sse_decode_u_32(deserializer);
     var var_skippedAssets = sse_decode_u_32(deserializer);
     var var_failedBlobs = sse_decode_u_32(deserializer);
+    var var_refusedAssets = sse_decode_u_32(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
     var var_remoteChanges = sse_decode_u_32(deserializer);
     return SyncSnapshot(
       phase: var_phase,
@@ -5438,6 +5462,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       quarantinedOps: var_quarantinedOps,
       skippedAssets: var_skippedAssets,
       failedBlobs: var_failedBlobs,
+      refusedAssets: var_refusedAssets,
+      readOnly: var_readOnly,
       remoteChanges: var_remoteChanges,
     );
   }
@@ -6347,6 +6373,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_sync_probe(SyncProbe self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.graphExists, serializer);
+    sse_encode_bool(self.readOnly, serializer);
+  }
+
+  @protected
   void sse_encode_sync_snapshot(SyncSnapshot self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_sync_phase(self.phase, serializer);
@@ -6356,6 +6389,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.quarantinedOps, serializer);
     sse_encode_u_32(self.skippedAssets, serializer);
     sse_encode_u_32(self.failedBlobs, serializer);
+    sse_encode_u_32(self.refusedAssets, serializer);
+    sse_encode_bool(self.readOnly, serializer);
     sse_encode_u_32(self.remoteChanges, serializer);
   }
 
@@ -7029,9 +7064,8 @@ class SyncServiceImpl extends RustOpaque implements SyncService {
   Future<void> syncNow() =>
       RustLib.instance.api.crateApiSyncSyncServiceSyncNow(that: this);
 
-  /// Checks the server and the token without creating or changing anything. Returns whether
-  /// the graph already exists there.
-  Future<bool> test({
+  /// Checks the server and the token without creating or changing anything.
+  Future<SyncProbe> test({
     required String url,
     required String graphId,
     required String token,

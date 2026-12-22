@@ -161,8 +161,17 @@ async fn run_script(state: AppState) {
     let result = async {
         let out = std::fs::File::create(&log)?;
         let err = out.try_clone()?;
-        tokio::process::Command::new(state.update_script.as_path())
-            .stdin(std::process::Stdio::null())
+        let mut cmd = tokio::process::Command::new(state.update_script.as_path());
+        // Build scripts of dependencies run there: do not hand them our secrets.
+        for secret in [
+            "SYNAPSE_AUTH_TOKEN",
+            "SYNAPSE_TOKENS",
+            "SYNAPSE_MCP_TOKEN",
+            "SYNAPSE_UPDATE_TOKEN",
+        ] {
+            cmd.env_remove(secret);
+        }
+        cmd.stdin(std::process::Stdio::null())
             .stdout(out)
             .stderr(err)
             .status()

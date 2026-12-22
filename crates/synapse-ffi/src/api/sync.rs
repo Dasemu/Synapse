@@ -29,6 +29,7 @@ pub enum SyncPhase {
 #[derive(Debug, Clone)]
 pub struct SyncSnapshot {
     pub phase: SyncPhase,
+    /// The error or, after a successful cycle, why some files were refused.
     pub message: Option<String>,
     /// Local ops not yet pushed.
     pub pending_ops: u32,
@@ -40,8 +41,20 @@ pub struct SyncSnapshot {
     pub skipped_assets: u32,
     /// Files that could not be downloaded in the last cycle.
     pub failed_blobs: u32,
+    /// Files the server does not accept (size limit, quota); offered again from time to time.
+    pub refused_assets: u32,
+    /// The token may only read: local edits stay pending.
+    pub read_only: bool,
     /// Grows whenever remote ops or files arrived: the UI must reload.
     pub remote_changes: u32,
+}
+
+/// Result of [`SyncService::test`].
+#[derive(Debug, Clone, Copy)]
+pub struct SyncProbe {
+    /// The graph is already on the server (otherwise the first sync creates it).
+    pub graph_exists: bool,
+    pub read_only: bool,
 }
 
 /// One connection. Field order matters: the loop stops before the runtime, and dropping the
@@ -99,15 +112,18 @@ impl SyncService {
         drop(old);
     }
 
-    /// Checks the server and the token without creating or changing anything. Returns whether
-    /// the graph already exists there.
-    pub fn test(&self, url: String, graph_id: String, token: String) -> Result<bool> {
+    /// Checks the server and the token without creating or changing anything.
+    pub fn test(&self, url: String, graph_id: String, token: String) -> Result<SyncProbe> {
         let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .context("starting the sync runtime")?;
-        Ok(runtime.block_on(remote.info())?.is_some())
+        let info = runtime.block_on(remote.info())?;
+        Ok(SyncProbe {
+            graph_exists: info.is_some(),
+            read_only: info.is_some_and(|i| i.read_only),
+        })
     }
 
     /// Asks for a sync soon (call after local edits). Ignored while backing off from a failure.
@@ -139,7 +155,10 @@ impl SyncService {
 
     #[frb(sync)]
     pub fn status(&self) -> SyncSnapshot {
-        let state = self.connection().as_ref().map(|c| c.handle.client().state());
+        let state = self
+            .connection()
+            .as_ref()
+            .map(|c| c.handle.client().state());
         let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
         match state {
             None => SyncSnapshot {
@@ -150,6 +169,8 @@ impl SyncService {
                 quarantined_ops: 0,
                 skipped_assets: 0,
                 failed_blobs: 0,
+                refused_assets: 0,
+                read_only: false,
                 remote_changes: 0,
             },
             Some(s) => SyncSnapshot {
@@ -165,6 +186,8 @@ impl SyncService {
                 quarantined_ops: count(s.quarantined_ops),
                 skipped_assets: count(s.skipped_assets),
                 failed_blobs: count(s.failed_blobs),
+                refused_assets: count(s.refused_assets),
+                read_only: s.read_only,
                 remote_changes: count(s.remote_changes),
             },
         }
