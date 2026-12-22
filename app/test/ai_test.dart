@@ -14,6 +14,7 @@ import 'package:synapse/src/views/shell.dart';
 
 import 'support/ai_fake.dart';
 import 'support/memory_backend.dart';
+import 'support/search_fake.dart';
 
 Future<(AppState, FakeAi, MemoryBackend)> pump(
   WidgetTester tester, {
@@ -156,11 +157,7 @@ void main() {
   testWidgets(
     'keys go to the keystore and are dropped when the provider moves',
     (tester) async {
-      final (app, ai, _) = await pump(
-        tester,
-        route: const SettingsRoute(),
-        configured: false,
-      );
+      final (app, ai, _) = await pump(tester, route: const SettingsRoute());
       await app.ai.save(AiRole.chat, kind: 'openai', key: 'sk-1');
       expect(await app.secrets.read('ai.chat.key'), 'sk-1');
       expect(ai.chat!.key, 'sk-1');
@@ -285,5 +282,61 @@ void main() {
     await tap(tester, find.text('Create note'));
     expect(ai.calls.last, 'applyProposal Better title');
     expect(app.ai.weekDue, isFalse);
+  });
+
+  testWidgets('semantic search is opt-in and falls back to full text', (
+    tester,
+  ) async {
+    late FakeSearch search;
+    final (app, ai, _) = await pump(
+      tester,
+      route: const SearchRoute(query: 'kittens'),
+      size: const Size(420, 900),
+      seed: (b) {
+        b.services.search = search = FakeSearch();
+        (b.services.ai! as FakeAi).pending = 0;
+      },
+      prefs: {'ai.embed.kind': 'openai_compatible'},
+    );
+    expect(ai.calls, isEmpty, reason: 'nothing is sent until asked');
+    await tap(tester, find.byKey(const ValueKey('search-semantic')));
+    expect(ai.calls, ['semantic kittens']);
+    expect(app.pref('ai.semanticSearch'), isTrue);
+
+    ai.searchError = 'offline';
+    final before = search.queries.length;
+    await tester.enterText(find.byKey(const ValueKey('search-field')), 'cats');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(find.textContaining('Semantic search failed'), findsOneWidget);
+    expect(search.queries.length, before + 1);
+  });
+
+  testWidgets('a block links a related page from the index', (tester) async {
+    late MemoryBackend backend;
+    late String id;
+    final (app, ai, _) = await pump(
+      tester,
+      seed: (b) {
+        backend = b;
+        id = b.createPage('Trip').id;
+      },
+      prefs: {'ai.embed.kind': 'openai_compatible'},
+    );
+    await backend.insertBlock(
+      id,
+      const Place(kind: PlaceKind.lastChildOf),
+      'plan the trip',
+    );
+    app.openId(id);
+    await settle(tester);
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(BlockRow)) + const Offset(27, 13),
+      buttons: kSecondaryButton,
+    );
+    await settle(tester);
+    await tap(tester, find.text('Link related pages…'));
+    await tap(tester, find.byKey(const ValueKey('ai-related-Lisbon')));
+    expect(ai.calls.last, 'applyLink Lisbon');
   });
 }

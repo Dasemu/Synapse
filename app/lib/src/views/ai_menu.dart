@@ -8,6 +8,7 @@ import 'ai_dialogs.dart';
 Future<void> showBlockAiMenu(
   BuildContext context,
   Offset position,
+  String pageId,
   OutlineNode node,
 ) async {
   final app = AppScope.read(context);
@@ -23,18 +24,26 @@ Future<void> showBlockAiMenu(
       size.width - position.dx,
       size.height - position.dy,
     ),
-    items: const [
-      PopupMenuItem(value: 'tasks', child: Text('Extract tasks…')),
-      PopupMenuItem(value: 'rewrite', child: Text('Rewrite with AI…')),
+    items: [
+      const PopupMenuItem(value: 'tasks', child: Text('Extract tasks…')),
+      const PopupMenuItem(value: 'rewrite', child: Text('Rewrite with AI…')),
+      if (app.ai.canIndex)
+        const PopupMenuItem(
+          value: 'related',
+          child: Text('Link related pages…'),
+        ),
     ],
   );
   if (choice == null || !host.mounted) return;
   // A block just typed gets its real id once its insert has run.
   await app.ai.flushEdits();
   if (!host.mounted) return;
-  if (choice == 'tasks') {
-    await extractTasksFrom(host, node.id);
-  } else {
-    await rewriteBlockWithAi(host, node.id);
+  switch (choice) {
+    case 'tasks':
+      await extractTasksFrom(host, node.id);
+    case 'rewrite':
+      await rewriteBlockWithAi(host, node.id);
+    case 'related':
+      await linkRelatedPages(host, pageId, node.id);
   }
 }

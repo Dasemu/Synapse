@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'search_service.dart';
 
-// These functions are ignored because they are not marked as `pub`: `ask_with`, `begin`, `chat`, `citations`, `client`, `embed`, `locked`, `retrieve`, `run`, `runtime`, `scrub`
+// These functions are ignored because they are not marked as `pub`: `ask_with`, `begin`, `chat`, `citations`, `client`, `embed`, `freshen`, `locked`, `retrieve`, `run`, `runtime`, `scrub`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
@@ -58,6 +58,10 @@ abstract class AiService implements RustOpaqueInterface {
   /// Tasks found in a block and its children; nothing is written.
   Future<AiTasks> extractTasks({required int op, required String blockId});
 
+  /// Whether notes have been embedded with the configured model, so that semantic search
+  /// and related pages have something to compare against.
+  Future<bool> hasVectors({required SearchService search});
+
   /// Embeds and stores the next batch of pending notes, sending their text to the embeddings
   /// provider. Returns how many were stored; 0 means the index is up to date.
   Future<int> indexBatch({required SearchService search, required int op});
@@ -74,11 +78,27 @@ abstract class AiService implements RustOpaqueInterface {
   static AiService open({required SynapseGraph graph}) =>
       RustLib.instance.api.crateApiAiAiServiceOpen(graph: graph);
 
+  /// Pages whose title is close in meaning to an indexed block and are not linked from it.
+  /// Uses stored vectors only: nothing is sent.
+  Future<List<AiLink>> relatedPagesForBlock({
+    required SearchService search,
+    required String blockId,
+  });
+
   /// Proposes a new text for one block; nothing is written.
   Future<AiRewrite> rewrite({
     required int op,
     required String blockId,
     required String instruction,
+  });
+
+  /// Full-text and semantic search fused. Sends `query` to the embeddings provider.
+  Future<NoteSearchResults> semanticSearch({
+    required SearchService search,
+    required int op,
+    required String query,
+    required NoteSearchOptions options,
+    required int limit,
   });
 
   Future<AiSuggestions> suggest({required int op, required String pageId});

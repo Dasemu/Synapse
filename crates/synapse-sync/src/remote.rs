@@ -98,13 +98,22 @@ impl Remote {
         if status.is_success() {
             return Ok(resp);
         }
-        if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+        if status == StatusCode::UNAUTHORIZED {
             return Err(Error::Unauthorized);
         }
         let message = match resp.json::<ErrorBody>().await {
             Ok(b) => b.error,
-            Err(_) => status.canonical_reason().unwrap_or("error").to_string(),
+            // `HEAD` responses have no body.
+            Err(_) => match status {
+                StatusCode::PAYLOAD_TOO_LARGE => "the file is larger than the server accepts",
+                StatusCode::INSUFFICIENT_STORAGE => "the server has no space left for this graph",
+                _ => status.canonical_reason().unwrap_or("error"),
+            }
+            .to_string(),
         };
+        if status == StatusCode::FORBIDDEN {
+            return Err(Error::Forbidden(message));
+        }
         Err(Error::Status {
             status: status.as_u16(),
             message,
@@ -165,10 +174,16 @@ impl Remote {
     /// `Ok(None)` if the server has the blob; otherwise how many bytes of a partial upload it
     /// already holds (0 if none).
     pub async fn blob_upload_offset(&self, hash: &str) -> Result<Option<u64>> {
-        let resp = self
-            .json_req(Method::HEAD, &format!("/blobs/{hash}"))
-            .send()
-            .await?;
+        self.upload_offset(hash, None).await
+    }
+
+    /// With `size` (of the blob about to be uploaded) the server also checks its limits.
+    async fn upload_offset(&self, hash: &str, size: Option<u64>) -> Result<Option<u64>> {
+        let mut rb = self.json_req(Method::HEAD, &format!("/blobs/{hash}"));
+        if let Some(size) = size {
+            rb = rb.header(HEADER_UPLOAD_LENGTH, size);
+        }
+        let resp = rb.send().await?;
         match resp.status() {
             s if s.is_success() => Ok(None),
             StatusCode::NOT_FOUND => Ok(Some(
@@ -183,7 +198,7 @@ impl Remote {
     }
 
     /// Uploads the file at `path` (whose blake3 is `hash`), skipping it if the server already
-    /// has it and resuming a partial upload. The file is streamed, never loaded in memory.
+    /// has it and resuming a partial upload. See [`Error::blob_refused`]. The file is streamed, never loaded in memory.
     pub async fn upload_blob(&self, hash: &str, path: &Path) -> Result<()> {
         let size = tokio::fs::metadata(path).await?.len();
         // Each round resumes from what the server holds; a 202 (body ended short) or a 409
@@ -191,7 +206,7 @@ impl Remote {
         let mut stalled = 0;
         let mut last_offset = None;
         loop {
-            let Some(offset) = self.blob_upload_offset(hash).await? else {
+            let Some(offset) = self.upload_offset(hash, Some(size)).await? else {
                 return Ok(());
             };
             if last_offset.is_some_and(|l| offset <= l) {

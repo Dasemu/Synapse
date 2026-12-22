@@ -43,6 +43,9 @@ roadmap in `docs/plan.md`.
 - Core crates are sync-free of UI concerns and must compile for Android (no desktop-only deps
   in `synapse-core`).
 - IDs are UUIDv7 (time-ordered). Journals are keyed by local date `YYYY-MM-DD`.
+- Several processes write the same graph with one actor id (app, stdio MCP). Write through `Graph`
+  methods or `Graph::transaction`; code that opens its own `BEGIN IMMEDIATE` must call
+  `Graph::refresh_clock` right after.
 - Heavy files go to the content-addressed blob store, never into SQLite rows.
 - Version lives in the root `VERSION` file (bumped by CI only, see Git workflow).
 

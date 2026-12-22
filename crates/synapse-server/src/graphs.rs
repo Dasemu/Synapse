@@ -1,9 +1,10 @@
 //! Server-side graphs: one `synapse_core::Graph` per `SYNAPSE_DATA_DIR/<graph_id>/`.
 
+use crate::blobs::Uploads;
 use crate::error::{ApiError, ApiResult};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use synapse_core::Graph;
 use synapse_core::blob::BlobStore;
 use synapse_sync::protocol::is_valid_graph_id;
@@ -16,8 +17,9 @@ pub struct GraphHandle {
     graph: Mutex<Graph>,
     /// Latest op seq; subscribers (SSE) are woken when it changes.
     pub seq: watch::Sender<i64>,
-    /// Hashes with an upload in flight.
-    pub uploads: Mutex<HashSet<String>>,
+    /// Uploads in flight and disk usage. Held while a blob or partial upload is created,
+    /// renewed or deleted, so the garbage collector cannot race with a client.
+    pub uploads: Mutex<Uploads>,
 }
 
 impl GraphHandle {
@@ -28,13 +30,15 @@ impl GraphHandle {
         f: impl FnOnce(&Graph) -> synapse_core::Result<T> + Send + 'static,
     ) -> ApiResult<T> {
         let me = self.clone();
-        tokio::task::spawn_blocking(move || {
-            let g = me.graph.lock().unwrap_or_else(PoisonError::into_inner);
-            f(&g)
-        })
-        .await
-        .map_err(ApiError::internal)?
-        .map_err(ApiError::from)
+        tokio::task::spawn_blocking(move || f(&me.lock()))
+            .await
+            .map_err(ApiError::internal)?
+            .map_err(ApiError::from)
+    }
+
+    /// The graph, locked. Only from blocking code (see [`GraphHandle::run`]).
+    pub fn lock(&self) -> MutexGuard<'_, Graph> {
+        self.graph.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn publish_seq(&self, seq: i64) {
@@ -67,9 +71,24 @@ impl Graphs {
         self.open(id, false).await
     }
 
-    /// Returns the graph, creating it on first use.
-    pub async fn get_or_create(&self, id: &str) -> ApiResult<Arc<GraphHandle>> {
-        Ok(self.open(id, true).await?.expect("created"))
+    /// Creates the graph unless it exists.
+    pub async fn create(&self, id: &str) -> ApiResult<()> {
+        self.open(id, true).await.map(|_| ())
+    }
+
+    /// Ids of every graph on disk.
+    pub fn ids(&self) -> std::io::Result<Vec<String>> {
+        let mut ids = Vec::new();
+        for entry in std::fs::read_dir(&self.root)? {
+            let entry = entry?;
+            if let Ok(id) = entry.file_name().into_string()
+                && is_valid_graph_id(&id)
+                && entry.path().join("synapse.db").is_file()
+            {
+                ids.push(id);
+            }
+        }
+        Ok(ids)
     }
 
     async fn open(&self, id: &str, create: bool) -> ApiResult<Option<Arc<GraphHandle>>> {
@@ -93,7 +112,7 @@ impl Graphs {
                 dir,
                 graph: Mutex::new(graph),
                 seq: watch::channel(seq).0,
-                uploads: Mutex::new(HashSet::new()),
+                uploads: Mutex::new(Uploads::default()),
             })
         })
         .await

@@ -370,6 +370,82 @@ Future<void> suggestForPage(BuildContext context, String pageId) async {
   if (changed.isNotEmpty) app.reload();
 }
 
+/// Offers to link pages close in meaning to a block, from the stored index.
+Future<void> linkRelatedPages(
+  BuildContext context,
+  String pageId,
+  String blockId,
+) async {
+  final app = AppScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final List<AiLink> links;
+  try {
+    links = await app.ai.call((ai) => ai.relatedPages(blockId));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    return;
+  }
+  if (!context.mounted) return;
+  if (links.isEmpty) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'No related pages. Check that your notes are indexed in Settings, under AI.',
+        ),
+      ),
+    );
+    return;
+  }
+  final added = <String>{};
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Related pages'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                for (final l in links)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.target),
+                    subtitle: Text(l.reason),
+                    trailing: added.contains(l.target)
+                        ? const Icon(Icons.check_rounded, size: 18)
+                        : TextButton(
+                            key: ValueKey('ai-related-${l.target}'),
+                            onPressed: () async {
+                              // A failure is reported by the write queue.
+                              await app.queue.run(
+                                () => app.ai.backend!.applyLink(
+                                  pageId,
+                                  blockId,
+                                  l.target,
+                                ),
+                              );
+                              setState(() => added.add(l.target));
+                            },
+                            child: const Text('Link'),
+                          ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (added.isNotEmpty) app.reload();
+}
+
 /// Finds tasks in a block; the picked ones are inserted as `TODO` children.
 Future<void> extractTasksFrom(BuildContext context, String blockId) async {
   final app = AppScope.read(context);

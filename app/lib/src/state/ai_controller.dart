@@ -248,6 +248,21 @@ class AiController extends AppService {
     notifyListeners();
   }
 
+  /// Whether the search view can offer semantic results.
+  Future<bool> semanticAvailable() async {
+    if (backend == null || !canIndex) return false;
+    try {
+      return await call((ai) => ai.hasVectors());
+    } catch (_) {
+      return false; // the reason is shown in the AI settings
+    }
+  }
+
+  /// Opt-in: each search query is sent to the embeddings provider.
+  bool get semanticSearch => app.pref('ai.semanticSearch') == true;
+  set semanticSearch(bool on) =>
+      app.setPref('ai.semanticSearch', on ? true : null);
+
   /// Embeds every pending note, batch by batch, until done or stopped.
   Future<void> indexNow() async {
     if (indexing || !canIndex) return;

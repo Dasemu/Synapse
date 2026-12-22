@@ -42,6 +42,10 @@ impl From<synapse_core::Error> for ApiError {
 
 impl From<std::io::Error> for ApiError {
     fn from(e: std::io::Error) -> Self {
+        if e.kind() == std::io::ErrorKind::StorageFull {
+            tracing::error!("the disk is full");
+            return Self::new(StatusCode::INSUFFICIENT_STORAGE, "the server disk is full");
+        }
         Self::internal(e)
     }
 }

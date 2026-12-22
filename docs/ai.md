@@ -3,6 +3,37 @@
 Semi-integrated AI: the user picks a provider and pastes their own API key. Nothing is sent
 anywhere unless a feature is invoked.
 
+## In the app
+Settings → **AI** takes a chat provider and, separately, an embeddings provider (kind, model,
+base URL, key). Keys are stored in the OS keystore (`AppState.secrets`), never in the settings
+file or the graph; changing the provider or base URL without typing a key deletes the old one.
+Nothing is sent unless you act:
+
+| Where | Action | Sent |
+|---|---|---|
+| **Ask** (sidebar) | question, streamed answer with numbered citations; stop; save to today's journal | question and the retrieved notes |
+| Ask | summarize a date range of journals; consolidate last week into a proposed note | those journals |
+| Page menu | suggest links and tags, applied one at a time | the page and existing page titles |
+| Block bullet, right click or long press | extract tasks; rewrite | that block (tasks: with its children) |
+| Block bullet menu | link related pages | nothing (stored vectors) |
+| Search view, **Semantic** chip | full-text + vector results | the query (embeddings provider) |
+| Settings → AI | test; **Index now** | a test string; note text (embeddings provider) |
+
+Two settings are opt-in and off by default: **Index new notes automatically** (embeds changed
+notes a minute after writing stops; asks for confirmation because note text leaves the device)
+and **Weekly review reminder** (a card in the journals; consolidation still runs only when
+asked). Nothing is written to the graph without accepting the proposal.
+
+Code: `synapse-ffi/src/api/ai.rs` (`AiService`, own tokio runtime; the graph lock is never held
+across a network call; keys are scrubbed from error messages), `state/ai_controller.dart`,
+`views/ask_view.dart`, `views/ai_settings.dart`, `views/ai_dialogs.dart`.
+
+Known limits:
+- Citations and sources open the page, not the block.
+- Questions are independent: there is no follow-up conversation.
+- Token usage is shown per action; there is no running total or price.
+- A block's AI menu is on its bullet only.
+
 ## Providers
 
 | `ProviderKind` | Chat (streaming) | Embeddings | Default endpoint |

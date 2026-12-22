@@ -1,6 +1,7 @@
 import '../rust/api/ai.dart';
 import '../rust/api/graph.dart';
 import '../rust/api/search_service.dart';
+import 'search_backend.dart';
 
 export '../rust/api/ai.dart' hide AiService;
 
@@ -25,12 +26,34 @@ abstract class AiBackend {
   Future<void> applyRewrite(String blockId, String original, String text);
   Future<AiIndexStatus> indexStatus();
   Future<int> indexBatch(int op);
+
+  /// Whether notes are embedded with the configured model.
+  Future<bool> hasVectors();
+
+  /// Full-text and semantic results; sends [query] to the embeddings provider.
+  Future<NoteSearchResults> semanticSearch(
+    int op,
+    String query,
+    NoteSearchOptions options, {
+    int limit = 100,
+  });
+
+  /// Pages close in meaning to an indexed block. Nothing is sent.
+  Future<List<AiLink>> relatedPages(String blockId);
 }
 
 class FfiAiBackend implements AiBackend {
-  FfiAiBackend(this._ai, this._search);
+  FfiAiBackend(this._graph) : _ai = AiService.open(graph: _graph);
+  final SynapseGraph _graph;
   final AiService _ai;
-  final Future<SearchService> Function() _search;
+  Future<SearchService>? _service;
+
+  /// The shared search index, opened on first use; a failure is retried next time.
+  Future<SearchService> _search() =>
+      _service ??= SearchService.open(graph: _graph).onError<Object>((e, st) {
+        _service = null;
+        Error.throwWithStackTrace(e, st);
+      });
 
   @override
   Future<void> configure({AiProvider? chat, AiProvider? embeddings}) =>
@@ -79,9 +102,24 @@ class FfiAiBackend implements AiBackend {
   @override
   Future<int> indexBatch(int op) async =>
       _ai.indexBatch(search: await _search(), op: op);
+  @override
+  Future<bool> hasVectors() async => _ai.hasVectors(search: await _search());
+  @override
+  Future<NoteSearchResults> semanticSearch(
+    int op,
+    String query,
+    NoteSearchOptions options, {
+    int limit = 100,
+  }) async => _ai.semanticSearch(
+    search: await _search(),
+    op: op,
+    query: query,
+    options: options,
+    limit: limit,
+  );
+  @override
+  Future<List<AiLink>> relatedPages(String blockId) async =>
+      _ai.relatedPagesForBlock(search: await _search(), blockId: blockId);
 }
 
-AiBackend? openAiBackend(
-  SynapseGraph graph,
-  Future<SearchService> Function() search,
-) => FfiAiBackend(AiService.open(graph: graph), search);
+AiBackend? openAiBackend(SynapseGraph graph) => FfiAiBackend(graph);

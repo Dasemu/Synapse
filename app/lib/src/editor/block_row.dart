@@ -154,9 +154,9 @@ class _BlockRowState extends State<BlockRow> {
         child: GestureDetector(
           onTap: widget.hasChildren ? () => c.toggleCollapsed(n) : null,
           onSecondaryTapUp: (d) =>
-              showBlockAiMenu(context, d.globalPosition, n),
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
           onLongPressStart: (d) =>
-              showBlockAiMenu(context, d.globalPosition, n),
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
           child: dot,
         ),
       ),

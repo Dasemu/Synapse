@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:synapse/src/backend/ai_backend.dart';
+import 'package:synapse/src/backend/search_backend.dart';
 
 final tokens = AiTokens(input: BigInt.from(9), output: BigInt.from(4));
 
@@ -142,4 +143,27 @@ class FakeAi implements AiBackend {
     pending -= n;
     return n;
   }
+
+  @override
+  Future<bool> hasVectors() async => pending == 0;
+
+  /// Fails the next semantic searches with this.
+  String? searchError;
+
+  @override
+  Future<NoteSearchResults> semanticSearch(
+    int op,
+    String query,
+    NoteSearchOptions options, {
+    int limit = 100,
+  }) async {
+    calls.add('semantic $query');
+    if (searchError != null) throw Exception(searchError);
+    return const NoteSearchResults(hits: [], indexing: false);
+  }
+
+  @override
+  Future<List<AiLink>> relatedPages(String blockId) async => const [
+    AiLink(target: 'Lisbon', reason: '80 % similar', exists: true),
+  ];
 }

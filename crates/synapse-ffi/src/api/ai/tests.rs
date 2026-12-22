@@ -7,6 +7,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::*;
 use crate::api::dto::{Place, PlaceKind};
+use crate::api::search_service::{SearchJournals, SearchScope};
 
 fn open() -> (tempfile::TempDir, SynapseGraph, AiService) {
     let dir = tempfile::tempdir().unwrap();
@@ -166,6 +167,27 @@ fn indexing_stores_vectors_and_enables_semantic_retrieval() {
     let after = ai.index_status(&search).unwrap();
     assert_eq!((after.pages, after.blocks, after.pending), (1, 1, 0));
     assert_eq!(rt.block_on(ai.index_batch(&search, 4)).unwrap(), 0);
+    assert!(ai.has_vectors(&search).unwrap());
+
+    // A query sharing no word with the note still finds it by meaning.
+    rt.block_on(server.reset());
+    mock(
+        &rt,
+        &server,
+        "/embeddings",
+        ResponseTemplate::new(200)
+            .set_body_json(json!({"data": [{"index": 0, "embedding": [1.0, 0.0]}]})),
+    );
+    let options = NoteSearchOptions {
+        scope: SearchScope::All,
+        journals: SearchJournals::Any,
+        from: None,
+        to: None,
+    };
+    let found = rt
+        .block_on(ai.semantic_search(&search, 5, "kittens".into(), options, 10))
+        .unwrap();
+    assert!(found.hits.iter().any(|h| h.page_title == "Cats"));
 }
 
 #[test]

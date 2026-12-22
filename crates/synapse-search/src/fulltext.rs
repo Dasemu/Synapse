@@ -5,7 +5,7 @@ use crate::error::Result;
 use crate::{Filter, JournalFilter, Scope};
 use chrono::{Local, NaiveDate};
 use std::collections::BTreeSet;
-use std::ops::Bound;
+use std::ops::{Bound, Range};
 use std::path::Path;
 use tantivy::collector::TopDocs;
 use tantivy::query::{
@@ -63,6 +63,21 @@ struct Fields {
     title: Field,
     day: Field,
     journal: Field,
+}
+
+/// Whether `a` and `b` differ by at most one insertion, deletion, substitution or swap.
+fn one_edit(a: &str, b: &str) -> bool {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let p = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let (ra, rb) = (&a[p..], &b[p..]);
+    if ra.is_empty() || rb.is_empty() {
+        return ra.len() + rb.len() <= 1;
+    }
+    ra[1..] == rb[1..]
+        || ra[1..] == *rb
+        || *ra == rb[1..]
+        || (ra.len() > 1 && rb.len() > 1 && ra[0] == rb[1] && ra[1] == rb[0] && ra[2..] == rb[2..])
 }
 
 pub(crate) struct FullText {
@@ -212,6 +227,33 @@ impl FullText {
         let mut out = Vec::new();
         let mut s = a.token_stream(text);
         s.process(&mut |t| out.push(t.text.clone()));
+        out
+    }
+
+    /// Byte ranges of the words of `text` matching a term of `query`: same analyzer, prefix
+    /// on the last term and one typo from 5 characters on.
+    pub fn highlights(&self, query: &str, text: &str) -> Vec<Range<usize>> {
+        let terms = self.tokens(query);
+        let mut a = self.analyzer.clone();
+        let mut out = Vec::new();
+        let mut stream = a.token_stream(text);
+        stream.process(&mut |t| {
+            let hit = terms.iter().enumerate().any(|(i, q)| {
+                let n = q.chars().count();
+                if i + 1 < terms.len() {
+                    return t.text == *q || (n >= 5 && one_edit(q, &t.text));
+                }
+                t.text.starts_with(q.as_str())
+                    || (n >= 5
+                        && (n - 1..=n + 1).any(|len| {
+                            let prefix: String = t.text.chars().take(len).collect();
+                            one_edit(q, &prefix)
+                        }))
+            });
+            if hit {
+                out.push(t.offset_from..t.offset_to);
+            }
+        });
         out
     }
 

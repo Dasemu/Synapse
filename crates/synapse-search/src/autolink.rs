@@ -202,7 +202,13 @@ pub fn apply_suggestion(graph: &Graph, s: &Suggestion) -> Result<Block> {
     let link = format!("[[{}]]", page.title);
     let content = match &s.span {
         Some(r) => {
-            let ok = block.content.get(r.clone()) == Some(s.matched.as_str());
+            // The text must still be there and still be linkable (not inside code or a
+            // link that appeared since).
+            let ok = block.content.get(r.clone()) == Some(s.matched.as_str())
+                && !excluded_ranges(&block.content)
+                    .iter()
+                    .any(|x| r.start < x.end && x.start < r.end)
+                && word_bounded(&block.content, r.start, r.end);
             if !ok {
                 return Err(Error::Stale("block text changed".into()));
             }

@@ -18,11 +18,13 @@ use synapse_core::{BlockId, Graph, Placement, journal_title};
 use synapse_search::{Filter, HitKind, LinkMatcher};
 
 use super::graph::{SynapseGraph, parse_date, parse_id};
-use super::search_service::SearchService;
+use super::search_service::{NoteSearchOptions, NoteSearchResults, SearchService};
 use crate::frb_generated::StreamSink;
 
 /// Chunks embedded per [`AiService::index_batch`] call.
 const EMBED_BATCH: usize = 32;
+/// Least cosine similarity for a page to count as related to a block.
+const RELATED: f32 = 0.35;
 /// Upper bound when counting the chunks still to embed.
 const PENDING_CAP: usize = 100_000;
 
@@ -215,6 +217,12 @@ fn client(p: &AiProvider, embeddings: bool) -> Result<AiClient> {
     Ok(AiClient::new(&cfg, &keys)?)
 }
 
+/// Indexes everything pending, releasing the locks between batches.
+fn freshen(search: &SearchService) -> Result<()> {
+    while !search.sync_step()?.ready {}
+    Ok(())
+}
+
 /// Blocks to show the model for `question`, most relevant first.
 fn retrieve(
     search: &SearchService,
@@ -222,11 +230,14 @@ fn retrieve(
     vector: Option<(&str, &[f32])>,
     limit: usize,
 ) -> Result<Vec<BlockId>> {
+    freshen(search)?;
     search.with(|search, graph| {
-        search.sync(graph)?;
         let hits = search.hybrid_with_vector(graph, question, vector, &Filter::default(), limit)?;
         let mut out = Vec::new();
         for hit in hits {
+            if graph.get_page(hit.page_id)?.is_none_or(|p| p.is_template()) {
+                continue;
+            }
             match hit.kind {
                 HitKind::Block => out.push(hit.id),
                 // A matching title stands for the first blocks of its page.
@@ -645,8 +656,8 @@ impl AiService {
     /// State of the semantic index for the configured embeddings model.
     pub fn index_status(&self, search: &SearchService) -> Result<AiIndexStatus> {
         let model = self.embed()?.embed_model_id()?;
+        freshen(search)?;
         search.with(|s, g| {
-            s.sync(g)?;
             let (pages, blocks) = s.vector_counts(g, &model)?;
             let pending = s.pending_embeddings(g, &model, PENDING_CAP)?.len();
             Ok(AiIndexStatus {
@@ -663,10 +674,8 @@ impl AiService {
     pub async fn index_batch(&self, search: &SearchService, op: u32) -> Result<u32> {
         let ai = self.embed()?;
         let model = ai.embed_model_id()?;
-        let pending = search.with(|s, g| {
-            s.sync(g)?;
-            Ok(s.pending_embeddings(g, &model, EMBED_BATCH)?)
-        })?;
+        freshen(search)?;
+        let pending = search.with(|s, g| Ok(s.pending_embeddings(g, &model, EMBED_BATCH)?))?;
         if pending.is_empty() {
             return Ok(0);
         }
@@ -687,6 +696,69 @@ impl AiService {
         let items: Vec<_> = pending.into_iter().zip(reply.vectors).collect();
         search.with(|s, g| Ok(s.store_embeddings(g, &model, &items)?))?;
         Ok(items.len() as u32)
+    }
+
+    /// Whether notes have been embedded with the configured model, so that semantic search
+    /// and related pages have something to compare against.
+    pub fn has_vectors(&self, search: &SearchService) -> Result<bool> {
+        let Some(embed) = locked(&self.state).embed.clone() else {
+            return Ok(false);
+        };
+        let model = embed.embed_model_id()?;
+        search.with(|s, g| {
+            let (pages, blocks) = s.vector_counts(g, &model)?;
+            Ok(pages + blocks > 0)
+        })
+    }
+
+    /// Full-text and semantic search fused. Sends `query` to the embeddings provider.
+    pub async fn semantic_search(
+        &self,
+        search: &SearchService,
+        op: u32,
+        query: String,
+        options: NoteSearchOptions,
+        limit: u32,
+    ) -> Result<NoteSearchResults> {
+        let ai = self.embed()?;
+        let model = ai.embed_model_id()?;
+        let text = vec![query.clone()];
+        let reply = self
+            .run(
+                op,
+                move |cancel| async move { ai.embed(&text, &cancel).await },
+            )
+            .await?;
+        let vector = reply
+            .vectors
+            .first()
+            .context("the provider returned no vector")?;
+        search.search_with_vector(&query, options, limit, Some((&model, vector)))
+    }
+
+    /// Pages whose title is close in meaning to an indexed block and are not linked from it.
+    /// Uses stored vectors only: nothing is sent.
+    pub fn related_pages_for_block(
+        &self,
+        search: &SearchService,
+        block_id: String,
+    ) -> Result<Vec<AiLink>> {
+        let model = self.embed()?.embed_model_id()?;
+        let id = parse_id(&block_id)?;
+        search.with(|s, g| {
+            let mut out = Vec::new();
+            for hit in s.semantic_suggestions(g, &model, id, 8, RELATED)? {
+                if let Some(page) = g.get_page(hit.target_page)? {
+                    out.push(AiLink {
+                        target: page.title,
+                        reason: format!("{:.0} % similar", hit.score * 100.0),
+                        exists: true,
+                        block_id: Some(block_id.clone()),
+                    });
+                }
+            }
+            Ok(out)
+        })
     }
 
     fn chat(&self) -> Result<AiClient> {
