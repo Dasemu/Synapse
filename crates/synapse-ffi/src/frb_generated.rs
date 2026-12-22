@@ -8274,6 +8274,7 @@ fn wire__crate__api__sync__SyncService_connect_encrypted_impl(
             let api_graph_id = <String>::sse_decode(&mut deserializer);
             let api_token = <String>::sse_decode(&mut deserializer);
             let api_key = <String>::sse_decode(&mut deserializer);
+            let api_setup = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -8298,6 +8299,7 @@ fn wire__crate__api__sync__SyncService_connect_encrypted_impl(
                             api_graph_id,
                             api_token,
                             api_key,
+                            api_setup,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),

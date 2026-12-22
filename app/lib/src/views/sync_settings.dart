@@ -94,7 +94,7 @@ class _SyncFormState extends State<_SyncForm> {
     setState(() => _tested = _invalid = null);
     final bool ok;
     if (!_encrypt) {
-      final leaving = sync.encrypted;
+      final leaving = sync.needsConsent;
       if (leaving && !await _confirmPlaintext()) return;
       ok = await sync.enable(
         _url.text,

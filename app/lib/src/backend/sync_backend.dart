@@ -19,13 +19,15 @@ abstract class SyncBackend {
   String? encryptedGraph();
 
   /// Like [connect], for an end-to-end encrypted graph: nothing leaves this device
-  /// unencrypted, whatever the server says.
+  /// unencrypted, whatever the server says. Refused if this graph syncs with another encrypted
+  /// one, or with another key, unless [setup]: the user has just created or joined this one.
   Future<void> connectEncrypted(
     String url,
     String graphId,
     String token,
-    String key,
-  );
+    String key, {
+    required bool setup,
+  });
 
   /// Creates an encrypted graph and returns its key. If another device did it first with the
   /// same passphrase, returns that key.
@@ -90,12 +92,14 @@ class FfiSyncBackend implements SyncBackend {
     String url,
     String graphId,
     String token,
-    String key,
-  ) => _service.connectEncrypted(
+    String key, {
+    required bool setup,
+  }) => _service.connectEncrypted(
     url: url,
     graphId: graphId,
     token: token,
     key: key,
+    setup: setup,
   );
   @override
   Future<String> createEncrypted(

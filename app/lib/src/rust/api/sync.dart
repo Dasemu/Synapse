@@ -28,12 +28,15 @@ abstract class SyncService implements RustOpaqueInterface {
   /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
   /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
   /// happens next. `key` comes from [`SyncService::create_encrypted`] or
-  /// [`SyncService::unlock`].
+  /// [`SyncService::unlock`]. `setup` says that the user has just done one of these: only then
+  /// can a graph that syncs with another encrypted one, or with another key, move to this one.
+  /// Without it, the settings are taken to be out of date, and refused.
   Future<void> connectEncrypted({
     required String url,
     required String graphId,
     required String token,
     required String key,
+    required bool setup,
   });
 
   /// Creates an end-to-end encrypted graph on the server and returns its key, which must be

@@ -53,9 +53,13 @@ class FakeSync implements SyncBackend {
     String url,
     String graphId,
     String token,
-    String key,
-  ) async {
+    String key, {
+    required bool setup,
+  }) async {
     if (failure != null) throw failure!;
+    if (!setup && locked != null && locked != graphId) {
+      throw Exception('moved to $locked');
+    }
     locked = graphId;
     calls.add('connectEncrypted $url $graphId $token $key');
   }

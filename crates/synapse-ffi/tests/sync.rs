@@ -203,7 +203,9 @@ fn an_encrypted_graph_is_created_joined_and_never_synced_in_the_clear() {
     let (u, g, t) = at();
     let key = a.sync.create_encrypted(u, g, t, PASSPHRASE.into()).unwrap();
     let (u, g, t) = at();
-    a.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+    a.sync
+        .connect_encrypted(u, g, t, key.clone(), true)
+        .unwrap();
     a.sync.sync_now().unwrap();
 
     let (u, g, t) = at();
@@ -215,9 +217,15 @@ fn an_encrypted_graph_is_created_joined_and_never_synced_in_the_clear() {
     let (u, g, t) = at();
     assert_eq!(b.sync.unlock(u, g, t, PASSPHRASE.into()).unwrap(), key);
     let (u, g, t) = at();
-    assert!(b.sync.connect_encrypted(u, g, t, "damaged".into()).is_err());
+    assert!(
+        b.sync
+            .connect_encrypted(u, g, t, "damaged".into(), true)
+            .is_err()
+    );
     let (u, g, t) = at();
-    b.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+    b.sync
+        .connect_encrypted(u, g, t, key.clone(), true)
+        .unwrap();
     b.sync.sync_now().unwrap();
     assert_eq!(b.texts("From A"), ["written on A"]);
     assert!(b.graph.asset_path(file.hash).is_some());
@@ -269,7 +277,9 @@ fn restores_and_imports_of_an_encrypted_graph_stay_encrypted() {
         .unwrap();
     for d in [&a, &b] {
         let (u, g, t) = at();
-        d.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+        d.sync
+            .connect_encrypted(u, g, t, key.clone(), true)
+            .unwrap();
     }
 
     let block = a.block("Zanzibar", "hunter2-first");

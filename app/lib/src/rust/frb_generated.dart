@@ -885,6 +885,7 @@ abstract class RustLibApi extends BaseApi {
     required String graphId,
     required String token,
     required String key,
+    required bool setup,
   });
 
   Future<String> crateApiSyncSyncServiceCreateEncrypted({
@@ -6672,6 +6673,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String graphId,
     required String token,
     required String key,
+    required bool setup,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -6685,6 +6687,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(graphId, serializer);
           sse_encode_String(token, serializer);
           sse_encode_String(key, serializer);
+          sse_encode_bool(setup, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -6697,7 +6700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiSyncSyncServiceConnectEncryptedConstMeta,
-        argValues: [that, url, graphId, token, key],
+        argValues: [that, url, graphId, token, key, setup],
         apiImpl: this,
       ),
     );
@@ -6706,7 +6709,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiSyncSyncServiceConnectEncryptedConstMeta =>
       const TaskConstMeta(
         debugName: "SyncService_connect_encrypted",
-        argNames: ["that", "url", "graphId", "token", "key"],
+        argNames: ["that", "url", "graphId", "token", "key", "setup"],
       );
 
   @override
@@ -14726,18 +14729,22 @@ class SyncServiceImpl extends RustOpaque implements SyncService {
   /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
   /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
   /// happens next. `key` comes from [`SyncService::create_encrypted`] or
-  /// [`SyncService::unlock`].
+  /// [`SyncService::unlock`]. `setup` says that the user has just done one of these: only then
+  /// can a graph that syncs with another encrypted one, or with another key, move to this one.
+  /// Without it, the settings are taken to be out of date, and refused.
   Future<void> connectEncrypted({
     required String url,
     required String graphId,
     required String token,
     required String key,
+    required bool setup,
   }) => RustLib.instance.api.crateApiSyncSyncServiceConnectEncrypted(
     that: this,
     url: url,
     graphId: graphId,
     token: token,
     key: key,
+    setup: setup,
   );
 
   /// Creates an end-to-end encrypted graph on the server and returns its key, which must be

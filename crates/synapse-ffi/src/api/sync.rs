@@ -108,7 +108,6 @@ impl SyncService {
         Remote::new(cfg.remote.clone())?;
         if allow_unencrypted {
             synapse_sync::check_never_encrypted(&self.graph(), &cfg.remote.graph_id)?;
-            // First: a running encrypted client would mark the graph again.
             self.disconnect();
             synapse_sync::allow_unencrypted(&self.graph())?;
         } else {
@@ -131,16 +130,26 @@ impl SyncService {
     /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
     /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
     /// happens next. `key` comes from [`SyncService::create_encrypted`] or
-    /// [`SyncService::unlock`].
+    /// [`SyncService::unlock`]. `setup` says that the user has just done one of these: only then
+    /// can a graph that syncs with another encrypted one, or with another key, move to this one.
+    /// Without it, the settings are taken to be out of date, and refused.
     pub fn connect_encrypted(
         &self,
         url: String,
         graph_id: String,
         token: String,
         key: String,
+        setup: bool,
     ) -> Result<()> {
         let mut cfg = SyncConfig::new(remote_config(&url, &graph_id, token)?);
-        cfg.encryption = Some(parse_key(&cfg.remote.graph_id, &key)?);
+        let key = parse_key(&cfg.remote.graph_id, &key)?;
+        if setup {
+            // Checks the rest of the settings before any change.
+            Remote::new(cfg.remote.clone())?;
+            self.disconnect();
+            synapse_sync::bind_encrypted(&self.graph(), &key)?;
+        }
+        cfg.encryption = Some(key);
         self.start(cfg)
     }
 
@@ -352,6 +361,31 @@ mod tests {
             );
         }
         assert_eq!(sync.status().phase, SyncPhase::Off);
+    }
+
+    #[test]
+    fn only_a_setup_moves_an_encrypted_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = SynapseGraph::open(dir.path().to_string_lossy().into_owned()).unwrap();
+        let sync = SyncService::open(&graph);
+        let key = |id: &str| {
+            GraphKey::generate(id)
+                .unwrap()
+                .to_recovery_key()
+                .to_string()
+        };
+        let (n1, n2) = (key("n1"), key("n2"));
+        let connect = |id: &str, key: &str, setup| {
+            let url = "http://127.0.0.1:1".to_string();
+            sync.connect_encrypted(url, id.into(), "t".into(), key.into(), setup)
+        };
+        connect("n1", &n1, true).unwrap();
+        connect("n2", &n2, true).unwrap();
+        for (id, key) in [("n1", &n1), ("n2", &key("n2"))] {
+            assert!(connect(id, key, false).is_err());
+            assert_eq!(sync.encrypted_graph().unwrap().as_deref(), Some("n2"));
+        }
+        connect("n2", &n2, false).unwrap();
     }
 
     #[test]

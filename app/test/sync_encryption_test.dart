@@ -62,6 +62,7 @@ void main() {
     expect(secrets.values, {
       syncTokenSecret: 's3cret',
       syncKeySecret('g'): 'key-g',
+      syncEncryptedSecret: 'g',
     });
     final saved = '${settings.data}';
     expect(saved, contains('sync.encrypted'));
@@ -139,6 +140,11 @@ void main() {
     expect(again.pref('sync.encrypted'), isTrue);
     expect(again.pref('sync.graph'), 'new');
     expect(again.sync.oldPlainGraph, 'old');
+    // A key that is still saved is not enough to move to another encrypted graph.
+    secrets.values[syncKeySecret('older')] = 'key-older';
+    expect(await again.sync.enableEncrypted(_url, 'older', ''), isFalse);
+    expect(fake.locked, 'new');
+    expect(secrets.values[syncEncryptedSecret], 'new');
     // Only an explicit decision goes back.
     expect(await again.sync.enable(_url, 'open', ''), isFalse);
     expect(again.sync.encrypted, isTrue);
@@ -148,6 +154,49 @@ void main() {
     );
     expect(again.sync.encrypted, isFalse);
     again.dispose();
+  });
+
+  test('a copy of the graph from before the move needs a decision', () async {
+    final app = newApp();
+    await app.sync.enable(_url, 'old', 't');
+    final before = Map<String, dynamic>.from(settings.data['prefs'] as Map);
+    await app.sync.enableEncrypted(
+      _url,
+      'new',
+      '',
+      passphrase: _passphrase,
+      create: true,
+    );
+    app.dispose();
+
+    // The folder of the notes and the preferences are restored, the keystore is not.
+    fake.locked = null;
+    settings.data = {'prefs': before};
+    fake.calls.clear();
+    final again = newApp();
+    again.sync.start();
+    await pumpEventQueue();
+    expect(fake.calls, isEmpty);
+    expect(again.sync.error, contains('"new"'));
+    expect(again.sync.needsConsent, isTrue);
+    expect(
+      await again.sync.enable(_url, 'new', '', allowUnencrypted: true),
+      isFalse,
+    );
+    expect(
+      await again.sync.enable(_url, 'old', '', allowUnencrypted: true),
+      isTrue,
+    );
+    expect(again.sync.needsConsent, isFalse);
+    again.dispose();
+
+    // The decision is remembered.
+    fake.calls.clear();
+    final later = newApp();
+    later.sync.start();
+    await pumpEventQueue();
+    expect(fake.calls, ['connect $_url old t']);
+    later.dispose();
   });
 
   test('says when the settings could not be saved', () async {
