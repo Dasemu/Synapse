@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/ai.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
 import 'api/layout.dart';
@@ -25,6 +26,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_AiServicePtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiServicePtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ForceLayoutPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayoutPtr;
 
@@ -38,6 +43,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  AiService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    dynamic raw,
+  );
 
   @protected
   ForceLayout
@@ -64,8 +75,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    dynamic raw,
+  );
+
+  @protected
+  SearchService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    dynamic raw,
+  );
+
+  @protected
   SynapseGraph
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+    dynamic raw,
+  );
+
+  @protected
+  AiService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
     dynamic raw,
   );
 
@@ -88,7 +117,54 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AiAskEvent> dco_decode_StreamSink_ai_ask_event_Sse(
+    dynamic raw,
+  );
+
+  @protected
   String dco_decode_String(dynamic raw);
+
+  @protected
+  AiAskEvent dco_decode_ai_ask_event(dynamic raw);
+
+  @protected
+  AiCitation dco_decode_ai_citation(dynamic raw);
+
+  @protected
+  AiConsolidation dco_decode_ai_consolidation(dynamic raw);
+
+  @protected
+  AiIndexStatus dco_decode_ai_index_status(dynamic raw);
+
+  @protected
+  AiLink dco_decode_ai_link(dynamic raw);
+
+  @protected
+  AiProposal dco_decode_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider dco_decode_ai_provider(dynamic raw);
+
+  @protected
+  AiRewrite dco_decode_ai_rewrite(dynamic raw);
+
+  @protected
+  AiSuggestions dco_decode_ai_suggestions(dynamic raw);
+
+  @protected
+  AiTag dco_decode_ai_tag(dynamic raw);
+
+  @protected
+  AiTask dco_decode_ai_task(dynamic raw);
+
+  @protected
+  AiTasks dco_decode_ai_tasks(dynamic raw);
+
+  @protected
+  AiText dco_decode_ai_text(dynamic raw);
+
+  @protected
+  AiTokens dco_decode_ai_tokens(dynamic raw);
 
   @protected
   AssetDto dco_decode_asset_dto(dynamic raw);
@@ -107,6 +183,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AiProposal dco_decode_box_autoadd_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider dco_decode_box_autoadd_ai_provider(dynamic raw);
 
   @protected
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
@@ -155,6 +237,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AiCitation> dco_decode_list_ai_citation(dynamic raw);
+
+  @protected
+  List<AiLink> dco_decode_list_ai_link(dynamic raw);
+
+  @protected
+  List<AiTag> dco_decode_list_ai_tag(dynamic raw);
+
+  @protected
+  List<AiTask> dco_decode_list_ai_task(dynamic raw);
 
   @protected
   List<BacklinkGroup> dco_decode_list_backlink_group(dynamic raw);
@@ -238,6 +332,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AiProposal? dco_decode_opt_box_autoadd_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider? dco_decode_opt_box_autoadd_ai_provider(dynamic raw);
+
+  @protected
   BlockRefDto? dco_decode_opt_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
@@ -304,6 +404,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  AiService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ForceLayout
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     SseDeserializer deserializer,
@@ -328,8 +434,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SearchService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SynapseGraph
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
     SseDeserializer deserializer,
   );
 
@@ -352,7 +476,54 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AiAskEvent> sse_decode_StreamSink_ai_ask_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  AiAskEvent sse_decode_ai_ask_event(SseDeserializer deserializer);
+
+  @protected
+  AiCitation sse_decode_ai_citation(SseDeserializer deserializer);
+
+  @protected
+  AiConsolidation sse_decode_ai_consolidation(SseDeserializer deserializer);
+
+  @protected
+  AiIndexStatus sse_decode_ai_index_status(SseDeserializer deserializer);
+
+  @protected
+  AiLink sse_decode_ai_link(SseDeserializer deserializer);
+
+  @protected
+  AiProposal sse_decode_ai_proposal(SseDeserializer deserializer);
+
+  @protected
+  AiProvider sse_decode_ai_provider(SseDeserializer deserializer);
+
+  @protected
+  AiRewrite sse_decode_ai_rewrite(SseDeserializer deserializer);
+
+  @protected
+  AiSuggestions sse_decode_ai_suggestions(SseDeserializer deserializer);
+
+  @protected
+  AiTag sse_decode_ai_tag(SseDeserializer deserializer);
+
+  @protected
+  AiTask sse_decode_ai_task(SseDeserializer deserializer);
+
+  @protected
+  AiTasks sse_decode_ai_tasks(SseDeserializer deserializer);
+
+  @protected
+  AiText sse_decode_ai_text(SseDeserializer deserializer);
+
+  @protected
+  AiTokens sse_decode_ai_tokens(SseDeserializer deserializer);
 
   @protected
   AssetDto sse_decode_asset_dto(SseDeserializer deserializer);
@@ -371,6 +542,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AiProposal sse_decode_box_autoadd_ai_proposal(SseDeserializer deserializer);
+
+  @protected
+  AiProvider sse_decode_box_autoadd_ai_provider(SseDeserializer deserializer);
 
   @protected
   BlockRefDto sse_decode_box_autoadd_block_ref_dto(
@@ -421,6 +598,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AiCitation> sse_decode_list_ai_citation(SseDeserializer deserializer);
+
+  @protected
+  List<AiLink> sse_decode_list_ai_link(SseDeserializer deserializer);
+
+  @protected
+  List<AiTag> sse_decode_list_ai_tag(SseDeserializer deserializer);
+
+  @protected
+  List<AiTask> sse_decode_list_ai_task(SseDeserializer deserializer);
 
   @protected
   List<BacklinkGroup> sse_decode_list_backlink_group(
@@ -514,6 +703,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AiProposal? sse_decode_opt_box_autoadd_ai_proposal(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiProvider? sse_decode_opt_box_autoadd_ai_provider(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BlockRefDto? sse_decode_opt_box_autoadd_block_ref_dto(
     SseDeserializer deserializer,
   );
@@ -590,6 +789,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
     SseSerializer serializer,
@@ -618,8 +824,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SearchService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SynapseGraph self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
     SseSerializer serializer,
   );
 
@@ -645,7 +872,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_ai_ask_event_Sse(
+    RustStreamSink<AiAskEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_ask_event(AiAskEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_citation(AiCitation self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_consolidation(
+    AiConsolidation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_index_status(AiIndexStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_link(AiLink self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_proposal(AiProposal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_provider(AiProvider self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_rewrite(AiRewrite self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_suggestions(AiSuggestions self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tag(AiTag self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_task(AiTask self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tasks(AiTasks self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_text(AiText self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tokens(AiTokens self, SseSerializer serializer);
 
   @protected
   void sse_encode_asset_dto(AssetDto self, SseSerializer serializer);
@@ -664,6 +942,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_ai_proposal(
+    AiProposal self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ai_provider(
+    AiProvider self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_block_ref_dto(
@@ -721,6 +1011,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_citation(
+    List<AiCitation> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ai_link(List<AiLink> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_tag(List<AiTag> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_task(List<AiTask> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_backlink_group(
@@ -849,6 +1154,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_ai_proposal(
+    AiProposal? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ai_provider(
+    AiProvider? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_block_ref_dto(
     BlockRefDto? self,
     SseSerializer serializer,
@@ -940,6 +1257,40 @@ class RustLibWire implements BaseWire {
   /// The symbols are looked up in [dynamicLibrary].
   RustLibWire(ffi.DynamicLibrary dynamicLibrary)
     : _lookup = dynamicLibrary.lookup;
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiServicePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiServicePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(

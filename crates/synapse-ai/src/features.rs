@@ -436,27 +436,28 @@ fn subtree_text(tree: &[(usize, synapse_core::Block)], block: BlockId) -> String
     out
 }
 
-/// Inserts the tasks as `TODO` child blocks of `parent`.
+/// Inserts the tasks as `TODO` child blocks of `parent`, all or none.
 pub fn insert_tasks(
     graph: &Graph,
     parent: BlockId,
     tasks: &[TaskSuggestion],
 ) -> Result<Vec<synapse_core::Block>> {
-    tasks
-        .iter()
-        .map(|t| {
-            graph
-                .insert_block(
-                    graph
-                        .get_block(parent)?
-                        .map(|b| b.page_id)
-                        .ok_or_else(|| Error::Config("parent block not found".into()))?,
+    let page = graph
+        .get_block(parent)?
+        .ok_or_else(|| Error::Config("parent block not found".into()))?
+        .page_id;
+    Ok(graph.transaction(|graph| {
+        tasks
+            .iter()
+            .map(|t| {
+                graph.insert_block(
+                    page,
                     Placement::LastChildOf(Some(parent)),
                     &t.to_block_content(),
                 )
-                .map_err(Error::from)
-        })
-        .collect()
+            })
+            .collect()
+    })?)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -560,35 +561,37 @@ pub fn consolidate_week(graph: &Graph, week_start: NaiveDate) -> Result<Job<Opti
 /// Writes an accepted proposal into the graph as a new page: one block per entry, then a
 /// `tags::` block and a `Sources` block with `((block))` references.
 pub fn apply_proposal(graph: &Graph, p: &NoteProposal) -> Result<PageId> {
-    let page = graph.create_page(NewPage {
-        origin_journal: Some(graph.today()),
-        ..NewPage::titled(&p.title)
-    })?;
-    for b in &p.blocks {
-        graph.insert_block(page.id, Placement::LastChildOf(None), b)?;
-    }
-    if !p.tags.is_empty() {
-        let tags = p
-            .tags
-            .iter()
-            .map(|t| format!("[[{t}]]"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        graph.insert_block(
-            page.id,
-            Placement::LastChildOf(None),
-            &format!("tags:: {tags}"),
-        )?;
-    }
-    if !p.sources.is_empty() {
-        let root = graph.insert_block(page.id, Placement::LastChildOf(None), "Sources")?;
-        for s in &p.sources {
+    Ok(graph.transaction(|graph| {
+        let page = graph.create_page(NewPage {
+            origin_journal: Some(graph.today()),
+            ..NewPage::titled(&p.title)
+        })?;
+        for b in &p.blocks {
+            graph.insert_block(page.id, Placement::LastChildOf(None), b)?;
+        }
+        if !p.tags.is_empty() {
+            let tags = p
+                .tags
+                .iter()
+                .map(|t| format!("[[{t}]]"))
+                .collect::<Vec<_>>()
+                .join(", ");
             graph.insert_block(
                 page.id,
-                Placement::LastChildOf(Some(root.id)),
-                &format!("(({s}))"),
+                Placement::LastChildOf(None),
+                &format!("tags:: {tags}"),
             )?;
         }
-    }
-    Ok(page.id)
+        if !p.sources.is_empty() {
+            let root = graph.insert_block(page.id, Placement::LastChildOf(None), "Sources")?;
+            for s in &p.sources {
+                graph.insert_block(
+                    page.id,
+                    Placement::LastChildOf(Some(root.id)),
+                    &format!("(({s}))"),
+                )?;
+            }
+        }
+        Ok(page.id)
+    })?)
 }
