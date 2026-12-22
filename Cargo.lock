@@ -3611,6 +3611,7 @@ dependencies = [
  "flutter_rust_bridge",
  "serde_json",
  "synapse-core",
+ "synapse-import",
  "synapse-modules",
  "synapse-search",
  "tempfile",
