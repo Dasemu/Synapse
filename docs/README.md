@@ -9,4 +9,6 @@
 - [history.md](history.md): automatic git snapshots and restore.
 - [caldav.md](caldav.md): CalDAV calendars and tasks.
 - [server.md](server.md): running and deploying the sync server.
+- [queries.md](queries.md): `{{query}}` blocks.
+- [review.md](review.md): flashcards and resurfacing.
 - [mcp.md](mcp.md): MCP server for AI assistants (stdio and HTTP), tools, security.

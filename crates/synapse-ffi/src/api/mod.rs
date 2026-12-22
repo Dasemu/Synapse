@@ -21,6 +21,7 @@ pub mod graph_view;
 pub mod layout;
 pub mod modules;
 pub mod outline;
+pub mod review;
 pub mod search;
 pub mod search_service;
 pub mod structure;

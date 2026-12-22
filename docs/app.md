@@ -66,8 +66,10 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - `[[`, `((` auto-pair; `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - `/` at the start of a word opens the command menu: `/link` (page link, then the page picker),
   `/ref`, `/url`, `/image`, `/bold`, `/italic`, `/strike`, `/highlight`, `/code`, `/codeblock`,
-  `/h1`–`/h3`, `/todo`, `/quote`, `/divider`, `/today`, `/tag` (`SlashCommand` in
-  `editor/completion.dart`).
+  `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`
+  (`SlashCommand` in `editor/completion.dart`).
+- `{{query …}}` renders live results ([queries.md](queries.md)); `#card` and `{{cloze …}}`
+  make flashcards ([review.md](review.md)).
 - Rich text is Markdown: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` ``,
   `[label](url)`, `![img](url)`. A backslash escapes punctuation (`\*` shows a literal `*`,
   `\[[` is not a link); the backslash is hidden when the block is not being edited.

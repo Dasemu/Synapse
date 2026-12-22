@@ -94,7 +94,7 @@ impl Manifest {
                 m.api
             )));
         }
-        if !synapse_core::is_valid_module_id(&m.id) {
+        if !synapse_core::is_valid_module_id(&m.id) || m.id == synapse_core::review::REVIEW_MODULE {
             return Err(Error::Invalid(format!("invalid module id {:?}", m.id)));
         }
         if m.name.trim().is_empty() || m.name.chars().count() > 64 {
