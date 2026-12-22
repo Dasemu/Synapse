@@ -96,6 +96,8 @@ The importer records what it wrote in two local tables (`import_pages`: source f
 `Report { pages, journals, blocks, assets, bytes, updated, unchanged, org_files, boards,
 unconverted_queries, skipped_legacy, warnings }`.
 
+The app takes a history snapshot right before importing (`docs/history.md`).
+
 ## Known limits
 - Not imported: namespace parent stubs, advanced queries (kept as code), canvas layouts.
 - Speed is bound by core's per-block savepoint inside the import transaction: 208k blocks

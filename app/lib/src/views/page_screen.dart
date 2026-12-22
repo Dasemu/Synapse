@@ -15,6 +15,7 @@ import 'all_pages_view.dart' show DeletePagesDialog;
 import 'ai_dialogs.dart';
 import 'convert_dialog.dart';
 import 'graph_view.dart';
+import 'history_dialogs.dart';
 import 'hub_screen.dart';
 import 'journals_view.dart';
 
@@ -794,6 +795,7 @@ class PageMenu extends StatelessWidget {
       'note' => _toNote(context),
       'delete' => _delete(context),
       'ai' => suggestForPage(context, page.id),
+      'history' => showPageHistory(context, page.title),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
@@ -807,6 +809,8 @@ class PageMenu extends StatelessWidget {
           value: 'ai',
           child: Text('Suggest links and tags…'),
         ),
+      if (AppScope.read(context).history.backend != null)
+        const PopupMenuItem(value: 'history', child: Text('Page history')),
       const PopupMenuDivider(),
       PopupMenuItem(
         key: const ValueKey('page-delete'),

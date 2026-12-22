@@ -530,6 +530,14 @@ class AppState extends ChangeNotifier {
   /// Last write error, shown once by the shell.
   String? writeError;
 
+  /// Something that failed in the background, shown once by the shell.
+  String? notice;
+
+  void showNotice(String message) {
+    notice = message;
+    notifyListeners();
+  }
+
   AppTab get tab => _tabs[_active];
   List<AppTab> get tabs => List.unmodifiable(_tabs);
   int get activeTab => _active;

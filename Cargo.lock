@@ -3612,6 +3612,7 @@ dependencies = [
  "serde_json",
  "synapse-ai",
  "synapse-core",
+ "synapse-history",
  "synapse-import",
  "synapse-modules",
  "synapse-search",

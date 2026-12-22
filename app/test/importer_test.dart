@@ -5,6 +5,7 @@ import 'package:synapse/src/state/app_state.dart';
 import 'package:synapse/src/theme/theme.dart';
 import 'package:synapse/src/views/importer_settings.dart';
 
+import 'support/history_fake.dart';
 import 'support/importer_fake.dart';
 import 'support/memory_backend.dart';
 
@@ -56,6 +57,16 @@ void main() {
   );
 
   final desktop = TargetPlatformVariant.only(TargetPlatform.linux);
+
+  test('a history snapshot is taken before importing', () async {
+    final history = FakeHistory();
+    final backend = MemoryBackend();
+    backend.services.history = history;
+    final state = AppState(backend);
+    addTearDown(state.dispose);
+    await state.importer.beforeImport();
+    expect(history.calls, contains('snapshot'));
+  });
 
   testWidgets('previews, imports with progress and reports', (tester) async {
     await pump(tester);

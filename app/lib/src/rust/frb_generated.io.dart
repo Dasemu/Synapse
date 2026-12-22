@@ -6,6 +6,7 @@
 import 'api/ai.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
+import 'api/history.dart';
 import 'api/importer.dart';
 import 'api/layout.dart';
 import 'api/review.dart';
@@ -36,6 +37,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayoutPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_HistoryServicePtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryServicePtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ImportServicePtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportServicePtr;
 
@@ -63,6 +68,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  HistoryService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
     dynamic raw,
   );
 
@@ -103,6 +114,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistoryService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    dynamic raw,
+  );
+
+  @protected
   ImportService
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
     dynamic raw,
@@ -135,6 +152,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  HistoryService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
     dynamic raw,
   );
 
@@ -245,6 +268,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  HistorySnapshot dco_decode_box_autoadd_history_snapshot(dynamic raw);
+
+  @protected
   ImportReportData dco_decode_box_autoadd_import_report_data(dynamic raw);
 
   @protected
@@ -285,6 +311,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GraphNode dco_decode_graph_node(dynamic raw);
+
+  @protected
+  HistoryPageVersion dco_decode_history_page_version(dynamic raw);
+
+  @protected
+  HistoryPush dco_decode_history_push(dynamic raw);
+
+  @protected
+  HistoryRestore dco_decode_history_restore(dynamic raw);
+
+  @protected
+  HistorySnapshot dco_decode_history_snapshot(dynamic raw);
 
   @protected
   HubDto dco_decode_hub_dto(dynamic raw);
@@ -360,6 +398,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GraphNode> dco_decode_list_graph_node(dynamic raw);
+
+  @protected
+  List<HistoryPageVersion> dco_decode_list_history_page_version(dynamic raw);
+
+  @protected
+  List<HistorySnapshot> dco_decode_list_history_snapshot(dynamic raw);
 
   @protected
   List<HubDto> dco_decode_list_hub_dto(dynamic raw);
@@ -465,6 +509,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BlockRefDto? dco_decode_opt_box_autoadd_block_ref_dto(dynamic raw);
+
+  @protected
+  HistorySnapshot? dco_decode_opt_box_autoadd_history_snapshot(dynamic raw);
 
   @protected
   ImportReportData? dco_decode_opt_box_autoadd_import_report_data(dynamic raw);
@@ -575,6 +622,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistoryService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportService
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
     SseDeserializer deserializer,
@@ -611,6 +664,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistoryService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportService
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
     SseDeserializer deserializer,
@@ -643,6 +702,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ForceLayout
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
     SseDeserializer deserializer,
   );
 
@@ -755,6 +820,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistorySnapshot sse_decode_box_autoadd_history_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportReportData sse_decode_box_autoadd_import_report_data(
     SseDeserializer deserializer,
   );
@@ -801,6 +871,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GraphNode sse_decode_graph_node(SseDeserializer deserializer);
+
+  @protected
+  HistoryPageVersion sse_decode_history_page_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryPush sse_decode_history_push(SseDeserializer deserializer);
+
+  @protected
+  HistoryRestore sse_decode_history_restore(SseDeserializer deserializer);
+
+  @protected
+  HistorySnapshot sse_decode_history_snapshot(SseDeserializer deserializer);
 
   @protected
   HubDto sse_decode_hub_dto(SseDeserializer deserializer);
@@ -882,6 +966,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GraphNode> sse_decode_list_graph_node(SseDeserializer deserializer);
+
+  @protected
+  List<HistoryPageVersion> sse_decode_list_history_page_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistorySnapshot> sse_decode_list_history_snapshot(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<HubDto> sse_decode_list_hub_dto(SseDeserializer deserializer);
@@ -1009,6 +1103,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistorySnapshot? sse_decode_opt_box_autoadd_history_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportReportData? sse_decode_opt_box_autoadd_import_report_data(
     SseDeserializer deserializer,
   );
@@ -1131,6 +1230,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
     ImportService self,
     SseSerializer serializer,
@@ -1173,6 +1279,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
     ImportService self,
     SseSerializer serializer,
@@ -1210,6 +1323,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
     SseSerializer serializer,
   );
 
@@ -1338,6 +1458,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_history_snapshot(
+    HistorySnapshot self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_import_report_data(
     ImportReportData self,
     SseSerializer serializer,
@@ -1393,6 +1519,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_graph_node(GraphNode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_history_page_version(
+    HistoryPageVersion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_push(HistoryPush self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_history_restore(
+    HistoryRestore self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_snapshot(
+    HistorySnapshot self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_hub_dto(HubDto self, SseSerializer serializer);
@@ -1490,6 +1637,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_graph_node(
     List<GraphNode> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_page_version(
+    List<HistoryPageVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_snapshot(
+    List<HistorySnapshot> self,
     SseSerializer serializer,
   );
 
@@ -1661,6 +1820,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_block_ref_dto(
     BlockRefDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_history_snapshot(
+    HistorySnapshot? self,
     SseSerializer serializer,
   );
 
@@ -1868,6 +2033,40 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayoutPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryServicePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryServicePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_synapse_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryServicePtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void

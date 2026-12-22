@@ -12,9 +12,13 @@ class ImporterController extends AppService {
   /// Latest progress of the running import.
   final progress = ValueNotifier<ImportEvent?>(null);
 
-  /// Hook run right before an import writes anything, meant for a history snapshot. If it
-  /// throws, nothing is imported.
-  Future<void> Function()? beforeImport;
+  /// Run right before an import writes anything: by default, a history snapshot to go back to.
+  /// If it throws, nothing is imported.
+  ///
+  /// It calls the backend, not the controller, which would wait for the write queue that the
+  /// import itself is holding.
+  late Future<void> Function() beforeImport = () async =>
+      await app.history.backend?.snapshot();
 
   /// Runs the import as one task of the write queue, so writes made meanwhile wait for it
   /// and keep their order, then reloads the views. Returns the last event.
@@ -26,7 +30,7 @@ class ImporterController extends AppService {
     progress.value = null;
     final result = await app.queue.run(() async {
       try {
-        await beforeImport?.call();
+        await beforeImport();
         ImportEvent? last;
         await for (final e in backend!.run(
           dir,
