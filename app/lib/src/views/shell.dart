@@ -61,6 +61,7 @@ class _ShellState extends State<Shell> {
       AppAction.sidebar: () => setState(() => _sidebar = !_sidebar),
       AppAction.pageSidebar: app.togglePageSidebar,
       AppAction.settings: () => app.go(const SettingsRoute()),
+      AppAction.capture: app.capture.openDialog,
       AppAction.back: app.back,
       AppAction.forward: app.forward,
       AppAction.newTab: app.newTab,
