@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
 import 'backend/graph_backend.dart';
+import 'platform/secret_store.dart';
 import 'state/app_state.dart';
 import 'state/settings.dart';
 import 'theme/theme.dart';
 import 'views/shell.dart';
 
 class SynapseApp extends StatefulWidget {
-  const SynapseApp({super.key, required this.backend, this.settings});
+  const SynapseApp({
+    super.key,
+    required this.backend,
+    this.settings,
+    this.secrets,
+  });
   final GraphBackend backend;
   final SettingsStore? settings;
+  final SecretStore? secrets;
 
   @override
   State<SynapseApp> createState() => _SynapseAppState();
@@ -17,7 +24,11 @@ class SynapseApp extends StatefulWidget {
 
 class _SynapseAppState extends State<SynapseApp> {
   late final AppState _state =
-      AppState(widget.backend, settings: widget.settings)
+      AppState(
+          widget.backend,
+          settings: widget.settings,
+          secrets: widget.secrets,
+        )
         ..loadRecent()
         ..loadTypeIcons()
         ..modules.load();
@@ -25,7 +36,17 @@ class _SynapseAppState extends State<SynapseApp> {
   /// Modules lock what they hold (the secrets vault) when the app is hidden (minimised,
   /// another app in front) or paused.
   late final _lifecycle = AppLifecycleListener(
-    onHide: () => _state.modules.suspend(),
+    onHide: () {
+      _state.modules.suspend();
+      for (final s in _state.services) {
+        s.onHide();
+      }
+    },
+    onShow: () {
+      for (final s in _state.services) {
+        s.onResume();
+      }
+    },
     onPause: () => _state.modules.suspend(),
   );
 
@@ -33,6 +54,9 @@ class _SynapseAppState extends State<SynapseApp> {
   void initState() {
     super.initState();
     _lifecycle;
+    for (final s in _state.services) {
+      s.start();
+    }
   }
 
   @override
