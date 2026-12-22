@@ -183,3 +183,56 @@ fn read_only_tokens_and_refused_files_are_reported() {
     assert!(status.read_only && status.pending_ops > 0, "{status:?}");
     server.shutdown();
 }
+
+#[test]
+fn an_encrypted_graph_is_created_joined_and_never_synced_in_the_clear() {
+    const PASSPHRASE: &str = "correct horse battery";
+    let (_rt, server, _data) = server(Config::default());
+    let url = format!("http://{}", server.addr);
+    let at = || (url.clone(), "main".to_string(), TOKEN.to_string());
+    let (a, b) = (device(), device());
+    a.block("From A", "written on A");
+    let file = a
+        .graph
+        .put_asset_bytes(vec![1; 100_000], None, None)
+        .unwrap();
+
+    let (u, g, t) = at();
+    let key = a.sync.create_encrypted(u, g, t, PASSPHRASE.into()).unwrap();
+    let (u, g, t) = at();
+    a.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+    a.sync.sync_now().unwrap();
+
+    let (u, g, t) = at();
+    let probe = b.sync.test(u, g, t).unwrap();
+    assert!(probe.graph_exists && probe.encrypted);
+    let (u, g, t) = at();
+    let err = b.sync.unlock(u, g, t, "not this one".into()).unwrap_err();
+    assert_eq!(err.to_string(), "wrong passphrase");
+    let (u, g, t) = at();
+    assert_eq!(b.sync.unlock(u, g, t, PASSPHRASE.into()).unwrap(), key);
+    let (u, g, t) = at();
+    assert!(b.sync.connect_encrypted(u, g, t, "damaged".into()).is_err());
+    let (u, g, t) = at();
+    b.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+    b.sync.sync_now().unwrap();
+    assert_eq!(b.texts("From A"), ["written on A"]);
+    assert!(b.graph.asset_path(file.hash).is_some());
+
+    let (u, g, t) = at();
+    b.sync
+        .set_passphrase(u, g, t, key.clone(), "a second passphrase".into())
+        .unwrap();
+    let (u, g, t) = at();
+    assert!(a.sync.unlock(u, g, t, PASSPHRASE.into()).is_err());
+    // The other device needs nothing: its key is still good.
+    b.block("From B", "written on B");
+    b.sync.sync_now().unwrap();
+    a.sync.sync_now().unwrap();
+    assert_eq!(a.texts("From B"), ["written on B"]);
+
+    let (u, g, t) = at();
+    a.sync.connect(u, g, t).unwrap();
+    assert!(a.sync.sync_now().is_err());
+    server.shutdown();
+}

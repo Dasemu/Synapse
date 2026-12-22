@@ -8,18 +8,38 @@ import 'graph.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `connection`, `remote_config`
+// These functions are ignored because they are not marked as `pub`: `connection`, `parse_key`, `remote_config`, `run`, `start`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Connection`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>>
 abstract class SyncService implements RustOpaqueInterface {
   /// Starts syncing in the background, replacing any previous connection. Does not wait for
-  /// the server: watch [`SyncService::status`].
+  /// the server: watch [`SyncService::status`]. Unencrypted; refuses to sync a graph id this
+  /// device already used encrypted.
   Future<void> connect({
     required String url,
     required String graphId,
     required String token,
+  });
+
+  /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
+  /// unencrypted. `key` comes from [`SyncService::create_encrypted`] or
+  /// [`SyncService::unlock`].
+  Future<void> connectEncrypted({
+    required String url,
+    required String graphId,
+    required String token,
+    required String key,
+  });
+
+  /// Creates an end-to-end encrypted graph on the server and returns its key, which must be
+  /// stored before connecting. If the graph exists and `passphrase` opens it, returns its key.
+  Future<String> createEncrypted({
+    required String url,
+    required String graphId,
+    required String token,
+    required String passphrase,
   });
 
   /// Stops syncing. Local edits stay pending and are pushed on the next connection.
@@ -27,6 +47,17 @@ abstract class SyncService implements RustOpaqueInterface {
 
   static SyncService open({required SynapseGraph graph}) =>
       RustLib.instance.api.crateApiSyncSyncServiceOpen(graph: graph);
+
+  /// Changes the passphrase of an encrypted graph. The key stays the same, so nothing is
+  /// uploaded again and the other devices go on. Also creates the graph again if the server
+  /// lost it.
+  Future<void> setPassphrase({
+    required String url,
+    required String graphId,
+    required String token,
+    required String key,
+    required String passphrase,
+  });
 
   SyncSnapshot status();
 
@@ -42,6 +73,14 @@ abstract class SyncService implements RustOpaqueInterface {
 
   /// Asks for a sync soon (call after local edits). Ignored while backing off from a failure.
   void trigger();
+
+  /// The key of an existing encrypted graph, opened with its passphrase or recovery key.
+  Future<String> unlock({
+    required String url,
+    required String graphId,
+    required String token,
+    required String passphrase,
+  });
 }
 
 /// What the client is doing.
@@ -64,10 +103,18 @@ class SyncProbe {
   final bool graphExists;
   final bool readOnly;
 
-  const SyncProbe({required this.graphExists, required this.readOnly});
+  /// The graph is end-to-end encrypted: it can only be joined with its passphrase.
+  final bool encrypted;
+
+  const SyncProbe({
+    required this.graphExists,
+    required this.readOnly,
+    required this.encrypted,
+  });
 
   @override
-  int get hashCode => graphExists.hashCode ^ readOnly.hashCode;
+  int get hashCode =>
+      graphExists.hashCode ^ readOnly.hashCode ^ encrypted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -75,7 +122,8 @@ class SyncProbe {
       other is SyncProbe &&
           runtimeType == other.runtimeType &&
           graphExists == other.graphExists &&
-          readOnly == other.readOnly;
+          readOnly == other.readOnly &&
+          encrypted == other.encrypted;
 }
 
 /// What the UI shows about sync.
