@@ -66,6 +66,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SearchService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    dynamic raw,
+  );
+
+  @protected
   SynapseGraph
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     dynamic raw,
@@ -114,10 +120,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  LinkHint dco_decode_box_autoadd_link_hint(dynamic raw);
+
+  @protected
+  NoteSearchOptions dco_decode_box_autoadd_note_search_options(dynamic raw);
+
+  @protected
   PageData dco_decode_box_autoadd_page_data(dynamic raw);
 
   @protected
   Place dco_decode_box_autoadd_place(dynamic raw);
+
+  @protected
+  QuickResults dco_decode_box_autoadd_quick_results(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -150,10 +165,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  IndexStatus dco_decode_index_status(dynamic raw);
+
+  @protected
   LayoutFrame dco_decode_layout_frame(dynamic raw);
 
   @protected
   LegacyCandidate dco_decode_legacy_candidate(dynamic raw);
+
+  @protected
+  LinkHint dco_decode_link_hint(dynamic raw);
+
+  @protected
+  LinkHints dco_decode_link_hints(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -180,6 +204,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw);
 
   @protected
+  List<LinkHint> dco_decode_list_link_hint(dynamic raw);
+
+  @protected
   List<ModuleDto> dco_decode_list_module_dto(dynamic raw);
 
   @protected
@@ -187,6 +214,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<NamespaceEntry> dco_decode_list_namespace_entry(dynamic raw);
+
+  @protected
+  List<NoteHit> dco_decode_list_note_hit(dynamic raw);
 
   @protected
   List<PageBrief> dco_decode_list_page_brief(dynamic raw);
@@ -219,6 +249,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RelatedDto> dco_decode_list_related_dto(dynamic raw);
 
   @protected
+  List<SnippetPart> dco_decode_list_snippet_part(dynamic raw);
+
+  @protected
   List<TagDto> dco_decode_list_tag_dto(dynamic raw);
 
   @protected
@@ -237,6 +270,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NamespaceEntry dco_decode_namespace_entry(dynamic raw);
 
   @protected
+  NoteHit dco_decode_note_hit(dynamic raw);
+
+  @protected
+  NoteSearchOptions dco_decode_note_search_options(dynamic raw);
+
+  @protected
+  NoteSearchResults dco_decode_note_search_results(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -244,6 +286,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PageData? dco_decode_opt_box_autoadd_page_data(dynamic raw);
+
+  @protected
+  QuickResults? dco_decode_opt_box_autoadd_quick_results(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -270,10 +315,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind dco_decode_place_kind(dynamic raw);
 
   @protected
+  QuickResults dco_decode_quick_results(dynamic raw);
+
+  @protected
   (String?, String?) dco_decode_record_opt_string_opt_string(dynamic raw);
 
   @protected
   RelatedDto dco_decode_related_dto(dynamic raw);
+
+  @protected
+  SearchJournals dco_decode_search_journals(dynamic raw);
+
+  @protected
+  SearchScope dco_decode_search_scope(dynamic raw);
+
+  @protected
+  SearchStemming dco_decode_search_stemming(dynamic raw);
+
+  @protected
+  SnippetPart dco_decode_snippet_part(dynamic raw);
 
   @protected
   TagDto dco_decode_tag_dto(dynamic raw);
@@ -330,6 +390,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SearchService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SynapseGraph
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SseDeserializer deserializer,
@@ -380,10 +446,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LinkHint sse_decode_box_autoadd_link_hint(SseDeserializer deserializer);
+
+  @protected
+  NoteSearchOptions sse_decode_box_autoadd_note_search_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PageData sse_decode_box_autoadd_page_data(SseDeserializer deserializer);
 
   @protected
   Place sse_decode_box_autoadd_place(SseDeserializer deserializer);
+
+  @protected
+  QuickResults sse_decode_box_autoadd_quick_results(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
@@ -416,10 +495,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  IndexStatus sse_decode_index_status(SseDeserializer deserializer);
+
+  @protected
   LayoutFrame sse_decode_layout_frame(SseDeserializer deserializer);
 
   @protected
   LegacyCandidate sse_decode_legacy_candidate(SseDeserializer deserializer);
+
+  @protected
+  LinkHint sse_decode_link_hint(SseDeserializer deserializer);
+
+  @protected
+  LinkHints sse_decode_link_hints(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -450,6 +538,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<LinkHint> sse_decode_list_link_hint(SseDeserializer deserializer);
+
+  @protected
   List<ModuleDto> sse_decode_list_module_dto(SseDeserializer deserializer);
 
   @protected
@@ -461,6 +552,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NamespaceEntry> sse_decode_list_namespace_entry(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<NoteHit> sse_decode_list_note_hit(SseDeserializer deserializer);
 
   @protected
   List<PageBrief> sse_decode_list_page_brief(SseDeserializer deserializer);
@@ -493,6 +587,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RelatedDto> sse_decode_list_related_dto(SseDeserializer deserializer);
 
   @protected
+  List<SnippetPart> sse_decode_list_snippet_part(SseDeserializer deserializer);
+
+  @protected
   List<TagDto> sse_decode_list_tag_dto(SseDeserializer deserializer);
 
   @protected
@@ -513,6 +610,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NamespaceEntry sse_decode_namespace_entry(SseDeserializer deserializer);
 
   @protected
+  NoteHit sse_decode_note_hit(SseDeserializer deserializer);
+
+  @protected
+  NoteSearchOptions sse_decode_note_search_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  NoteSearchResults sse_decode_note_search_results(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -522,6 +632,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PageData? sse_decode_opt_box_autoadd_page_data(SseDeserializer deserializer);
+
+  @protected
+  QuickResults? sse_decode_opt_box_autoadd_quick_results(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -550,12 +665,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind sse_decode_place_kind(SseDeserializer deserializer);
 
   @protected
+  QuickResults sse_decode_quick_results(SseDeserializer deserializer);
+
+  @protected
   (String?, String?) sse_decode_record_opt_string_opt_string(
     SseDeserializer deserializer,
   );
 
   @protected
   RelatedDto sse_decode_related_dto(SseDeserializer deserializer);
+
+  @protected
+  SearchJournals sse_decode_search_journals(SseDeserializer deserializer);
+
+  @protected
+  SearchScope sse_decode_search_scope(SseDeserializer deserializer);
+
+  @protected
+  SearchStemming sse_decode_search_stemming(SseDeserializer deserializer);
+
+  @protected
+  SnippetPart sse_decode_snippet_part(SseDeserializer deserializer);
 
   @protected
   TagDto sse_decode_tag_dto(SseDeserializer deserializer);
@@ -620,6 +750,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SearchService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SynapseGraph self,
     SseSerializer serializer,
@@ -674,6 +811,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_link_hint(
+    LinkHint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_note_search_options(
+    NoteSearchOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_page_data(
     PageData self,
     SseSerializer serializer,
@@ -681,6 +830,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_place(Place self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_quick_results(
+    QuickResults self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
@@ -713,6 +868,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_index_status(IndexStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_layout_frame(LayoutFrame self, SseSerializer serializer);
 
   @protected
@@ -720,6 +878,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LegacyCandidate self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_link_hint(LinkHint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_hints(LinkHints self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -755,6 +919,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_link_hint(List<LinkHint> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_module_dto(
     List<ModuleDto> self,
     SseSerializer serializer,
@@ -771,6 +938,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<NamespaceEntry> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_note_hit(List<NoteHit> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_page_brief(
@@ -824,6 +994,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_snippet_part(
+    List<SnippetPart> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tag_dto(List<TagDto> self, SseSerializer serializer);
 
   @protected
@@ -848,6 +1024,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_note_hit(NoteHit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_note_search_options(
+    NoteSearchOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_note_search_results(
+    NoteSearchResults self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -859,6 +1050,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_page_data(
     PageData? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_quick_results(
+    QuickResults? self,
     SseSerializer serializer,
   );
 
@@ -890,6 +1087,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_place_kind(PlaceKind self, SseSerializer serializer);
 
   @protected
+  void sse_encode_quick_results(QuickResults self, SseSerializer serializer);
+
+  @protected
   void sse_encode_record_opt_string_opt_string(
     (String?, String?) self,
     SseSerializer serializer,
@@ -897,6 +1097,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_related_dto(RelatedDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_search_journals(
+    SearchJournals self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_search_scope(SearchScope self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_search_stemming(
+    SearchStemming self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_snippet_part(SnippetPart self, SseSerializer serializer);
 
   @protected
   void sse_encode_tag_dto(TagDto self, SseSerializer serializer);
