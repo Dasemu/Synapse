@@ -53,6 +53,8 @@ jobs:
           java-version: "17"
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools # the default also asks for the retired `tools`
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android

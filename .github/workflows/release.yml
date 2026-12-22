@@ -104,6 +104,8 @@ jobs:
           java-version: "17"
       # SDK and licences; Gradle and Cargokit then install the NDK that Flutter asks for.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools # the default also asks for the retired `tools`
         if: steps.signing.outputs.available == 'true'
       - uses: dtolnay/rust-toolchain@stable
         if: steps.signing.outputs.available == 'true'
