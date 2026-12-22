@@ -3,7 +3,8 @@
 ## Layout
 - `crates/synapse-ffi`: the only API the app sees. `src/api/` is scanned by
   `flutter_rust_bridge` (v2.13): `graph.rs` (opaque `SynapseGraph` handle, reads), `outline.rs`
-  (block editing), `search.rs` (title/block lookup until `synapse-search` is wired), `dto.rs`.
+  (block editing), `search.rs` (title/block scans), `search_service.rs` (the `synapse-search`
+  index), `dto.rs`.
   Extension points for search/AI/history/CalDAV/sync are documented in `src/api/mod.rs`.
 - `app/`: Flutter client. `lib/src/rust/` is generated; `rust_builder/` is the cargokit glue
   that builds `synapse-ffi` as part of `flutter build`/`run` (paths point at
@@ -77,14 +78,16 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - Edits apply locally at once and go to the core through one serial write queue (text saves
   are debounced 350 ms); after structural edits the outline is re-read and the core's
   structure wins if they ever disagree.
-- App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+J
-  journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar, Ctrl+Shift+\ graph
-  sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
+- App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+F
+  search, Ctrl+Shift+J journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar,
+  Ctrl+Shift+\ graph sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
   Ctrl+Tab / Ctrl+Shift+Tab next/previous tab.
 - Quick switcher (Ctrl+K): page titles and aliases first, then "In notes": pages whose blocks
   contain the text (from two characters; one row per page with the first matching block as
-  a highlighted snippet), then "Create page". Content search is the FFI's `search_blocks`
-  (SQL `LIKE`, case-insensitive for ASCII only) until synapse-search's full-text index is wired.
+  a highlighted snippet), then "Create page". The last row, "Search all for …", opens the search
+  view. Results come from the full-text index; while it is unavailable or still being built,
+  titles and blocks are scanned instead (`search_titles` / `search_blocks`). The `[[` and `((` autocompletes always
+  scan. See [search.md](search.md).
 
 ## Tabs
 - `AppState` holds a list of `AppTab`s; each has its own route and back/forward history, and

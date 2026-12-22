@@ -645,3 +645,29 @@ fn extreme_dates_and_cursors_are_rejected() {
     });
     assert!(e.contains("bad cursor"), "{e}");
 }
+
+/// The app writes between the MCP call opening the graph and taking the write lock.
+#[test]
+fn a_write_sorts_after_the_app_edits_it_did_not_see() {
+    let (dir, app) = fixture();
+    let page = app.page_by_title("Dune").unwrap().unwrap().id;
+    let id = app.page_tree(page).unwrap()[0].1.id;
+    let mcp = Graph::open(dir.path()).unwrap();
+    mcp.set_now(Some(app.now_ms()));
+    for i in 0..5 {
+        app.update_block(id, &format!("app {i}")).unwrap();
+    }
+    write_job(move |g| {
+        g.update_block(id, "mcp")?;
+        Ok(String::new())
+    })(&mcp)
+    .unwrap();
+
+    let other = tempfile::tempdir().unwrap();
+    let replica = Graph::open(other.path()).unwrap();
+    for r in app.ops_since(0, u32::MAX).unwrap() {
+        replica.apply_remote(&r.hlc, &r.op).unwrap();
+    }
+    assert_eq!(app.get_block(id).unwrap().unwrap().content, "mcp");
+    assert_eq!(replica.get_block(id).unwrap().unwrap().content, "mcp");
+}

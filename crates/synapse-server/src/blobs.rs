@@ -2,7 +2,7 @@
 //! (streamed to `<graph>/uploads/<hash>.part`, resumable, verified with blake3).
 
 use crate::AppState;
-use crate::api::graph_for;
+use crate::api::{Access, graph_for};
 use crate::auth::Principal;
 use crate::error::{ApiError, ApiResult};
 use crate::graphs::GraphHandle;
@@ -12,7 +12,10 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::path::{Path as FsPath, PathBuf};
+use std::sync::{Arc, MutexGuard, PoisonError};
+use std::time::SystemTime;
 use synapse_sync::protocol::{HEADER_UPLOAD_LENGTH, HEADER_UPLOAD_OFFSET, is_valid_hash};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
@@ -30,7 +33,173 @@ fn header_u64(headers: &HeaderMap, name: &str) -> Option<u64> {
     headers.get(name)?.to_str().ok()?.parse().ok()
 }
 
-fn part_path(h: &GraphHandle, hash: &str) -> std::path::PathBuf {
+/// Configured limits (`None` = unlimited), in bytes.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub max_blob: Option<u64>,
+    /// Per graph.
+    pub quota: Option<u64>,
+}
+
+#[derive(Debug, Default)]
+pub struct Uploads {
+    /// Declared total size of each upload in flight, by hash.
+    pub in_flight: HashMap<String, u64>,
+    /// Bytes in the blob store; `None` until needed (or when it has to be counted again).
+    pub stored: Option<u64>,
+}
+
+/// A stored blob or partial upload.
+pub struct StoredFile {
+    pub hash: String,
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified: SystemTime,
+}
+
+fn stored_file(entry: &std::fs::DirEntry, hash: String) -> std::io::Result<Option<StoredFile>> {
+    if !is_valid_hash(&hash) {
+        return Ok(None);
+    }
+    let meta = match entry.metadata() {
+        Ok(m) => m,
+        // Finished or deleted since the directory was listed.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    Ok(meta.is_file().then_some(StoredFile {
+        hash,
+        path: entry.path(),
+        size: meta.len(),
+        modified: meta.modified()?,
+    }))
+}
+
+impl GraphHandle {
+    pub fn lock_uploads(&self) -> MutexGuard<'_, Uploads> {
+        self.uploads.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Every blob of the store (`blobs/<2 hex>/<62 hex>`).
+    pub fn stored_blobs(&self) -> std::io::Result<Vec<StoredFile>> {
+        let mut out = Vec::new();
+        for shard in std::fs::read_dir(self.dir.join("blobs"))? {
+            let shard = shard?;
+            let prefix = shard.file_name().to_string_lossy().into_owned();
+            if prefix.len() != 2 {
+                continue;
+            }
+            for entry in std::fs::read_dir(shard.path())? {
+                let entry = entry?;
+                let hash = format!("{prefix}{}", entry.file_name().to_string_lossy());
+                out.extend(stored_file(&entry, hash)?);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn partial_uploads(&self) -> std::io::Result<Vec<StoredFile>> {
+        let dir = match std::fs::read_dir(self.dir.join("uploads")) {
+            Ok(d) => d,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e),
+        };
+        let mut out = Vec::new();
+        for entry in dir {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(hash) = name.strip_suffix(".part") {
+                out.extend(stored_file(&entry, hash.to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether the blob is stored. If so its age restarts: the client is about to push the op
+    /// that references it, and the garbage collector must not delete it in between.
+    fn renew_blob(&self, hash: &str) -> std::io::Result<Option<u64>> {
+        let _lock = self.lock_uploads();
+        let path = self.blobs.path_of(hash);
+        match std::fs::File::options().write(true).open(path) {
+            Ok(f) => {
+                f.set_modified(SystemTime::now())?;
+                Ok(Some(f.metadata()?.len()))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Checks that a blob of `size` bytes may be stored.
+    fn check_limits(
+        &self,
+        uploads: &mut Uploads,
+        limits: Limits,
+        hash: &str,
+        size: u64,
+    ) -> ApiResult<()> {
+        let mib = |n: u64| n.div_ceil(1 << 20);
+        if let Some(max) = limits.max_blob
+            && size > max
+        {
+            return Err(ApiError::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!(
+                    "the file has {} MiB; this server accepts at most {} MiB per file",
+                    mib(size),
+                    mib(max)
+                ),
+            ));
+        }
+        let Some(quota) = limits.quota else {
+            return Ok(());
+        };
+        let stored = match uploads.stored {
+            Some(n) => n,
+            None => self.stored_blobs()?.iter().map(|b| b.size).sum(),
+        };
+        uploads.stored = Some(stored);
+        // Uploads in flight count with their full size, so parallel ones cannot overshoot.
+        let others: u64 = uploads
+            .in_flight
+            .iter()
+            .filter(|(h, _)| *h != hash)
+            .map(|(_, n)| n)
+            .sum();
+        let partial: u64 = self
+            .partial_uploads()?
+            .iter()
+            .filter(|p| p.hash != hash && !uploads.in_flight.contains_key(&p.hash))
+            .map(|p| p.size)
+            .sum();
+        let used = stored.saturating_add(others).saturating_add(partial);
+        if used.saturating_add(size) > quota {
+            return Err(ApiError::new(
+                StatusCode::INSUFFICIENT_STORAGE,
+                format!(
+                    "the storage quota of this graph is full ({} of {} MiB used, the file needs {} MiB)",
+                    mib(used),
+                    mib(quota),
+                    mib(size)
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Runs a short filesystem step on the blocking pool.
+async fn blocking<T: Send + 'static>(
+    h: &Arc<GraphHandle>,
+    f: impl FnOnce(&GraphHandle) -> ApiResult<T> + Send + 'static,
+) -> ApiResult<T> {
+    let h = h.clone();
+    tokio::task::spawn_blocking(move || f(&h))
+        .await
+        .map_err(ApiError::internal)?
+}
+
+fn part_path(h: &GraphHandle, hash: &str) -> PathBuf {
     h.dir.join("uploads").join(format!("{hash}.part"))
 }
 
@@ -38,15 +207,21 @@ pub async fn head_blob(
     State(s): State<AppState>,
     Extension(who): Extension<Principal>,
     Path((id, hash)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> ApiResult<Response> {
     check_hash(&hash)?;
-    let h = graph_for(&s, &who, &id, false).await?;
-    if let Ok(meta) = tokio::fs::metadata(h.blobs.path_of(&hash)).await {
-        return Ok((
-            StatusCode::OK,
-            [(header::CONTENT_LENGTH, meta.len().to_string())],
-        )
-            .into_response());
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
+    let hash2 = hash.clone();
+    if let Some(len) = blocking(&h, move |h| Ok(h.renew_blob(&hash2)?)).await? {
+        return Ok((StatusCode::OK, [(header::CONTENT_LENGTH, len.to_string())]).into_response());
+    }
+    // A client that announces the size learns about the limits before sending any data.
+    if let Some(size) = header_u64(&headers, HEADER_UPLOAD_LENGTH) {
+        let (hash, limits) = (hash.clone(), s.limits);
+        blocking(&h, move |h| {
+            h.check_limits(&mut h.lock_uploads(), limits, &hash, size)
+        })
+        .await?;
     }
     let offset = tokio::fs::metadata(part_path(&h, &hash))
         .await
@@ -79,7 +254,7 @@ pub async fn get_blob(
     headers: HeaderMap,
 ) -> ApiResult<Response> {
     check_hash(&hash)?;
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let mut file = tokio::fs::File::open(h.blobs.path_of(&hash))
         .await
         .map_err(|_| ApiError::not_found("blob not found"))?;
@@ -130,12 +305,33 @@ struct UploadGuard {
 
 impl Drop for UploadGuard {
     fn drop(&mut self) {
-        self.graph
-            .uploads
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.hash);
+        self.graph.lock_uploads().in_flight.remove(&self.hash);
     }
+}
+
+/// Moves a complete upload into the blob store. `false` (and the upload is dropped) if its
+/// content does not match `hash`.
+fn publish(h: &GraphHandle, part: &FsPath, hash: &str) -> std::io::Result<bool> {
+    let mut f = std::fs::File::options().read(true).write(true).open(part)?;
+    let mut hasher = blake3::Hasher::new();
+    let size = std::io::copy(&mut f, &mut hasher)?;
+    if hasher.finalize().to_hex().as_str() != hash {
+        std::fs::remove_file(part)?;
+        return Ok(false);
+    }
+    // The grace period of the garbage collector starts now, not with the last byte received.
+    f.set_modified(SystemTime::now())?;
+    drop(f);
+    let dest = h.blobs.path_of(hash);
+    std::fs::create_dir_all(dest.parent().unwrap())?;
+    let mut uploads = h.lock_uploads();
+    std::fs::rename(part, dest)?;
+    if let Some(n) = &mut uploads.stored {
+        *n += size;
+    }
+    // From here on it counts as stored, not as an upload in flight.
+    uploads.in_flight.insert(hash.to_string(), 0);
+    Ok(true)
 }
 
 pub async fn put_blob(
@@ -146,25 +342,32 @@ pub async fn put_blob(
     body: Body,
 ) -> ApiResult<Response> {
     check_hash(&hash)?;
-    let h = graph_for(&s, &who, &id, false).await?;
-    if h.blobs.contains(&hash) {
+    let h = graph_for(&s, &who, &id, Access::Write).await?;
+    let hash2 = hash.clone();
+    if blocking(&h, move |h| Ok(h.renew_blob(&hash2)?))
+        .await?
+        .is_some()
+    {
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
     let offset = header_u64(&headers, HEADER_UPLOAD_OFFSET).unwrap_or(0);
     let total = header_u64(&headers, HEADER_UPLOAD_LENGTH)
         .ok_or_else(|| ApiError::bad_request("Upload-Length header is required"))?;
 
-    if !h
-        .uploads
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(hash.clone())
-    {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            "upload already in progress",
-        ));
-    }
+    let (hash2, limits) = (hash.clone(), s.limits);
+    blocking(&h, move |h| {
+        let mut uploads = h.lock_uploads();
+        if uploads.in_flight.contains_key(&hash2) {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "upload already in progress",
+            ));
+        }
+        h.check_limits(&mut uploads, limits, &hash2, total)?;
+        uploads.in_flight.insert(hash2, total);
+        Ok(())
+    })
+    .await?;
     let _guard = UploadGuard {
         graph: h.clone(),
         hash: hash.clone(),
@@ -216,22 +419,8 @@ pub async fn put_blob(
     }
 
     // Complete: verify the content hash before publishing it into the blob store.
-    let (part2, hash2) = (part.clone(), hash.clone());
-    let dest = h.blobs.path_of(&hash);
-    let ok = tokio::task::spawn_blocking(move || -> std::io::Result<bool> {
-        let mut f = std::fs::File::open(&part2)?;
-        let mut hasher = blake3::Hasher::new();
-        std::io::copy(&mut f, &mut hasher)?;
-        if hasher.finalize().to_hex().as_str() != hash2 {
-            std::fs::remove_file(&part2)?;
-            return Ok(false);
-        }
-        std::fs::create_dir_all(dest.parent().unwrap())?;
-        std::fs::rename(&part2, &dest)?;
-        Ok(true)
-    })
-    .await
-    .map_err(ApiError::internal)??;
+    let hash2 = hash.clone();
+    let ok = blocking(&h, move |h| Ok(publish(h, &part, &hash2)?)).await?;
     if !ok {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
