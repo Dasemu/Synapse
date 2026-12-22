@@ -22,6 +22,7 @@ async fn start(dir: &std::path::Path, allow_write: bool) -> RunningServer {
             allow_write,
             allowed_hosts: DEFAULT_MCP_HOSTS.iter().map(|h| h.to_string()).collect(),
         }),
+        ..Config::default()
     };
     cfg.validate().unwrap();
     synapse_server::start(&cfg).await.unwrap()
@@ -200,6 +201,7 @@ fn mcp_token_must_differ_from_sync_tokens() {
             allow_write: false,
             allowed_hosts: Vec::new(),
         }),
+        ..Config::default()
     };
     assert!(cfg.validate().is_err());
 }

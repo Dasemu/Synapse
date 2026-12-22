@@ -1,9 +1,9 @@
 //! Bearer-token authentication. Tokens map to a [`Principal`] that may be restricted to some
-//! graphs, so per-user tokens (loaded from a file or DB) can replace the env list later
-//! without touching the handlers.
+//! graphs and to reading. Handlers check it through `api::graph_for`.
 
 use crate::AppState;
 use crate::error::ApiError;
+use crate::tokens::{NamedToken, Service};
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
@@ -15,6 +15,8 @@ pub struct Principal {
     pub name: String,
     /// `None` = every graph.
     pub graphs: Option<HashSet<String>>,
+    /// May change its graphs (and create them).
+    pub write: bool,
 }
 
 impl Principal {
@@ -30,8 +32,19 @@ pub struct Authenticator {
 }
 
 impl Authenticator {
-    pub fn from_shared_tokens(tokens: &[String]) -> Self {
-        let entries = tokens
+    /// `shared` tokens have full access; of the `named` ones, only those for `service` count.
+    pub fn new(shared: &[String], named: &[NamedToken], service: Service) -> Self {
+        let named = named.iter().filter(|t| t.service == service).map(|t| {
+            (
+                t.hash,
+                Principal {
+                    name: t.name.clone(),
+                    graphs: t.graphs.clone(),
+                    write: t.write,
+                },
+            )
+        });
+        let entries = shared
             .iter()
             .enumerate()
             .map(|(i, t)| {
@@ -40,9 +53,11 @@ impl Authenticator {
                     Principal {
                         name: format!("token-{}", i + 1),
                         graphs: None,
+                        write: true,
                     },
                 )
             })
+            .chain(named)
             .collect();
         Self { entries }
     }

@@ -1,19 +1,23 @@
 //! MCP over Streamable HTTP at `/v1/graphs/{id}/mcp` (`docs/mcp.md`).
 //!
-//! Its own bearer tokens (`SYNAPSE_MCP_TOKEN`), checked here; the graph must already exist
-//! (MCP never creates one). Tools run on the server's shared graph handle, so writes are
-//! normal ops: they are logged, pushed to SSE subscribers and pulled by every client.
+//! Its own bearer tokens (`SYNAPSE_MCP_TOKEN` and named tokens for the MCP service), checked
+//! here; the graph must already exist (MCP never creates one). Tools run on the server's shared
+//! graph handle, so writes are normal ops: they are logged, pushed to SSE subscribers and
+//! pulled by every client.
 
 use crate::AppState;
-use crate::auth::{Authenticator, bearer};
+use crate::auth::{Authenticator, Principal, bearer};
 use crate::config::McpConfig;
 use crate::error::ApiError;
 use crate::graphs::GraphHandle;
-use axum::Router;
+use crate::tokens::{NamedToken, Service};
+use axum::body::Body;
 use axum::extract::{Path, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::Response;
+use axum::routing::any;
+use axum::{Extension, Router};
 use std::sync::Arc;
 use synapse_mcp::rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use synapse_mcp::rmcp::transport::streamable_http_server::{
@@ -27,9 +31,9 @@ pub struct McpState {
 }
 
 impl McpState {
-    pub fn new(cfg: &McpConfig) -> Self {
+    pub fn new(cfg: &McpConfig, named: &[NamedToken]) -> Self {
         Self {
-            auth: Authenticator::from_shared_tokens(&cfg.tokens),
+            auth: Authenticator::new(&cfg.tokens, named, Service::Mcp),
         }
     }
 }
@@ -80,11 +84,11 @@ async fn guard(
         .ok_or_else(|| ApiError::not_found("graph not found"))?;
     req.extensions_mut()
         .insert(HostRef(Arc::new(ServerHost(handle))));
+    req.extensions_mut().insert(who);
     Ok(next.run(req).await)
 }
 
 pub fn routes(state: AppState, cfg: &McpConfig) -> Router<AppState> {
-    let proto = SynapseMcp::new(None, cfg.allow_write);
     let mut http = StreamableHttpServerConfig::default()
         // Stateless request/response: no sessions to keep, JSON replies.
         .with_legacy_session_mode(false)
@@ -95,12 +99,21 @@ pub fn routes(state: AppState, cfg: &McpConfig) -> Router<AppState> {
     } else {
         http.with_allowed_hosts(cfg.allowed_hosts.clone())
     };
-    let service = StreamableHttpService::new(
-        move || Ok(proto.clone()),
-        Arc::new(NeverSessionManager::default()),
-        http,
-    );
+    let service = |allow_write: bool| {
+        let proto = SynapseMcp::new(None, allow_write);
+        StreamableHttpService::new(
+            move || Ok(proto.clone()),
+            Arc::new(NeverSessionManager::default()),
+            http.clone(),
+        )
+    };
+    // Read-only tokens never see the write tools.
+    let (read_only, full) = (service(false), service(cfg.allow_write));
+    let handler = move |Extension(who): Extension<Principal>, req: Request| async move {
+        let service = if who.write { full } else { read_only };
+        service.handle(req).await.map(Body::new)
+    };
     Router::new()
-        .route_service("/v1/graphs/{id}/mcp", service)
+        .route("/v1/graphs/{id}/mcp", any(handler))
         .route_layer(middleware::from_fn_with_state(state, guard))
 }

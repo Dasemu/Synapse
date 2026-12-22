@@ -66,14 +66,6 @@ impl Graph {
             }
         };
         let clock = HlcClock::new(actor);
-        if let Some(last) = conn
-            .query_row("SELECT hlc FROM ops ORDER BY seq DESC LIMIT 1", [], |r| {
-                r.get::<_, String>(0)
-            })
-            .optional()?
-        {
-            clock.observe(&last);
-        }
         let blobs = BlobStore::open(dir.join("blobs"))?;
         let graph = Self {
             conn,
@@ -82,7 +74,26 @@ impl Graph {
             dir,
             now_override: Cell::new(None),
         };
+        graph.refresh_clock()?;
         Ok(graph)
+    }
+
+    /// Advances the clock past every logged op. Another connection (the MCP server, a second
+    /// process) writes with the same actor id, so without this both could stamp ops with the
+    /// same or an older HLC than one already logged, and replicas would keep a different
+    /// winner than this one. It uses the highest HLC, not the last row: an op pulled late may
+    /// carry an old one.
+    ///
+    /// Graph operations call it when they take the write lock. Callers that open their own
+    /// `BEGIN IMMEDIATE` on [`Graph::conn`] must call it right after.
+    pub fn refresh_clock(&self) -> Result<()> {
+        // `< ':'` skips malformed values, which would sort after every digit.
+        let max: Option<String> =
+            self.row("SELECT max(hlc) FROM ops WHERE hlc < ':'", [], |r| r.get(0))?;
+        if let Some(h) = max {
+            self.clock.observe(&h);
+        }
+        Ok(())
     }
 
     /// Runs `f` atomically. Calls nest (SQLite savepoints), so callers such as importers can
@@ -117,16 +128,31 @@ impl Graph {
         self.conn.prepare_cached(sql)?.query_row(params, f)
     }
 
+    /// The outermost scope takes the write lock up front: other processes cannot log ops
+    /// between reading the clock (or the rows to change) and writing.
     fn savepoint(&self) -> Result<Tx<'_>> {
-        self.conn.execute_batch("SAVEPOINT graph")?;
-        Ok(Tx {
+        let outer = self.conn.is_autocommit();
+        self.conn.execute_batch(if outer {
+            "BEGIN IMMEDIATE"
+        } else {
+            "SAVEPOINT graph"
+        })?;
+        let tx = Tx {
             conn: &self.conn,
-            active: true,
+            scope: if outer {
+                Scope::Transaction
+            } else {
+                Scope::Savepoint
+            },
             done: false,
-        })
+        };
+        if outer {
+            self.refresh_clock()?;
+        }
+        Ok(tx)
     }
 
-    /// Atomic scope for one graph operation: a savepoint at top level, a no-op when an
+    /// Atomic scope for one graph operation: a transaction at top level, a no-op when an
     /// enclosing transaction already provides atomicity.
     pub(crate) fn tx(&self) -> Result<Tx<'_>> {
         if self.conn.is_autocommit() {
@@ -134,7 +160,7 @@ impl Graph {
         }
         Ok(Tx {
             conn: &self.conn,
-            active: false,
+            scope: Scope::Nested,
             done: false,
         })
     }
@@ -1469,18 +1495,28 @@ impl Graph {
     }
 }
 
-/// Savepoint guard: rolled back on drop unless committed.
+/// What a [`Tx`] opened, hence what it must close.
+#[derive(Clone, Copy)]
+enum Scope {
+    Transaction,
+    Savepoint,
+    /// Inside a transaction that already provides atomicity: nothing to close.
+    Nested,
+}
+
+/// Transaction guard: rolled back on drop unless committed.
 pub(crate) struct Tx<'a> {
     conn: &'a Connection,
-    /// Whether this guard opened a savepoint (false when nested in a transaction).
-    active: bool,
+    scope: Scope,
     done: bool,
 }
 
 impl Tx<'_> {
     pub(crate) fn commit(mut self) -> Result<()> {
-        if self.active {
-            self.conn.execute_batch("RELEASE graph")?;
+        match self.scope {
+            Scope::Transaction => self.conn.execute_batch("COMMIT")?,
+            Scope::Savepoint => self.conn.execute_batch("RELEASE graph")?,
+            Scope::Nested => {}
         }
         self.done = true;
         Ok(())
@@ -1489,9 +1525,14 @@ impl Tx<'_> {
 
 impl Drop for Tx<'_> {
     fn drop(&mut self) {
-        if self.active && !self.done {
-            let _ = self.conn.execute_batch("ROLLBACK TO graph; RELEASE graph");
+        if self.done {
+            return;
         }
+        let _ = match self.scope {
+            Scope::Transaction => self.conn.execute_batch("ROLLBACK"),
+            Scope::Savepoint => self.conn.execute_batch("ROLLBACK TO graph; RELEASE graph"),
+            Scope::Nested => Ok(()),
+        };
     }
 }
 
