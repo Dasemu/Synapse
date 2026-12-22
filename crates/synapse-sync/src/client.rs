@@ -1,9 +1,13 @@
+use crate::encryption::GraphKey;
 use crate::error::{Error, Result};
-use crate::protocol::{SyncEvent, WireOp, hlc_actor, is_poison};
-use crate::remote::{Remote, RemoteConfig};
+use crate::protocol::{PushResponse, Rejection, SealedOp, SyncEvent, WireOp, hlc_actor, is_poison};
+use crate::remote::{Remote, RemoteConfig, blocking};
 use crate::state::{self, Cursors, SyncState, SyncStatus};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::StreamExt;
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -23,6 +27,9 @@ pub enum BlobPolicy {
 #[derive(Debug, Clone)]
 pub struct SyncConfig {
     pub remote: RemoteConfig,
+    /// Key of the graph if it is end-to-end encrypted. With a key the client never sends or
+    /// accepts anything unencrypted, whatever the server says about the graph.
+    pub encryption: Option<GraphKey>,
     /// Ops per push/pull request.
     pub batch_size: u32,
     pub blob_policy: BlobPolicy,
@@ -37,6 +44,7 @@ impl SyncConfig {
     pub fn new(remote: RemoteConfig) -> Self {
         Self {
             remote,
+            encryption: None,
             batch_size: 500,
             blob_policy: BlobPolicy::Eager,
             poll_interval: Duration::from_secs(5),
@@ -74,9 +82,30 @@ enum Upload {
     Refused(String),
 }
 
+/// Most encrypted data (base64) in one push; the server takes bodies of up to 64 MiB.
+const MAX_SEALED_PUSH: usize = 16 << 20;
+
+/// An op as it came from the server.
+struct Incoming {
+    seq: i64,
+    hlc: String,
+    /// `Err` holds the data of an encrypted op that no device with the key made for this
+    /// place: damaged, or tampered with.
+    op: std::result::Result<Op, String>,
+}
+
+struct Pulled {
+    server_id: String,
+    ops: Vec<Incoming>,
+    next_cursor: i64,
+    has_more: bool,
+}
+
 /// Per-cycle counters.
 #[derive(Debug, Default)]
 struct Cycle {
+    /// Encrypted ops that failed authentication.
+    forged: u64,
     pushed: u64,
     pulled: u64,
     skipped_assets: u64,
@@ -97,6 +126,11 @@ pub struct SyncClient {
 impl SyncClient {
     pub fn new(graph: Arc<Mutex<Graph>>, cfg: SyncConfig) -> Result<Self> {
         let remote = Remote::new(cfg.remote.clone())?;
+        if let Some(key) = &cfg.encryption
+            && key.graph_id() != cfg.remote.graph_id
+        {
+            return Err(Error::Encryption("the key belongs to another graph".into()));
+        }
         let (state, _) = watch::channel(SyncState::default());
         let inner = Arc::new(Inner {
             graph,
@@ -174,9 +208,17 @@ impl SyncClient {
                     .unwrap_or(0);
                 self.inner.state.send_modify(|s| {
                     s.status = SyncStatus::Idle;
-                    s.message = c.refused_reason.as_ref().map(|reason| {
-                        format!("{} attachment(s) not uploaded: {reason}", c.refused_assets)
-                    });
+                    s.message = if c.forged > 0 {
+                        Some(format!(
+                            "{} change(s) from the server were damaged or tampered with, and \
+                             ignored",
+                            c.forged
+                        ))
+                    } else {
+                        c.refused_reason.as_ref().map(|reason| {
+                            format!("{} attachment(s) not uploaded: {reason}", c.refused_assets)
+                        })
+                    };
                     s.refused_assets = c.refused_assets;
                     s.pending_ops = pending;
                     s.last_sync_ms = Some(now);
@@ -206,25 +248,18 @@ impl SyncClient {
     }
 
     async fn run_cycle(&self) -> Result<Cycle> {
-        let remote = &self.inner.remote;
-        let info = remote.ensure_graph().await?;
-        let key = remote.key();
-        let server_id = info.server_id.clone();
-        self.inner
-            .state
-            .send_modify(|s| s.read_only = info.read_only);
-        let mut cur = self
-            .with_graph(move |g| Ok(state::load(g, &key, &server_id)?))
-            .await?;
-
+        let (server_id, read_only, mut cur) = match &self.inner.cfg.encryption {
+            Some(key) => self.begin_encrypted(key).await?,
+            None => self.begin().await?,
+        };
         let mut stats = Cycle::default();
-        if !info.read_only {
+        if !read_only {
             self.retry_refused(&mut stats).await?;
             self.push_all(&mut cur, &mut stats).await?;
         }
         (stats.refused_assets, stats.refused_reason) =
             self.with_graph(|g| Ok(state::refused_summary(g)?)).await?;
-        let (pulled, got_assets) = self.pull_all(&mut cur, &info.server_id).await?;
+        let (pulled, got_assets) = self.pull_all(&mut cur, &server_id, &mut stats).await?;
         stats.pulled = pulled;
         if got_assets {
             self.inner.blobs_dirty.store(true, Ordering::SeqCst);
@@ -241,11 +276,172 @@ impl SyncClient {
         Ok(stats)
     }
 
+    /// Opens the graph on the server, creating it if needed.
+    async fn begin(&self) -> Result<(String, bool, Cursors)> {
+        let remote = &self.inner.remote;
+        let graph_id = remote.config().graph_id.clone();
+        // Before any request: not even the server saying otherwise makes it plaintext again.
+        if self
+            .with_graph(move |g| Ok(state::is_marked_encrypted(g, &graph_id)?))
+            .await?
+        {
+            return Err(Error::Encryption(
+                "this graph ID was used for an encrypted graph on this device: not syncing it \
+                 unencrypted. Use another graph ID"
+                    .into(),
+            ));
+        }
+        let info = remote.ensure_graph().await?;
+        self.inner
+            .state
+            .send_modify(|s| s.read_only = info.read_only);
+        let (key, server_id) = (remote.key(), info.server_id.clone());
+        let cur = self
+            .with_graph(move |g| Ok(state::load(g, &key, &server_id)?))
+            .await?;
+        Ok((info.server_id, info.read_only, cur))
+    }
+
+    /// Opens the encrypted graph on the server. Never creates it: a graph that vanished or
+    /// changed its key is for the user to look at.
+    async fn begin_encrypted(&self, key: &GraphKey) -> Result<(String, bool, Cursors)> {
+        let remote = &self.inner.remote;
+        let (graph_id, key_id) = (key.graph_id().to_string(), key.key_id().to_string());
+        let remote_key = format!("{}|{key_id}", remote.key());
+        self.with_graph(move |g| Ok(state::mark_encrypted(g, &graph_id, &key_id)?))
+            .await?;
+        let info = remote.encrypted_info().await?.ok_or_else(|| {
+            Error::Encryption(
+                "the encrypted graph is no longer on the server. \"Change passphrase\" creates \
+                 it again from this device"
+                    .into(),
+            )
+        })?;
+        if info.keyset.key_id != key.key_id() {
+            return Err(Error::Encryption(
+                "the graph on the server is encrypted with another key. Join it again with its \
+                 passphrase"
+                    .into(),
+            ));
+        }
+        self.inner
+            .state
+            .send_modify(|s| s.read_only = info.read_only);
+        let (server_id, last_seq) = (info.server_id.clone(), info.last_seq);
+        let cur = self
+            .with_graph(move |g| Ok(state::load_encrypted(g, &remote_key, &server_id, last_seq)?))
+            .await?;
+        Ok((info.server_id, info.read_only, cur))
+    }
+
+    /// Sends ops, encrypted if the graph is. The only way ops leave this client.
+    async fn push_ops(&self, ops: Vec<WireOp>) -> Result<PushResponse> {
+        let Some(key) = self.inner.cfg.encryption.clone() else {
+            return self.inner.remote.push(ops).await;
+        };
+        let sealed = blocking(move || {
+            ops.iter()
+                .map(|w| {
+                    Ok(SealedOp {
+                        data: BASE64.encode(key.seal_op(&w.hlc, &w.op)?),
+                        hlc: w.hlc.clone(),
+                    })
+                })
+                .collect::<Result<Vec<_>>>()
+        })
+        .await?;
+        let mut total = PushResponse {
+            applied: 0,
+            last_seq: 0,
+            rejected: Vec::new(),
+        };
+        let mut sealed = sealed.into_iter().peekable();
+        let mut sent = 0;
+        while sealed.peek().is_some() {
+            let (mut part, mut size) = (Vec::new(), 0);
+            while let Some(op) =
+                sealed.next_if(|op| size == 0 || size + op.data.len() <= MAX_SEALED_PUSH)
+            {
+                size += op.data.len();
+                part.push(op);
+            }
+            let n = part.len() as u32;
+            let resp = self.inner.remote.push_sealed(part).await?;
+            total.applied += resp.applied;
+            total.last_seq = resp.last_seq;
+            total
+                .rejected
+                .extend(resp.rejected.into_iter().map(|r| Rejection {
+                    index: sent + r.index,
+                    reason: r.reason,
+                }));
+            sent += n;
+        }
+        Ok(total)
+    }
+
+    /// Fetches ops, decrypted if the graph is encrypted. The only way ops get in.
+    async fn pull_ops(&self, since: i64, limit: u32, me: &str) -> Result<Pulled> {
+        let remote = &self.inner.remote;
+        let Some(key) = self.inner.cfg.encryption.clone() else {
+            let resp = remote.pull(since, limit, Some(me)).await?;
+            return Ok(Pulled {
+                server_id: resp.server_id,
+                ops: resp
+                    .ops
+                    .into_iter()
+                    .map(|r| Incoming {
+                        seq: r.seq,
+                        hlc: r.hlc,
+                        op: Ok(r.op),
+                    })
+                    .collect(),
+                next_cursor: resp.next_cursor,
+                has_more: resp.has_more,
+            });
+        };
+        let resp = remote.pull_sealed(since, limit, me).await?;
+        blocking(move || {
+            let mut ops = Vec::with_capacity(resp.ops.len());
+            for r in resp.ops {
+                let SealedOp { hlc, data } = r.op;
+                let opened = match BASE64.decode(&data) {
+                    Ok(bytes) => key.open_op(&hlc, &bytes),
+                    Err(_) => Err(synapse_crypto::Error::Decrypt.into()),
+                };
+                let op = match opened {
+                    Ok(op) => Ok(op),
+                    Err(Error::Crypto(_)) => Err(data),
+                    // Authentic, but unknown here. Skipping it would lose it for good.
+                    Err(_) => {
+                        return Err(Error::Encryption(
+                            "another device uses a newer version of Synapse: update this one"
+                                .into(),
+                        ));
+                    }
+                };
+                ops.push(Incoming {
+                    seq: r.seq,
+                    hlc,
+                    op,
+                });
+            }
+            Ok(Pulled {
+                server_id: resp.server_id,
+                ops,
+                next_cursor: resp.next_cursor,
+                has_more: resp.has_more,
+            })
+        })
+        .await
+    }
+
     /// Pushes ops originated by this replica. Ops that were *applied from the server* are
     /// re-logged locally by the core, but carry another actor in their HLC, so they are skipped
     /// here: that is what prevents echoing them back.
     async fn push_all(&self, cur: &mut Cursors, stats: &mut Cycle) -> Result<()> {
         let limit = self.inner.cfg.batch_size;
+        let seed_until = cur.seed_until;
         loop {
             let after = cur.pushed_seq;
             let (batch, scanned_to, scanned) = self
@@ -256,7 +452,7 @@ impl SyncClient {
                     let me = g.actor().to_string();
                     let ops: Vec<WireOp> = recs
                         .into_iter()
-                        .filter(|r| hlc_actor(&r.hlc) == Some(me.as_str()))
+                        .filter(|r| r.seq <= seed_until || hlc_actor(&r.hlc) == Some(me.as_str()))
                         .map(|r| WireOp {
                             hlc: r.hlc,
                             op: r.op,
@@ -303,7 +499,7 @@ impl SyncClient {
                 }
                 if !batch.is_empty() {
                     stats.pushed += batch.len() as u64;
-                    let resp = self.inner.remote.push(batch).await?;
+                    let resp = self.push_ops(batch).await?;
                     if !resp.rejected.is_empty() {
                         self.inner
                             .quarantined
@@ -338,7 +534,7 @@ impl SyncClient {
                 Upload::Refused(_) => continue,
                 Upload::Missing => stats.skipped_assets += 1,
                 Upload::Done => {
-                    self.inner.remote.push(vec![op]).await?;
+                    self.push_ops(vec![op]).await?;
                     stats.pushed += 1;
                 }
             }
@@ -349,41 +545,54 @@ impl SyncClient {
         Ok(())
     }
 
-    async fn pull_all(&self, cur: &mut Cursors, server_id: &str) -> Result<(u64, bool)> {
+    async fn pull_all(
+        &self,
+        cur: &mut Cursors,
+        server_id: &str,
+        stats: &mut Cycle,
+    ) -> Result<(u64, bool)> {
         let limit = self.inner.cfg.batch_size;
         let me = self.with_graph(|g| Ok(g.actor().to_string())).await?;
         let mut applied_total = 0;
         let mut got_assets = false;
         loop {
-            let resp = self
-                .inner
-                .remote
-                .pull(cur.pull_cursor, limit, Some(&me))
-                .await?;
+            let resp = self.pull_ops(cur.pull_cursor, limit, &me).await?;
             if resp.server_id != server_id {
                 return Err(Error::Protocol("server graph changed mid-sync".into()));
             }
             let next = resp.next_cursor.max(cur.pull_cursor);
             let me2 = me.clone();
-            let (applied, assets, quarantined) = self
+            let (applied, assets, quarantined, forged) = self
                 .with_graph(move |g| {
-                    let (mut applied, mut assets, mut quarantined) = (0u64, false, 0u64);
+                    let (mut applied, mut assets) = (0u64, false);
+                    let (mut quarantined, mut forged) = (0u64, 0u64);
                     for rec in resp.ops {
                         // Defence in depth: never re-apply our own ops.
                         if hlc_actor(&rec.hlc) == Some(me2.as_str()) {
                             continue;
                         }
-                        match g.apply_remote(&rec.hlc, &rec.op) {
+                        let op = match rec.op {
+                            Ok(op) => op,
+                            Err(data) => {
+                                warn!(seq = rec.seq, hlc = %rec.hlc, "quarantined an op that is not authentic");
+                                let reason = "not authentic";
+                                state::quarantine(g, rec.seq, &rec.hlc, &data, reason)?;
+                                quarantined += 1;
+                                forged += 1;
+                                continue;
+                            }
+                        };
+                        match g.apply_remote(&rec.hlc, &op) {
                             Ok(true) => {
                                 applied += 1;
-                                assets |= matches!(rec.op, Op::PutAsset { .. });
+                                assets |= matches!(op, Op::PutAsset { .. });
                             }
                             Ok(false) => {}
                             // An op that can never apply must not wedge the pull forever:
                             // park it and move on. Storage errors stay fatal (retried).
                             Err(e) if is_poison(&e) => {
                                 warn!(seq = rec.seq, hlc = %rec.hlc, error = %e, "quarantined remote op");
-                                let payload = serde_json::to_string(&rec.op)
+                                let payload = serde_json::to_string(&op)
                                     .map_err(synapse_core::Error::from)?;
                                 state::quarantine(g, rec.seq, &rec.hlc, &payload, &e.to_string())?;
                                 quarantined += 1;
@@ -392,12 +601,13 @@ impl SyncClient {
                         }
                     }
                     state::save_pulled(g, next)?;
-                    Ok((applied, assets, quarantined))
+                    Ok((applied, assets, quarantined, forged))
                 })
                 .await?;
             self.inner
                 .quarantined
                 .fetch_add(quarantined, Ordering::SeqCst);
+            stats.forged += forged;
             // Published per batch, so the UI hears of it even if the cycle fails later.
             if applied > 0 {
                 self.inner
@@ -423,8 +633,21 @@ impl SyncClient {
             warn!(%hash, "asset registered but its blob is missing locally; not pushing it");
             return Ok(Upload::Missing);
         }
-        match self.inner.remote.upload_blob(hash, &path).await {
-            Ok(()) => Ok(Upload::Done),
+        let uploaded = match &self.inner.cfg.encryption {
+            None => self
+                .inner
+                .remote
+                .upload_blob(hash, &path)
+                .await
+                .map(|()| true),
+            Some(key) => self.upload_encrypted(key, hash, path).await,
+        };
+        match uploaded {
+            Ok(true) => Ok(Upload::Done),
+            Ok(false) => {
+                warn!(%hash, "the stored file does not match its hash; not pushing it");
+                Ok(Upload::Missing)
+            }
             Err(e) => match e.blob_refused() {
                 Some(reason) => {
                     warn!(%hash, %reason, "the server refused a blob");
@@ -433,6 +656,49 @@ impl SyncClient {
                 None => Err(e),
             },
         }
+    }
+
+    /// Uploads the blob encrypted. `false` if the local file is damaged.
+    async fn upload_encrypted(&self, key: &GraphKey, hash: &str, path: PathBuf) -> Result<bool> {
+        let remote = &self.inner.remote;
+        let id = key.blob_id(hash);
+        if remote.blob_upload_offset(&id).await?.is_none() {
+            return Ok(true);
+        }
+        // Through a temporary file: the server checks the hash of what it receives, and an
+        // interrupted upload resumes at any byte. Encrypting again gives the same file.
+        let enc = self.temp_blob(format!("sync-{id}.enc")).await?;
+        let (key, hash, dest) = (key.clone(), hash.to_string(), enc.clone());
+        let digest = blocking(move || key.encrypt_blob(&hash, &path, &dest)).await?;
+        let Some(digest) = digest else {
+            return Ok(false);
+        };
+        let sent = remote.upload_encrypted_blob(&id, &enc, &digest).await;
+        let _ = tokio::fs::remove_file(&enc).await;
+        sent.map(|()| true)
+    }
+
+    /// A path for temporary files, on the same filesystem as the blobs.
+    async fn temp_blob(&self, name: String) -> Result<PathBuf> {
+        self.with_graph(move |g| Ok(g.dir().join("blobs").join("tmp").join(name)))
+            .await
+    }
+
+    /// Downloads and decrypts a blob. A damaged one is dropped, to start again.
+    async fn download_encrypted(&self, key: &GraphKey, hash: &str, dest: &Path) -> Result<()> {
+        let id = key.blob_id(hash);
+        let part = self.temp_blob(format!("sync-{id}.part")).await?;
+        let plain = self.temp_blob(format!("sync-{id}.dec")).await?;
+        self.inner.remote.fetch_blob(&id, &part).await?;
+        let (key, hash, src, out) = (key.clone(), hash.to_string(), part.clone(), plain.clone());
+        let opened = blocking(move || key.decrypt_blob(&hash, &src, &out)).await;
+        let _ = tokio::fs::remove_file(&part).await;
+        opened?;
+        if let Some(dir) = dest.parent() {
+            tokio::fs::create_dir_all(dir).await?;
+        }
+        tokio::fs::rename(&plain, dest).await?;
+        Ok(())
     }
 
     /// Downloads blob `hash` if it is not stored locally yet (resumes partial downloads).
@@ -457,7 +723,11 @@ impl SyncClient {
         }
         let mut last = None;
         for _ in 0..2 {
-            match self.inner.remote.download_blob(hash, &part, &dest).await {
+            let done = match &self.inner.cfg.encryption {
+                None => self.inner.remote.download_blob(hash, &part, &dest).await,
+                Some(key) => self.download_encrypted(key, hash, &dest).await,
+            };
+            match done {
                 Ok(()) => return Ok(()),
                 Err(e @ Error::Protocol(_)) => last = Some(e), // retry from scratch
                 Err(e) => return Err(e),

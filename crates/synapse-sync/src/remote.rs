@@ -1,6 +1,7 @@
 //! HTTP transport to a Synapse server. Usable on its own as a thin client (read API, no local
 //! replica) and as the transport of [`crate::SyncClient`].
 
+use crate::encryption::Keyset;
 use crate::error::{Error, Result};
 use crate::protocol::*;
 use futures_util::StreamExt;
@@ -186,6 +187,60 @@ impl Remote {
         Self::check(rb.send().await?).await
     }
 
+    // -------------------------------------------------------- encrypted graphs
+
+    /// The encrypted graph on the server; `None` if there is no graph with this id. An error
+    /// if it is there unencrypted, or the server is too old.
+    pub async fn encrypted_info(&self) -> Result<Option<EncryptedInfo>> {
+        match Self::json(self.json_req(Method::GET, "/encrypted")).await {
+            Ok(info) => Ok(Some(info)),
+            Err(Error::Status {
+                status: 404,
+                message,
+            }) => {
+                if message == "graph not found" {
+                    Ok(None)
+                } else {
+                    Err(Error::Encryption(
+                        "this server does not support encrypted graphs: update it".into(),
+                    ))
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Creates the encrypted graph unless it exists; returns what the server has.
+    pub async fn create_encrypted(&self, keyset: Keyset) -> Result<EncryptedInfo> {
+        let rb = self.json_req(Method::PUT, "/encrypted");
+        Self::json(rb.json(&CreateEncrypted { keyset })).await
+    }
+
+    pub async fn replace_keyset(&self, revision: i64, keyset: Keyset) -> Result<EncryptedInfo> {
+        let rb = self.json_req(Method::PUT, "/encrypted/keyset");
+        Self::json(rb.json(&ReplaceKeyset { revision, keyset })).await
+    }
+
+    pub async fn push_sealed(&self, ops: Vec<SealedOp>) -> Result<PushResponse> {
+        let rb = self.json_req(Method::POST, "/encrypted/ops");
+        Self::json(rb.json(&PushSealed { ops })).await
+    }
+
+    pub async fn pull_sealed(
+        &self,
+        since: i64,
+        limit: u32,
+        exclude_actor: &str,
+    ) -> Result<PullSealed> {
+        let query = [
+            ("since", since.to_string()),
+            ("limit", limit.to_string()),
+            ("exclude_actor", exclude_actor.to_string()),
+        ];
+        let rb = self.json_req(Method::GET, "/encrypted/ops");
+        Self::json(rb.query(&query)).await
+    }
+
     // ----------------------------------------------------------------- blobs
 
     /// `Ok(None)` if the server has the blob; otherwise how many bytes of a partial upload it
@@ -217,6 +272,21 @@ impl Remote {
     /// Uploads the file at `path` (whose blake3 is `hash`), skipping it if the server already
     /// has it and resuming a partial upload. See [`Error::blob_refused`]. The file is streamed, never loaded in memory.
     pub async fn upload_blob(&self, hash: &str, path: &Path) -> Result<()> {
+        self.upload_file(hash, path, None).await
+    }
+
+    /// Like [`Remote::upload_blob`], for the encrypted file of blob `id`, whose blake3 is
+    /// `digest`.
+    pub(crate) async fn upload_encrypted_blob(
+        &self,
+        id: &str,
+        path: &Path,
+        digest: &str,
+    ) -> Result<()> {
+        self.upload_file(id, path, Some(digest)).await
+    }
+
+    async fn upload_file(&self, hash: &str, path: &Path, digest: Option<&str>) -> Result<()> {
         let size = tokio::fs::metadata(path).await?.len();
         // Each round resumes from what the server holds; a 202 (body ended short) or a 409
         // (stale offset) just means "ask again". Success is only a HEAD that finds the blob.
@@ -242,8 +312,11 @@ impl Remote {
                 file,
                 256 * 1024,
             ));
-            let resp = self
-                .req(Method::PUT, &format!("/blobs/{hash}"))
+            let mut rb = self.req(Method::PUT, &format!("/blobs/{hash}"));
+            if let Some(digest) = digest {
+                rb = rb.header(HEADER_UPLOAD_DIGEST, digest);
+            }
+            let resp = rb
                 .header(HEADER_UPLOAD_OFFSET, offset)
                 .header(HEADER_UPLOAD_LENGTH, size)
                 .header(header::CONTENT_LENGTH, size - offset)
@@ -262,10 +335,26 @@ impl Remote {
     /// Downloads blob `hash` into `dest`, streaming through `part` (resumed if it exists), and
     /// verifies the hash. `part` and `dest` must be on the same filesystem.
     pub async fn download_blob(&self, hash: &str, part: &Path, dest: &Path) -> Result<()> {
-        if let Some(dir) = part.parent() {
+        if let Some(dir) = dest.parent() {
             tokio::fs::create_dir_all(dir).await?;
         }
-        if let Some(dir) = dest.parent() {
+        self.fetch_blob(hash, part).await?;
+        let part_owned = part.to_path_buf();
+        let actual = blocking(move || hash_file(&part_owned)).await?;
+        if actual != hash {
+            let _ = tokio::fs::remove_file(part).await;
+            return Err(Error::Protocol(format!(
+                "blob {hash}: downloaded content hashes to {actual}"
+            )));
+        }
+        tokio::fs::rename(part, dest).await?;
+        Ok(())
+    }
+
+    /// Downloads what the server stores as blob `hash` into `part` (resumed if it exists),
+    /// without checking it.
+    pub(crate) async fn fetch_blob(&self, hash: &str, part: &Path) -> Result<()> {
+        if let Some(dir) = part.parent() {
             tokio::fs::create_dir_all(dir).await?;
         }
         let have = match tokio::fs::metadata(part).await {
@@ -297,18 +386,6 @@ impl Remote {
             out.write_all(&chunk?).await?;
         }
         out.flush().await?;
-        drop(out);
-        let part_owned = part.to_path_buf();
-        let actual = tokio::task::spawn_blocking(move || hash_file(&part_owned))
-            .await
-            .map_err(|e| Error::Task(e.to_string()))??;
-        if actual != hash {
-            let _ = tokio::fs::remove_file(part).await;
-            return Err(Error::Protocol(format!(
-                "blob {hash}: downloaded content hashes to {actual}"
-            )));
-        }
-        tokio::fs::rename(part, dest).await?;
         Ok(())
     }
 
@@ -373,6 +450,15 @@ impl Remote {
         }
         Ok(Some(Self::check(resp).await?.json().await?))
     }
+}
+
+/// Runs slow or disk-bound work off the async threads.
+pub(crate) async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| Error::Task(e.to_string()))?
 }
 
 pub(crate) fn hash_file(path: &Path) -> Result<String> {

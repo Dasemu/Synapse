@@ -71,6 +71,9 @@ pub struct Cursors {
     pub pushed_seq: i64,
     /// Highest server op seq already pulled.
     pub pull_cursor: i64,
+    /// Local ops up to this seq are pushed whoever made them (encrypted graphs only, see
+    /// [`load_encrypted`]).
+    pub seed_until: i64,
 }
 
 pub(crate) fn init(conn: &Connection) -> rusqlite::Result<()> {
@@ -174,20 +177,89 @@ pub(crate) fn load(g: &Graph, remote_key: &str, server_id: &str) -> rusqlite::Re
     let same = get(c, "remote_key")?.as_deref() == Some(remote_key)
         && get(c, "server_id")?.as_deref() == Some(server_id);
     if !same {
-        set(c, "remote_key", remote_key)?;
-        set(c, "server_id", server_id)?;
-        set(c, "pushed_seq", "0")?;
-        set(c, "pull_cursor", "0")?;
-        // The whole log is pushed again, refused assets included.
-        c.execute("DELETE FROM sync_refused_assets", [])?;
-        return Ok(Cursors::default());
+        return restart(g, remote_key, server_id, 0);
     }
+    read_cursors(c)
+}
+
+/// Like [`load`], for an encrypted graph. Differences:
+/// - a restart also pushes the ops of other devices known here: the graph may be replacing an
+///   unencrypted one whose other writers never come back, and the server cannot fill the gaps.
+///   It drops the ops it already has;
+/// - it also restarts when the server lost ops that were already pulled (a restored backup).
+pub(crate) fn load_encrypted(
+    g: &Graph,
+    remote_key: &str,
+    server_id: &str,
+    last_seq: i64,
+) -> synapse_core::Result<Cursors> {
+    let c = g.conn();
+    init(c)?;
+    if get(c, "remote_key")?.as_deref() == Some(remote_key)
+        && get(c, "server_id")?.as_deref() == Some(server_id)
+    {
+        let cur = read_cursors(c)?;
+        if cur.pull_cursor <= last_seq {
+            return Ok(cur);
+        }
+        tracing::warn!(
+            last_seq,
+            seen = cur.pull_cursor,
+            "the server went back in time: syncing the encrypted graph from the start"
+        );
+    }
+    Ok(restart(g, remote_key, server_id, g.last_seq()?)?)
+}
+
+fn restart(
+    g: &Graph,
+    remote_key: &str,
+    server_id: &str,
+    seed_until: i64,
+) -> rusqlite::Result<Cursors> {
+    let c = g.conn();
+    // The cursors go first: if this is interrupted, the next cycle restarts again.
+    set(c, "server_id", "")?;
+    set(c, "pushed_seq", "0")?;
+    set(c, "pull_cursor", "0")?;
+    set(c, "seed_until", &seed_until.to_string())?;
+    // The whole log is pushed again, refused assets included.
+    c.execute("DELETE FROM sync_refused_assets", [])?;
+    set(c, "remote_key", remote_key)?;
+    set(c, "server_id", server_id)?;
+    Ok(Cursors {
+        seed_until,
+        ..Cursors::default()
+    })
+}
+
+fn read_cursors(c: &Connection) -> rusqlite::Result<Cursors> {
     let num =
         |k| -> rusqlite::Result<i64> { Ok(get(c, k)?.and_then(|v| v.parse().ok()).unwrap_or(0)) };
     Ok(Cursors {
         pushed_seq: num("pushed_seq")?,
         pull_cursor: num("pull_cursor")?,
+        seed_until: num("seed_until")?,
     })
+}
+
+fn encrypted_marker(graph_id: &str) -> String {
+    format!("encrypted:{graph_id}")
+}
+
+/// Remembers for good that this graph id is encrypted, whatever a server says later.
+pub(crate) fn mark_encrypted(g: &Graph, graph_id: &str, key_id: &str) -> rusqlite::Result<()> {
+    init(g.conn())?;
+    let marker = encrypted_marker(graph_id);
+    if get(g.conn(), &marker)?.as_deref() == Some(key_id) {
+        return Ok(());
+    }
+    set(g.conn(), &marker, key_id)
+}
+
+pub(crate) fn is_marked_encrypted(g: &Graph, graph_id: &str) -> rusqlite::Result<bool> {
+    init(g.conn())?;
+    Ok(get(g.conn(), &encrypted_marker(graph_id))?.is_some())
 }
 
 pub(crate) fn save_pushed(g: &Graph, seq: i64) -> rusqlite::Result<()> {
@@ -198,13 +270,13 @@ pub(crate) fn save_pulled(g: &Graph, cursor: i64) -> rusqlite::Result<()> {
     set(g.conn(), "pull_cursor", &cursor.to_string())
 }
 
-/// Number of local-origin ops after `pushed_seq`.
-pub(crate) fn pending(g: &Graph, pushed_seq: i64) -> rusqlite::Result<u64> {
+/// Number of ops to push after `pushed_seq`: those made here and those up to `seed_until`.
+pub(crate) fn pending(g: &Graph, pushed_seq: i64, seed_until: i64) -> rusqlite::Result<u64> {
     let pattern = format!("%-{}", g.actor());
     g.conn()
         .query_row(
-            "SELECT count(*) FROM ops WHERE seq > ?1 AND hlc LIKE ?2",
-            params![pushed_seq, pattern],
+            "SELECT count(*) FROM ops WHERE seq > ?1 AND (hlc LIKE ?2 OR seq <= ?3)",
+            params![pushed_seq, pattern, seed_until],
             |r| r.get::<_, i64>(0),
         )
         .map(|n| n as u64)
@@ -213,8 +285,6 @@ pub(crate) fn pending(g: &Graph, pushed_seq: i64) -> rusqlite::Result<u64> {
 /// Pending count using the persisted cursor (works before the first successful sync too).
 pub(crate) fn pending_now(g: &Graph) -> rusqlite::Result<u64> {
     init(g.conn())?;
-    let pushed = get(g.conn(), "pushed_seq")?
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    pending(g, pushed)
+    let cur = read_cursors(g.conn())?;
+    pending(g, cur.pushed_seq, cur.seed_until)
 }

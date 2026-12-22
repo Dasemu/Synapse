@@ -16,7 +16,7 @@ use std::sync::Arc;
 use synapse_core::store::journal_id;
 use synapse_sync::protocol::*;
 
-const MAX_PUSH_OPS: usize = 5000;
+pub const MAX_PUSH_OPS: usize = 5000;
 const MAX_PULL_LIMIT: u32 = 2000;
 
 /// What a request does to a graph.
@@ -140,9 +140,20 @@ pub async fn push_ops(
 #[derive(Deserialize)]
 pub struct PullQuery {
     #[serde(default)]
-    since: i64,
+    pub since: i64,
     limit: Option<u32>,
     exclude_actor: Option<String>,
+}
+
+impl PullQuery {
+    pub fn limit(&self) -> u32 {
+        self.limit.unwrap_or(500).clamp(1, MAX_PULL_LIMIT)
+    }
+    /// Whether the client asked for ops with this HLC.
+    pub fn wants(&self, hlc: &str) -> bool {
+        let excluded = self.exclude_actor.as_deref();
+        excluded.is_none_or(|a| hlc_actor(hlc) != Some(a))
+    }
 }
 
 pub async fn pull_ops(
@@ -152,21 +163,14 @@ pub async fn pull_ops(
     Query(q): Query<PullQuery>,
 ) -> ApiResult<Json<PullResponse>> {
     let h = graph_for(&s, &who, &id, Access::Read).await?;
-    let limit = q.limit.unwrap_or(500).clamp(1, MAX_PULL_LIMIT);
+    let limit = q.limit();
     let server_id = h.server_id.clone();
     let resp = h
         .run(move |g| {
             let recs = g.ops_since(q.since, limit)?;
             let scanned = recs.len() as u32;
             let next_cursor = recs.last().map_or(q.since, |r| r.seq);
-            let ops = recs
-                .into_iter()
-                .filter(|r| {
-                    q.exclude_actor
-                        .as_deref()
-                        .is_none_or(|a| hlc_actor(&r.hlc) != Some(a))
-                })
-                .collect();
+            let ops = recs.into_iter().filter(|r| q.wants(&r.hlc)).collect();
             let last_seq = g.last_seq()?;
             Ok(PullResponse {
                 server_id,
