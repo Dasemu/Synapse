@@ -13,6 +13,7 @@ import '../widgets/tags.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
 import 'convert_dialog.dart';
 import 'graph_view.dart';
+import 'history_dialogs.dart';
 import 'hub_screen.dart';
 import 'journals_view.dart';
 
@@ -779,6 +780,7 @@ class PageMenu extends StatelessWidget {
       'hub' => _toHub(context),
       'note' => _toNote(context),
       'delete' => _delete(context),
+      'history' => showPageHistory(context, page.title),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
@@ -787,6 +789,8 @@ class PageMenu extends StatelessWidget {
       if (page.isHub)
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
       const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
+      if (AppScope.read(context).history.backend != null)
+        const PopupMenuItem(value: 'history', child: Text('Page history')),
       const PopupMenuDivider(),
       PopupMenuItem(
         key: const ValueKey('page-delete'),

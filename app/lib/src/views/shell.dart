@@ -53,6 +53,15 @@ class _ShellState extends State<Shell> {
         );
       });
     }
+    final notice = app.notice;
+    if (notice != null) {
+      app.notice = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notice)));
+      });
+    }
     final actions = <AppAction, VoidCallback>{
       AppAction.quickSwitcher: () => showQuickSwitcher(context),
       AppAction.journals: () => app.go(const JournalsRoute()),

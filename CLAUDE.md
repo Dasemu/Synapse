@@ -83,3 +83,5 @@ fix/*  ─┴─► development ──(release PR)──► main
 ## Gotchas
 - Logseq graphs mix `.md` and `.org`; the importer only parses Markdown fully and keeps org
   files as raw blocks.
+- `synapse_history::History` is not `Send` (gix without `parallel`): the FFI opens one per call
+  instead of keeping it in an opaque service.
