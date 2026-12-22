@@ -22,7 +22,7 @@ pub fn journal_id(date: NaiveDate) -> PageId {
 }
 
 const PAGE_COLS: &str = "id, title, journal_date, origin_journal, properties, created_at, updated_at, kind, description, hubs, tags, types";
-const BLOCK_COLS: &str =
+pub(crate) const BLOCK_COLS: &str =
     "id, page_id, parent_id, position, content, properties, collapsed, created_at, updated_at";
 
 pub struct Graph {
@@ -1546,7 +1546,7 @@ fn page_row(r: &Row) -> rusqlite::Result<Page> {
     })
 }
 
-fn block_row(r: &Row) -> rusqlite::Result<Block> {
+pub(crate) fn block_row(r: &Row) -> rusqlite::Result<Block> {
     let id = |s: String| Uuid::parse_str(&s).unwrap_or_default();
     Ok(Block {
         id: id(r.get(0)?),
