@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
+import '../widgets/template_menu.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
 import 'convert_dialog.dart';
 import 'graph_view.dart';
@@ -779,9 +780,13 @@ class PageMenu extends StatelessWidget {
       'hub' => _toHub(context),
       'note' => _toNote(context),
       'delete' => _delete(context),
+      'undo' => AppScope.read(context).undo.undo(),
+      'redo' => AppScope.read(context).undo.redo(),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
+      ...undoMenuItems(AppScope.read(context)),
+      if (!page.isHub) TemplateMenuItem(page: page),
       if (!page.isHub)
         const PopupMenuItem(value: 'hub', child: Text('Convert to hub…')),
       if (page.isHub)

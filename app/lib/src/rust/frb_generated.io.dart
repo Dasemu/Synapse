@@ -3,10 +3,13 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/annotations.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
 import 'api/layout.dart';
 import 'api/search_service.dart';
+import 'api/templates.dart';
+import 'api/undo.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -112,6 +115,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  ImageRegion dco_decode_box_autoadd_image_region(dynamic raw);
+
+  @protected
   PageData dco_decode_box_autoadd_page_data(dynamic raw);
 
   @protected
@@ -125,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
 
   @protected
   GraphData dco_decode_graph_data(dynamic raw);
@@ -146,6 +155,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  ImageAnnotation dco_decode_image_annotation(dynamic raw);
+
+  @protected
+  ImageRegion dco_decode_image_region(dynamic raw);
 
   @protected
   LayoutFrame dco_decode_layout_frame(dynamic raw);
@@ -173,6 +188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HubDto> dco_decode_list_hub_dto(dynamic raw);
+
+  @protected
+  List<ImageAnnotation> dco_decode_list_image_annotation(dynamic raw);
 
   @protected
   List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw);
@@ -218,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TagDto> dco_decode_list_tag_dto(dynamic raw);
+
+  @protected
+  List<TemplateDto> dco_decode_list_template_dto(dynamic raw);
 
   @protected
   List<TimelineDayDto> dco_decode_list_timeline_day_dto(dynamic raw);
@@ -277,6 +298,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TagDto dco_decode_tag_dto(dynamic raw);
 
   @protected
+  TemplateDto dco_decode_template_dto(dynamic raw);
+
+  @protected
+  TemplateSource dco_decode_template_source(dynamic raw);
+
+  @protected
   TimelineDayDto dco_decode_timeline_day_dto(dynamic raw);
 
   @protected
@@ -293,6 +320,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_u_8(dynamic raw);
+
+  @protected
+  UndoAvailable dco_decode_undo_available(dynamic raw);
+
+  @protected
+  UndoReport dco_decode_undo_report(dynamic raw);
+
+  @protected
+  UndoStatus dco_decode_undo_status(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -378,6 +414,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ImageRegion sse_decode_box_autoadd_image_region(SseDeserializer deserializer);
+
+  @protected
   PageData sse_decode_box_autoadd_page_data(SseDeserializer deserializer);
 
   @protected
@@ -391,6 +430,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   GraphData sse_decode_graph_data(SseDeserializer deserializer);
@@ -412,6 +454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  ImageAnnotation sse_decode_image_annotation(SseDeserializer deserializer);
+
+  @protected
+  ImageRegion sse_decode_image_region(SseDeserializer deserializer);
 
   @protected
   LayoutFrame sse_decode_layout_frame(SseDeserializer deserializer);
@@ -441,6 +489,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HubDto> sse_decode_list_hub_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ImageAnnotation> sse_decode_list_image_annotation(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<LegacyCandidate> sse_decode_list_legacy_candidate(
@@ -492,6 +545,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TagDto> sse_decode_list_tag_dto(SseDeserializer deserializer);
+
+  @protected
+  List<TemplateDto> sse_decode_list_template_dto(SseDeserializer deserializer);
 
   @protected
   List<TimelineDayDto> sse_decode_list_timeline_day_dto(
@@ -559,6 +615,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TagDto sse_decode_tag_dto(SseDeserializer deserializer);
 
   @protected
+  TemplateDto sse_decode_template_dto(SseDeserializer deserializer);
+
+  @protected
+  TemplateSource sse_decode_template_source(SseDeserializer deserializer);
+
+  @protected
   TimelineDayDto sse_decode_timeline_day_dto(SseDeserializer deserializer);
 
   @protected
@@ -575,6 +637,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
+
+  @protected
+  UndoAvailable sse_decode_undo_available(SseDeserializer deserializer);
+
+  @protected
+  UndoReport sse_decode_undo_report(SseDeserializer deserializer);
+
+  @protected
+  UndoStatus sse_decode_undo_status(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
@@ -672,6 +743,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_image_region(
+    ImageRegion self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_page_data(
     PageData self,
     SseSerializer serializer,
@@ -688,6 +765,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_graph_data(GraphData self, SseSerializer serializer);
@@ -709,6 +789,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_image_annotation(
+    ImageAnnotation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_image_region(ImageRegion self, SseSerializer serializer);
 
   @protected
   void sse_encode_layout_frame(LayoutFrame self, SseSerializer serializer);
@@ -745,6 +834,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_hub_dto(List<HubDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_image_annotation(
+    List<ImageAnnotation> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_legacy_candidate(
@@ -825,6 +920,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_tag_dto(List<TagDto> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_template_dto(
+    List<TemplateDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_timeline_day_dto(
     List<TimelineDayDto> self,
     SseSerializer serializer,
@@ -900,6 +1001,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_tag_dto(TagDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_template_dto(TemplateDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_template_source(
+    TemplateSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_timeline_day_dto(
     TimelineDayDto self,
     SseSerializer serializer,
@@ -919,6 +1029,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_undo_available(UndoAvailable self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_undo_report(UndoReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_undo_status(UndoStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);

@@ -3,6 +3,7 @@
 - [plan.md](plan.md): product scope and roadmap.
 - [architecture.md](architecture.md): crates, data model, storage and sync design.
 - [app.md](app.md): Flutter app and FFI: build/run per platform, editor behaviour.
+- [editing.md](editing.md): undo and redo, templates, notes on image regions.
 - [import.md](import.md): Logseq importer (import source).
 - [search.md](search.md): full-text, vector and hybrid search, auto-link suggestions.
 - [ai.md](ai.md): AI providers, keys, graph features.

@@ -92,6 +92,7 @@ const slashCommands = [
   SlashCommand('h2', 'Heading 2', '## |', keywords: 'title'),
   SlashCommand('h3', 'Heading 3', '### |', keywords: 'title'),
   SlashCommand('todo', 'Task', 'TODO |', keywords: 'task checkbox'),
+  SlashCommand('template', 'Insert a template', '', keywords: 'snippet copy'),
   SlashCommand('quote', 'Quote', '> |', keywords: 'blockquote'),
   SlashCommand('divider', 'Divider', '---', keywords: 'rule line hr'),
   SlashCommand(

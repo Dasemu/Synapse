@@ -20,6 +20,7 @@ import 'review_controller.dart';
 import 'search_controller.dart';
 import 'settings.dart';
 import 'sync_controller.dart';
+import 'undo_controller.dart';
 import 'write_queue.dart';
 
 sealed class AppRoute {
@@ -268,6 +269,7 @@ class AppState extends ChangeNotifier {
        secrets = secrets ?? MemorySecretStore(),
        _settings = settings ?? MemorySettings() {
     this.queue.onError = _writeFailed;
+    undo; // hooks into the queue before the first write
     final saved = _settings.load();
     final custom = saved['customThemes'];
     if (custom is List) {
@@ -317,6 +319,7 @@ class AppState extends ChangeNotifier {
   late final calendar = CalendarController(this);
   late final importer = ImporterController(this);
   late final review = ReviewController(this);
+  late final undo = UndoController(this);
 
   late final List<AppService> services = [
     history,
@@ -326,6 +329,7 @@ class AppState extends ChangeNotifier {
     calendar,
     importer,
     review,
+    undo,
   ];
 
   /// Installed modules, their views, macros and effects.
@@ -526,6 +530,14 @@ class AppState extends ChangeNotifier {
 
   /// Last write error, shown once by the shell.
   String? writeError;
+
+  /// A message shown once by the shell.
+  String? notice;
+
+  void notify(String message) {
+    notice = message;
+    notifyListeners();
+  }
 
   AppTab get tab => _tabs[_active];
   List<AppTab> get tabs => List.unmodifiable(_tabs);

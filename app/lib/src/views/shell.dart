@@ -53,6 +53,15 @@ class _ShellState extends State<Shell> {
         );
       });
     }
+    final notice = app.notice;
+    if (notice != null) {
+      app.notice = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notice)));
+      });
+    }
     final actions = <AppAction, VoidCallback>{
       AppAction.quickSwitcher: () => showQuickSwitcher(context),
       AppAction.journals: () => app.go(const JournalsRoute()),
@@ -81,6 +90,7 @@ class _ShellState extends State<Shell> {
         },
         child: Focus(
           autofocus: true,
+          onKeyEvent: (_, e) => app.undo.onKey(e),
           child: LayoutBuilder(
             builder: (context, box) {
               final narrow = box.maxWidth < 760;
@@ -418,6 +428,61 @@ class _Sidebar extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+            if (app.undo.backend != null) _UndoBar(onUsed: onNavigate),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Undo and redo buttons (the only way in on phones).
+class _UndoBar extends StatelessWidget {
+  const _UndoBar({required this.onUsed});
+  final VoidCallback onUsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final colors = context.colors;
+    Widget button(
+      AppAction a,
+      IconData icon,
+      bool enabled,
+      Future<void> Function() run,
+    ) => Tooltip(
+      message: '${a.label} (${app.keymap.of(a).label})',
+      child: TextButton.icon(
+        key: ValueKey('${a.name}-button'),
+        style: TextButton.styleFrom(foregroundColor: colors.muted),
+        onPressed: enabled
+            ? () {
+                run().ignore();
+                onUsed();
+              }
+            : null,
+        icon: Icon(icon, size: 16),
+        label: Text(a.label),
+      ),
+    );
+    return ListenableBuilder(
+      listenable: app.undo,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Row(
+          children: [
+            button(
+              AppAction.undo,
+              Icons.undo_rounded,
+              app.undo.canUndo,
+              app.undo.undo,
+            ),
+            button(
+              AppAction.redo,
+              Icons.redo_rounded,
+              app.undo.canRedo,
+              app.undo.redo,
             ),
           ],
         ),
