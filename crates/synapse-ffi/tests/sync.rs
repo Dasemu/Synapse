@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 use synapse_ffi::api::dto::{Place, PlaceKind};
 use synapse_ffi::api::graph::SynapseGraph;
+use synapse_ffi::api::history::HistoryService;
 use synapse_ffi::api::sync::{SyncPhase, SyncService};
 use synapse_server::{Config, RunningServer};
 
@@ -249,5 +250,80 @@ fn an_encrypted_graph_is_created_joined_and_never_synced_in_the_clear() {
     open(true).unwrap();
     assert_eq!(a.sync.encrypted_graph().unwrap(), None);
     a.sync.sync_now().unwrap();
+    server.shutdown();
+}
+
+/// Restoring from history and importing write through the op log like any edit: they reach the
+/// other devices, and the server only sees them encrypted.
+#[test]
+fn restores_and_imports_of_an_encrypted_graph_stay_encrypted() {
+    use synapse_import::{ImportOptions, import_logseq};
+    let (_rt, server, data) = server(Config::default());
+    let url = format!("http://{}", server.addr);
+    let at = || (url.clone(), "main".to_string(), TOKEN.to_string());
+    let (a, b) = (device(), device());
+    let (u, g, t) = at();
+    let key = a
+        .sync
+        .create_encrypted(u, g, t, "correct horse battery".into())
+        .unwrap();
+    for d in [&a, &b] {
+        let (u, g, t) = at();
+        d.sync.connect_encrypted(u, g, t, key.clone()).unwrap();
+    }
+
+    let block = a.block("Zanzibar", "hunter2-first");
+    let history = HistoryService::open(&a.graph).unwrap();
+    let first = history.snapshot().unwrap().unwrap();
+    a.graph
+        .update_block(block, "hunter2-second".into())
+        .unwrap();
+    a.sync.sync_now().unwrap();
+    history
+        .restore_page("Zanzibar".into(), first.id.clone())
+        .unwrap();
+
+    let logseq = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (
+            "pages/Imported.md",
+            "- hunter2-imported ![x](../assets/scan.txt)",
+        ),
+        ("assets/scan.txt", "hunter2-file"),
+        ("logseq/config.edn", "{}"),
+    ] {
+        let path = logseq.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let importer = synapse_core::Graph::open(a._dir.path()).unwrap();
+    let opts = ImportOptions::default();
+    let report = import_logseq(logseq.path(), &importer, &opts, |_| {}).unwrap();
+    assert_eq!((report.pages, report.assets), (1, 1));
+
+    a.sync.sync_now().unwrap();
+    b.sync.sync_now().unwrap();
+    assert_eq!(b.texts("Zanzibar"), ["hunter2-first"]);
+    assert_eq!(b.texts("Imported"), a.texts("Imported"));
+    assert!(b.texts("Imported")[0].contains("hunter2-imported"));
+
+    let mut dirs = vec![data.path().to_path_buf()];
+    let mut files = 0;
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            files += 1;
+            let bytes = std::fs::read(&path).unwrap();
+            for secret in ["hunter2", "Zanzibar", "Imported", "scan.txt"] {
+                let hit = bytes.windows(secret.len()).any(|w| w == secret.as_bytes());
+                assert!(!hit, "{secret} in {}", path.display());
+            }
+        }
+    }
+    assert!(files > 1);
     server.shutdown();
 }
