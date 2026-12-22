@@ -19,12 +19,19 @@ use synapse_sync::protocol::*;
 const MAX_PUSH_OPS: usize = 5000;
 const MAX_PULL_LIMIT: u32 = 2000;
 
-/// Resolves and authorises the graph of a request.
+/// What a request does to a graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Read,
+    Write,
+}
+
+/// Resolves and authorises the graph of a request. The only way handlers get a graph.
 pub async fn graph_for(
     state: &AppState,
     who: &Principal,
     id: &str,
-    create: bool,
+    access: Access,
 ) -> ApiResult<Arc<GraphHandle>> {
     if !who.can_access(id) {
         return Err(ApiError::new(
@@ -32,31 +39,40 @@ pub async fn graph_for(
             "no access to this graph",
         ));
     }
-    let h = if create {
-        Some(state.graphs.get_or_create(id).await?)
-    } else {
-        state.graphs.get(id).await?
-    };
-    h.ok_or_else(|| ApiError::not_found("graph not found"))
+    if access == Access::Write && !who.write {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "this token is read-only",
+        ));
+    }
+    state
+        .graphs
+        .get(id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("graph not found"))
 }
 
-fn info(h: &GraphHandle, last_seq: i64) -> Info {
+fn info(h: &GraphHandle, who: &Principal, last_seq: i64) -> Info {
     Info {
         protocol: PROTOCOL_VERSION,
         server_id: h.server_id.clone(),
         last_seq,
+        read_only: !who.write,
     }
 }
 
-/// `PUT /graphs/{id}`: create if missing (idempotent).
+/// `PUT /graphs/{id}`: create if missing (idempotent). Read-only tokens get an existing graph.
 pub async fn put_graph(
     State(s): State<AppState>,
     Extension(who): Extension<Principal>,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Info>> {
-    let h = graph_for(&s, &who, &id, true).await?;
+    if who.write && who.can_access(&id) {
+        s.graphs.create(&id).await?;
+    }
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let seq = h.run(|g| g.last_seq()).await?;
-    Ok(Json(info(&h, seq)))
+    Ok(Json(info(&h, &who, seq)))
 }
 
 pub async fn get_graph(
@@ -64,9 +80,9 @@ pub async fn get_graph(
     Extension(who): Extension<Principal>,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Info>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let seq = h.run(|g| g.last_seq()).await?;
-    Ok(Json(info(&h, seq)))
+    Ok(Json(info(&h, &who, seq)))
 }
 
 pub async fn push_ops(
@@ -81,7 +97,7 @@ pub async fn push_ops(
             format!("at most {MAX_PUSH_OPS} ops per push"),
         ));
     }
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Write).await?;
     let max_future_ms = s.max_clock_skew.as_millis() as i64;
     let (applied, last_seq, rejected) = h
         .run(move |g| {
@@ -135,7 +151,7 @@ pub async fn pull_ops(
     Path(id): Path<String>,
     Query(q): Query<PullQuery>,
 ) -> ApiResult<Json<PullResponse>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let limit = q.limit.unwrap_or(500).clamp(1, MAX_PULL_LIMIT);
     let server_id = h.server_id.clone();
     let resp = h
@@ -170,21 +186,27 @@ pub async fn events(
     Extension(who): Extension<Principal>,
     Path(id): Path<String>,
 ) -> ApiResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let mut rx = h.seq.subscribe();
     let cur = *rx.borrow_and_update();
-    let stream = stream::unfold((cur, rx, true), |(cur, mut rx, first)| async move {
+    let closing = s.closing.subscribe();
+    let first = (cur, rx, closing, true);
+    let stream = stream::unfold(first, |(cur, mut rx, mut closing, first)| async move {
         let seq = if first {
             cur
         } else {
-            rx.changed().await.ok()?;
+            tokio::select! {
+                changed = rx.changed() => changed.ok()?,
+                // An open stream would hold back the graceful shutdown.
+                _ = closing.wait_for(|c| *c) => return None,
+            }
             *rx.borrow_and_update()
         };
         let ev = Event::default()
             .event("seq")
             .json_data(SyncEvent { last_seq: seq })
             .expect("serialisable");
-        Some((Ok(ev), (seq, rx, false)))
+        Some((Ok(ev), (seq, rx, closing, false)))
     });
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
@@ -206,7 +228,7 @@ pub async fn list_pages(
     Path(id): Path<String>,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Vec<synapse_core::Page>>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let limit = q.limit.unwrap_or(100).clamp(1, 1000);
     Ok(Json(
         h.run(move |g| g.list_pages(q.journals, limit, q.offset))
@@ -237,7 +259,7 @@ pub async fn page_by_title(
     Path(id): Path<String>,
     Query(q): Query<TitleQuery>,
 ) -> ApiResult<Json<PageView>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     h.run(move |g| g.page_by_title(&q.title)?.map(|p| view(g, p)).transpose())
         .await?
         .map(Json)
@@ -249,7 +271,7 @@ pub async fn page_by_id(
     Extension(who): Extension<Principal>,
     Path((id, page)): Path<(String, uuid_str::Id)>,
 ) -> ApiResult<Json<PageView>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     h.run(move |g| g.get_page(page.0)?.map(|p| view(g, p)).transpose())
         .await?
         .map(Json)
@@ -261,7 +283,7 @@ pub async fn backlinks(
     Extension(who): Extension<Principal>,
     Path((id, page)): Path<(String, uuid_str::Id)>,
 ) -> ApiResult<Json<BacklinksView>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     let backlinks = h.run(move |g| g.backlinks(page.0)).await?;
     Ok(Json(BacklinksView { backlinks }))
 }
@@ -274,7 +296,7 @@ pub async fn journal(
     let date: NaiveDate = date
         .parse()
         .map_err(|_| ApiError::bad_request("date must be YYYY-MM-DD"))?;
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     // Look up by deterministic id: `Graph::journal` would create (and log) the page.
     h.run(move |g| {
         g.get_page(journal_id(date))?
@@ -298,7 +320,7 @@ pub async fn journals(
     Path(id): Path<String>,
     Query(q): Query<RangeQuery>,
 ) -> ApiResult<Json<Vec<synapse_core::Page>>> {
-    let h = graph_for(&s, &who, &id, false).await?;
+    let h = graph_for(&s, &who, &id, Access::Read).await?;
     Ok(Json(
         h.run(move |g| g.journals_between(q.from, q.to)).await?,
     ))
