@@ -11,6 +11,7 @@ use crate::history::History;
 use gix::ObjectId;
 use std::collections::HashSet;
 use std::io::Write;
+use std::time::Duration;
 
 #[derive(Clone)]
 pub struct PushAuth {
@@ -105,6 +106,9 @@ impl History {
         let target = format!("refs/heads/{branch}");
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
+            // A remote that stops answering must not hang the push for ever.
+            .timeout_connect(Some(Duration::from_secs(30)))
+            .timeout_global(Some(Duration::from_secs(10 * 60)))
             .build()
             .into();
 

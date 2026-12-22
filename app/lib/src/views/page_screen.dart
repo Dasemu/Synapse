@@ -5,14 +5,19 @@ import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/calendar_events.dart';
 import '../widgets/type_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
+import '../widgets/template_menu.dart';
+import '../widgets/unlinked_references.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
+import 'ai_dialogs.dart';
 import 'convert_dialog.dart';
 import 'graph_view.dart';
+import 'history_dialogs.dart';
 import 'hub_screen.dart';
 import 'journals_view.dart';
 
@@ -33,15 +38,21 @@ class _PageScreenState extends State<PageScreen> {
   PageStructure? _structure;
   Map<String, int> _hubSizes = const {};
   Object? _error;
+  late final ValueNotifier<int> _synced;
 
   @override
   void initState() {
     super.initState();
+    _synced = AppScope.read(context).calendar.graphChanged
+      ..addListener(_refresh);
     _load();
   }
 
+  void _refresh() => _outline?.refresh().ignore();
+
   @override
   void dispose() {
+    _synced.removeListener(_refresh);
     _outline?.dispose();
     super.dispose();
   }
@@ -79,18 +90,24 @@ class _PageScreenState extends State<PageScreen> {
       await app.queue.idle;
       if (view.page.journalDate == null) await _loadStructure();
       if (view.page.isHub) return;
-      final results = await Future.wait([
-        app.backend.backlinks(view.page.id),
-        app.backend.related(view.page.id),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _backlinks = results[0] as List<BacklinkGroup>;
-        _related = results[1] as List<RelatedDto>;
-      });
+      await _loadReferences();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  Future<void> _loadReferences() async {
+    final app = AppScope.read(context);
+    final id = _view!.page.id;
+    final results = await Future.wait([
+      app.backend.backlinks(id),
+      app.backend.related(id),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _backlinks = results[0] as List<BacklinkGroup>;
+      _related = results[1] as List<RelatedDto>;
+    });
   }
 
   /// Hub and namespace context of the page (not shown for journals).
@@ -155,6 +172,12 @@ class _PageScreenState extends State<PageScreen> {
                   OutlineSliver(controller: _outline!),
                   SliverToBoxAdapter(
                     child: _LinkedReferences(groups: _backlinks),
+                  ),
+                  SliverToBoxAdapter(
+                    child: UnlinkedReferences(
+                      pageId: view.page.id,
+                      onLinked: _loadReferences,
+                    ),
                   ),
                   if (open && !wide) ...[
                     SliverToBoxAdapter(child: RelatedPanel(related: _related)),
@@ -232,6 +255,8 @@ class _Header extends StatelessWidget {
                 JournalChain(view: view),
               ],
             ),
+            const SizedBox(height: 10),
+            CalendarDayEvents(day: journal),
           ] else ...[
             if (structure != null && structure!.nsPath.isNotEmpty) ...[
               Breadcrumb(path: structure!.nsPath),
@@ -779,14 +804,27 @@ class PageMenu extends StatelessWidget {
       'hub' => _toHub(context),
       'note' => _toNote(context),
       'delete' => _delete(context),
+      'undo' => AppScope.read(context).undo.undo(),
+      'redo' => AppScope.read(context).undo.redo(),
+      'ai' => suggestForPage(context, page.id),
+      'history' => showPageHistory(context, page.title),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
+      ...undoMenuItems(AppScope.read(context)),
+      if (!page.isHub) TemplateMenuItem(page: page),
       if (!page.isHub)
         const PopupMenuItem(value: 'hub', child: Text('Convert to hub…')),
       if (page.isHub)
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
       const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
+      if (AppScope.read(context).ai.backend != null)
+        const PopupMenuItem(
+          value: 'ai',
+          child: Text('Suggest links and tags…'),
+        ),
+      if (AppScope.read(context).history.backend != null)
+        const PopupMenuItem(value: 'history', child: Text('Page history')),
       const PopupMenuDivider(),
       PopupMenuItem(
         key: const ValueKey('page-delete'),

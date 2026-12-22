@@ -92,7 +92,11 @@ const slashCommands = [
   SlashCommand('h2', 'Heading 2', '## |', keywords: 'title'),
   SlashCommand('h3', 'Heading 3', '### |', keywords: 'title'),
   SlashCommand('todo', 'Task', 'TODO |', keywords: 'task checkbox'),
+  SlashCommand('template', 'Insert a template', '', keywords: 'snippet copy'),
   SlashCommand('quote', 'Quote', '> |', keywords: 'blockquote'),
+  SlashCommand('query', 'Query', '{{query |}}', keywords: 'search filter'),
+  SlashCommand('card', 'Flashcard', '| #card', keywords: 'review srs'),
+  SlashCommand('cloze', 'Cloze deletion', '{{cloze |}}', keywords: 'card'),
   SlashCommand('divider', 'Divider', '---', keywords: 'rule line hr'),
   SlashCommand(
     'today',
@@ -281,4 +285,72 @@ TextEditingValue? autoPair(TextEditingValue old, TextEditingValue now) {
     text: now.text.substring(0, c) + close + now.text.substring(c),
     selection: TextSelection.collapsed(offset: c),
   );
+}
+
+/// Pairs brackets while typing and lets the user type over the closing ones it added.
+///
+/// Replacing the text of a field overwrites whatever the platform text input has already typed
+/// but not reported yet. Desktop platforms insert a key only after the framework has declined
+/// it, so the keys reported through [keyDeclined] tell when the platform may be ahead: edits
+/// wait (type-over) or are skipped (pairing) until its updates have caught up.
+class BracketPairer {
+  /// Text of declined keys that the platform has not inserted yet, oldest first.
+  final _inFlight = <String>[];
+
+  /// Closing brackets added for the user and not typed over yet, and the text from them on.
+  String _close = '';
+  String _tail = '';
+
+  /// How many of [_close] the user has typed again.
+  int _typed = 0;
+
+  void keyDeclined(String character) => _inFlight.add(character);
+
+  /// The text was replaced by the app: tracks the closing brackets it left after the caret.
+  void replaced(TextEditingValue v, {bool paired = false}) {
+    final sel = v.selection;
+    _tail = paired && sel.isValid && sel.isCollapsed
+        ? v.text.substring(sel.baseOffset)
+        : '';
+    _close = _tail.startsWith(']]') || _tail.startsWith('))')
+        ? _tail.substring(0, 2)
+        : '';
+    _typed = 0;
+  }
+
+  /// The platform changed the text from `old` to `now`. Returns the value to use instead, if any.
+  TextEditingValue? changed(TextEditingValue old, TextEditingValue now) {
+    final caret = now.selection.isCollapsed ? now.selection.baseOffset : -1;
+    final before = caret < 0 ? '' : now.text.substring(0, caret);
+    // Not for deletions, which the framework handles itself.
+    if (now.text.length > old.text.length || !old.text.startsWith(before)) {
+      // Keys before the matching one never produced text (dead keys, input methods).
+      _inFlight.removeRange(0, _inFlight.indexWhere(before.endsWith) + 1);
+    }
+
+    if (!now.text.endsWith(_tail)) replaced(now);
+    final at = now.text.length - _tail.length;
+    if (_close.isNotEmpty &&
+        _typed < _close.length &&
+        now.text.length == old.text.length + 1 &&
+        caret == at &&
+        before.endsWith(_close[0])) {
+      _typed++;
+    }
+    if (_inFlight.isNotEmpty) return null;
+
+    if (_typed > 0 && caret >= 0 && caret <= at) {
+      final typed = _typed;
+      _close = _close.substring(typed);
+      _tail = _tail.substring(typed);
+      _typed = 0;
+      return now.copyWith(
+        text: now.text.replaceRange(at, at + typed, ''),
+        composing: TextRange.empty,
+      );
+    }
+    final paired = autoPair(old, now);
+    if (paired != null) replaced(paired, paired: true);
+    return paired;
+  }
 }

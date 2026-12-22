@@ -10,9 +10,13 @@ import '../state/keymap.dart';
 import '../state/outline_controller.dart';
 import '../state/outline_ops.dart';
 import '../theme/theme.dart';
+import '../views/query_block.dart';
 import 'completion.dart';
 import 'markdown.dart';
+import '../views/image_viewer.dart';
 import '../widgets/module_ui.dart';
+import '../widgets/template_picker.dart';
+import '../views/ai_menu.dart';
 
 const indentWidth = 24.0;
 const _gutter = 18.0;
@@ -96,6 +100,16 @@ class _BlockRowState extends State<BlockRow> {
                 ),
                 _bullet(colors, lineH),
                 const SizedBox(width: 6),
+                if (c.annotations.containsKey(n.id))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 6),
+                    child: Icon(
+                      Icons.highlight_alt_rounded,
+                      size: 15,
+                      color: colors.accent,
+                      semanticLabel: 'Note on an image region',
+                    ),
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
@@ -152,6 +166,10 @@ class _BlockRowState extends State<BlockRow> {
         cursor: SystemMouseCursors.grab,
         child: GestureDetector(
           onTap: widget.hasChildren ? () => c.toggleCollapsed(n) : null,
+          onSecondaryTapUp: (d) =>
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
+          onLongPressStart: (d) =>
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
           child: dot,
         ),
       ),
@@ -324,7 +342,10 @@ class _BlockViewState extends State<BlockView> {
       onBlockRefNewTab: (r) => app.openIdInNewTab(r.pageId),
       onUrl: openUrl,
       onToggleTodo: () => widget.controller.cycleTodo(widget.node),
+      onImage: (src) => _openImage(widget.node, src),
       macro: (name, args) {
+        final own = reviewMacro(app, name, args);
+        if (own != null) return own;
         final id = app.modules.macroOwner(name);
         return id == null
             ? null
@@ -338,7 +359,23 @@ class _BlockViewState extends State<BlockView> {
     return _rendered = BlockRenderer(ctx).render(content);
   }
 
+  void _openImage(OutlineNode node, String src, {String? annotationId}) =>
+      openImageViewer(
+        context,
+        controller: widget.controller,
+        node: node,
+        src: src,
+        annotationId: annotationId,
+      ).ignore();
+
   void _tap(TapUpDetails d) {
+    // An annotation is shown on its image, where its note can be edited too.
+    final a = widget.controller.annotations[widget.node.id];
+    final shown = a == null ? null : widget.controller.byId(a.imageBlockId);
+    if (shown != null && imageFor(AppScope.read(context), a!.image) != null) {
+      _openImage(shown, a.image, annotationId: a.blockId);
+      return;
+    }
     final rp = _key.currentContext?.findRenderObject();
     var caret = widget.node.content.length;
     if (rp is RenderParagraph && _rendered != null) {
@@ -411,6 +448,7 @@ class _BlockEditorState extends State<BlockEditor> {
   final _portal = OverlayPortalController();
   TextEditingValue _last = TextEditingValue.empty;
   bool _allowNewline = false;
+  final _pairer = BracketPairer();
 
   CompletionQuery? _query;
   List<CompletionItem> _items = const [];
@@ -435,7 +473,7 @@ class _BlockEditorState extends State<BlockEditor> {
       ),
     );
     _last = _text.value;
-    _focus = FocusNode(debugLabel: 'block', onKeyEvent: _onKey);
+    _focus = FocusNode(debugLabel: 'block', onKeyEvent: _onKeyEvent);
     _focus.addListener(_focusChanged);
     c.addListener(_controllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -477,6 +515,7 @@ class _BlockEditorState extends State<BlockEditor> {
         selection: TextSelection.collapsed(offset: off),
       );
       _last = _text.value;
+      _pairer.replaced(_last);
     }
     if (!_focus.hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -501,10 +540,10 @@ class _BlockEditorState extends State<BlockEditor> {
       return;
     }
     _allowNewline = false;
-    final paired = autoPair(_last, v);
-    if (paired != null) {
-      _text.value = paired;
-      v = paired;
+    final edited = _pairer.changed(_last, v);
+    if (edited != null) {
+      _text.value = edited;
+      v = edited;
     }
     _last = v;
     c.setText(n, v.text);
@@ -530,7 +569,8 @@ class _BlockEditorState extends State<BlockEditor> {
       if (q.kind == CompletionKind.command) {
         return [
           for (final cmd in matchCommands(q.query))
-            CompletionItem('/${cmd.name}', cmd.name, detail: cmd.label),
+            if (cmd.name != 'template' || backend.services.editing != null)
+              CompletionItem('/${cmd.name}', cmd.name, detail: cmd.label),
         ];
       }
       if (q.kind == CompletionKind.block) {
@@ -585,15 +625,36 @@ class _BlockEditorState extends State<BlockEditor> {
     final q = _query;
     if (q == null || i >= _items.length) return;
     final v = applyCompletion(_text.text, q, _items[i]);
+    final command = q.kind == CompletionKind.command ? _items[i].value : null;
     final again =
         q.kind == CompletionKind.command &&
         slashCommands.firstWhere((c) => c.name == _items[i].value).then;
     _closeCompletion();
     _text.value = v;
     _last = v;
+    _pairer.replaced(v, paired: again);
     c.setText(n, v.text);
+    if (command == 'template') {
+      _pickTemplate();
+      return;
+    }
     // `/link` leaves the caret inside `[[]]`: go straight on to the page picker.
     if (again) _updateCompletion();
+  }
+
+  Future<void> _pickTemplate() async {
+    // The picker takes the focus, which may unmount this editor: keep what is needed after.
+    final (controller, node) = (c, n);
+    final editing = controller.backend.services.editing;
+    if (editing == null) return;
+    controller.flushAll();
+    final t = await showTemplatePicker(context, editing);
+    if (t == null) {
+      controller.focus(node.id, caret: node.content.length);
+      return;
+    }
+    // A failure is reported by the write queue.
+    await controller.insertTemplate(node, t.id).catchError((Object _) {});
   }
 
   /// Applies an editor formatting shortcut to the selection; false if `a` is not one.
@@ -611,6 +672,7 @@ class _BlockEditorState extends State<BlockEditor> {
     final v = wrapSelection(_text.value, open, close);
     _text.value = v;
     _last = v;
+    _pairer.replaced(v, paired: a == AppAction.link);
     c.setText(n, v.text);
     _updateCompletion();
     return true;
@@ -649,6 +711,30 @@ class _BlockEditorState extends State<BlockEditor> {
     final lineStart =
         _text.text.lastIndexOf('\n', caret == 0 ? 0 : caret - 1) + 1;
     return caret - lineStart;
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent e) {
+    final result = _onKey(node, e);
+    if (result == KeyEventResult.ignored && e is! KeyUpEvent) {
+      final typed = _typedBy(e);
+      if (typed != null) _pairer.keyDeclined(typed);
+    }
+    return result;
+  }
+
+  /// The text the platform inserts for a key event, if any.
+  String? _typedBy(KeyEvent e) {
+    final kb = HardwareKeyboard.instance;
+    if (e.logicalKey == LogicalKeyboardKey.enter ||
+        e.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      return '\n';
+    }
+    // Ctrl+Alt is AltGr on Windows, which types brackets on many layouts.
+    if (kb.isMetaPressed || kb.isControlPressed != kb.isAltPressed) return null;
+    final ch = e.character;
+    return ch == null || ch.isEmpty || ch.codeUnitAt(0) < 0x20 || ch == '\x7f'
+        ? null
+        : ch;
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {

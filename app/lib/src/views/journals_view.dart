@@ -5,8 +5,11 @@ import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/calendar_events.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
+import 'today_review_card.dart';
+import 'weekly_review_card.dart';
 
 /// Continuous feed of journals, today on top, loading older days as you scroll.
 class JournalsView extends StatefulWidget {
@@ -28,15 +31,25 @@ class _JournalsViewState extends State<JournalsView> {
   bool _loading = false;
   bool _exhausted = false;
   Object? _error;
+  late final ValueNotifier<int> _synced;
 
   @override
   void initState() {
     super.initState();
+    _synced = AppScope.read(context).calendar.graphChanged
+      ..addListener(_refresh);
     _loadMore();
+  }
+
+  void _refresh() {
+    for (final d in _days) {
+      d.controller.refresh().ignore();
+    }
   }
 
   @override
   void dispose() {
+    _synced.removeListener(_refresh);
     for (final d in _days) {
       d.controller.dispose();
     }
@@ -97,6 +110,10 @@ class _JournalsViewState extends State<JournalsView> {
           child: CustomScrollView(
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                sliver: const SliverToBoxAdapter(child: WeeklyReviewCard()),
+              ),
               for (final d in _days)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
@@ -105,6 +122,8 @@ class _JournalsViewState extends State<JournalsView> {
                       SliverToBoxAdapter(
                         child: _JournalHeader(view: d.view, today: today),
                       ),
+                      if (d.view.page.journalDate == today)
+                        const SliverToBoxAdapter(child: TodayReviewCard()),
                       OutlineSliver(controller: d.controller),
                       SliverToBoxAdapter(
                         child: Padding(
@@ -186,6 +205,7 @@ class _JournalHeader extends StatelessWidget {
               ),
             ],
           ),
+          CalendarDayEvents(day: date),
           // No previous/next links here: the list itself is the chain (scroll up or
           // down). A journal opened on its own (PageScreen) keeps them.
         ],

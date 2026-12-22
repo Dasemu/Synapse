@@ -3584,6 +3584,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "uuid",
  "webpki-roots",
 ]
@@ -3619,9 +3620,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "flutter_rust_bridge",
+ "iana-time-zone",
  "serde_json",
+ "synapse-ai",
+ "synapse-caldav",
  "synapse-core",
+ "synapse-history",
+ "synapse-import",
  "synapse-modules",
  "synapse-search",
  "synapse-server",
@@ -3629,6 +3636,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -3652,6 +3660,7 @@ dependencies = [
 name = "synapse-import"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "rayon",
  "serde_json",

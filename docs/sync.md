@@ -252,6 +252,9 @@ kind the client does not know stops the pull with "update this one" instead of b
 
 ### Not covered
 - **The device**: the local database, files, history and search index are not encrypted by this.
+- **What leaves the device by other ways**: history snapshots pushed to a Git remote
+  (`docs/history.md`) are plain Markdown, tasks and events go to the CalDAV server as they are, and
+  AI providers get the text sent to them.
 - The server cannot compact the log or tell which blobs are in use, so it never deletes a blob
   of an encrypted graph (only abandoned partial uploads), and the log only grows, as in
   plaintext graphs: under 1 KB per edit of a short block. To start small again there is no shortcut yet:

@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::model::{Op, Page, PageId, TypeDef, title_key};
 use crate::store::Graph;
 use crate::tags::{MAX_TAG_CHARS, TagInfo, normalize_tag};
+use crate::undo::Key;
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 
@@ -207,10 +208,29 @@ impl Graph {
     }
 
     /// Writes and logs a type definition (synced as [`Op::PutTypeDef`]).
-    fn put_type_def(&self, def: TypeDef) -> Result<()> {
+    pub(crate) fn put_type_def(&self, def: TypeDef) -> Result<()> {
+        self.undo_capture(Key::TypeDef(title_key(&def.name)))?;
         let hlc = self.tick();
         self.write_type_def_row(&def, &hlc)?;
         self.log(&hlc, &Op::PutTypeDef { def })
+    }
+
+    /// Undoes the first definition of a type. Definitions are never erased (they sync), so an
+    /// unused name becomes a tombstone; a used or suggested one just loses its icon.
+    pub(crate) fn forget_type_def(&self, key: &str) -> Result<()> {
+        let Some(def) = self.type_def(key)? else {
+            return Ok(());
+        };
+        let known = SUGGESTED_TYPES.iter().any(|t| title_key(t) == key)
+            || self
+                .type_catalog()?
+                .iter()
+                .any(|t| t.count > 0 && title_key(&t.name) == key);
+        self.put_type_def(TypeDef {
+            name: def.name,
+            icon: None,
+            removed: !known,
+        })
     }
 
     /// How a type name is spelled: its definition, else its first page, else `name`.

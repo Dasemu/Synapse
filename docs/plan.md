@@ -30,7 +30,7 @@ knowledge resurfaces on its own.
 - **Resurfacing**: spaced-repetition-style review of notes/blocks flagged as cards, and
   "on this day" + "forgotten but strongly connected" suggestions in the daily journal.
 - **Consolidation** (AI): nightly/weekly summaries of journals into evergreen notes, proposed
-  links and tags; the user accepts or rejects (rejections lower the edge weight).
+  links and tags; the user accepts or rejects.
 
 ## Features (scope)
 1. Logseq importer: pages, journals, properties, block refs, embeds, tags, aliases, assets
@@ -43,7 +43,7 @@ knowledge resurfaces on its own.
 7. Semi-integrated AI: Anthropic, OpenAI, Gemini, Ollama/OpenAI-compatible; user API keys
    stored in the OS keystore. Ask-your-graph (RAG), summarize, rewrite, extract tasks.
 8. Modules: WASM plugins (sandboxed, capability-based API) for commands, block renderers,
-   importers. Phase 3.
+   importers.
 9. Performance: lazy loading, virtualized lists, incremental indexing, background workers.
 10. Temporal journals and page anchoring (see brain-like model).
 11. Automatic backup: periodic git snapshots of a Markdown export of the graph.
@@ -56,21 +56,35 @@ knowledge resurfaces on its own.
     rest for the server (done as optional end-to-end encrypted graphs, `docs/sync.md`),
     PDF/image annotation as blocks (later).
 
-## Phases
-- **Phase 0 – Foundation** (this branch): workspace, `synapse-core` (model, SQLite store,
-  link parser, temporal links, synapses, blob store, op log), docs.
-- **Phase 1 – Parallel build** (one session per piece, each in its own worktree/branch):
-  1. `synapse-import` – Logseq importer.
-  2. `synapse-search` – tantivy full-text, vector index, hybrid search, auto-link suggestions.
-  3. `synapse-ai` – providers, chat + embeddings, `Embedder` impls, RAG helpers.
-  4. `synapse-history` – automatic git snapshots of a Markdown export, restore.
-  5. `synapse-caldav` – CalDAV events and VTODO tasks client + mapping to blocks.
-  6. `synapse-sync` + `synapse-server` – op-log sync protocol, axum server, auth.
-  7. `synapse-ffi` + `app/` – Flutter app: outliner editor, journals, search, timeline view.
-- **Phase 2 – Integration**: wire search/AI/history/caldav/sync into FFI and the app;
-  spreading-activation "related" panel; graph and timeline views polished; Android build.
-- **Phase 3 – Modules & extras**: WASM plugin host, flashcards, queries, templates,
-  consolidation, encryption.
+## Status
+The foundation, one crate per piece and their integration into the app are done, and so are the
+modules and extras except for what is listed as pending.
+
+| Feature | State | Docs |
+|---|---|---|
+| Outliner, journals, hubs, types, tags, tabs, themes | done | [app.md](app.md) |
+| Logseq import (CLI and in-app wizard, `.org`, whiteboards, queries) | done; no wizard on Android | [import.md](import.md) |
+| Full-text and vector search, link suggestions | done | [search.md](search.md) |
+| AI: ask your graph, summaries, tasks, rewrite, links and tags, weekly consolidation | done | [ai.md](ai.md) |
+| Snapshots, page history, restore, push to a Git remote | done | [history.md](history.md) |
+| CalDAV: several accounts, own certificates, tasks and events both ways | done | [caldav.md](caldav.md) |
+| Sync client and server, end-to-end encrypted graphs, named tokens, quotas, blob garbage collection | done | [sync.md](sync.md), [server.md](server.md) |
+| Graph views: network, synapses, clusters, tree, timeline, local graph | done | [app.md](app.md) |
+| WASM modules (views, macros, commands) | done | [modules.md](modules.md) |
+| `{{query}}` blocks | done | [queries.md](queries.md) |
+| Flashcards, "on this day", forgotten notes | done | [review.md](review.md) |
+| Undo, templates, notes on image regions | done | [editing.md](editing.md) |
+| Quick capture: Android share target, desktop hotkey | done; Android and Windows not tried on a device | [capture.md](capture.md) |
+| MCP server | done | [mcp.md](mcp.md) |
+| Release packages: Linux, Windows, Android, server, MCP | done; the APK needs the signing secrets | [release.md](release.md) |
+
+### Pending
+- **PDF annotation**: needs a PDF renderer, a dependency still to be agreed.
+- **Encryption at rest for plaintext server graphs**: not built in; use an end-to-end encrypted
+  graph ([sync.md](sync.md)) or a LUKS volume ([server.md](server.md)).
+- Rejected suggestions do not lower the edge weight yet.
+- Activity heat map; importers as modules.
+- Op-log compaction ([sync.md](sync.md)). Each feature's doc lists its other known limits.
 
 ## Dependencies (core)
 - `rusqlite` (bundled SQLite: portable to Android/Windows, no system lib).

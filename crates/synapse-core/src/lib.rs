@@ -12,12 +12,16 @@ pub mod model;
 pub mod module_data;
 pub mod parse;
 pub mod position;
+pub mod query;
+pub mod review;
 mod schema;
 pub mod store;
 pub mod structure;
 pub mod synapse;
 pub mod tags;
+pub mod templates;
 pub mod types;
+pub mod undo;
 
 pub use error::{Error, Result};
 pub use model::*;
@@ -28,4 +32,6 @@ pub use structure::{
     HubConversion, HubInfo, HubPreview, Structure, is_legacy_page, namespace_parent,
 };
 pub use tags::{MAX_TAG_CHARS, TagInfo, normalize_tag};
+pub use templates::{TemplateInfo, TemplateKind, is_template_page};
 pub use types::{MAX_ICON_CHARS, SUGGESTED_TYPES, normalize_icon};
+pub use undo::{UndoOutcome, UndoStep};

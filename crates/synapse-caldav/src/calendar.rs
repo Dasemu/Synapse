@@ -102,7 +102,7 @@ fn parse_duration(s: &str) -> Option<Duration> {
     Some(Duration::seconds(if neg { -secs } else { secs }))
 }
 
-fn add(dt: &DtValue, d: Duration) -> DtValue {
+pub(crate) fn add(dt: &DtValue, d: Duration) -> DtValue {
     match dt {
         DtValue::Date(x) => DtValue::Date(*x + d),
         DtValue::Floating(x) => DtValue::Floating(*x + d),
@@ -160,6 +160,8 @@ impl Event {
 /// One concrete instance of an event inside a requested window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Occurrence {
+    /// CalDAV account id, filled by the cache queries.
+    pub account: String,
     pub uid: String,
     pub calendar: String,
     pub href: String,
@@ -171,6 +173,9 @@ pub struct Occurrence {
     pub end: NaiveDateTime,
     pub all_day: bool,
     pub recurring: bool,
+    /// For recurring events, the start this instance has in the series (viewer zone). It
+    /// identifies the occurrence when editing or deleting it.
+    pub instance: Option<NaiveDateTime>,
 }
 
 /// Parses the VCALENDAR in `ics` and returns its top-level component list's inner components.
@@ -181,7 +186,7 @@ pub fn parse_calendar(ics: &str) -> Result<Component> {
         .ok_or_else(|| Error::Ical("no VCALENDAR".into()))
 }
 
-fn rrule_text(c: &Component, start: &DtValue) -> Option<String> {
+pub(crate) fn rrule_text(c: &Component, start: &DtValue) -> Option<String> {
     let rule = c.prop("RRULE")?;
     // The recurrence engine wants DTSTART in text form; dates and floating times are treated
     // as UTC wall-clock (windows are padded and re-filtered in the viewer's zone afterwards).
@@ -198,7 +203,8 @@ fn rrule_text(c: &Component, start: &DtValue) -> Option<String> {
         .value
         .split(';')
         .map(|kv| match kv.strip_prefix("UNTIL=") {
-            Some(u) if start.is_date() && u.len() == 8 => format!("UNTIL={u}T235959Z"),
+            Some(u) if u.len() == 8 => format!("UNTIL={u}T235959Z"),
+            Some(u) if !u.ends_with('Z') => format!("UNTIL={u}Z"),
             _ => kv.to_string(),
         })
         .collect();
@@ -308,7 +314,9 @@ pub fn event_occurrences(
                 sl < to && el > from
             };
             if overlaps {
+                let recurring = e.has_rrule || e.recurrence_id.is_some();
                 out.push(Occurrence {
+                    account: String::new(),
                     uid: e.uid.clone(),
                     calendar: calendar.to_string(),
                     href: href.to_string(),
@@ -318,7 +326,9 @@ pub fn event_occurrences(
                     start: sl,
                     end: el,
                     all_day,
-                    recurring: e.has_rrule || e.recurrence_id.is_some(),
+                    recurring,
+                    instance: recurring
+                        .then(|| e.recurrence_id.as_ref().map_or(sl, |r| r.local(view))),
                 });
             }
         }

@@ -50,11 +50,46 @@ snapshot are deleted (journals are emptied).
 with a pure-Rust smart-HTTP implementation (gix cannot push yet). Credentials are used for the
 request only and never stored. SSH remotes are not supported.
 
+## In the app
+Snapshots are on by default. `HistoryController` (`app/lib/src/state/history_controller.dart`)
+calls `maybe_snapshot` every 30 s, takes a snapshot when the app is hidden, and announces the
+first failure (the last error stays visible in settings until a snapshot works).
+
+- Settings, History: on/off, intervals, last snapshot, "Snapshot now", the list of snapshots,
+  restoring the whole graph, and an optional push ("Push now") to an `http(s)` remote. Attached
+  files are not part of snapshots, so they are not pushed either.
+- Page menu, Page history: the snapshots that changed the page, what each changed (unified
+  diff) and restoring the page to it.
+- Preferences: `history.enabled`, `history.minMinutes` (5), `history.maxMinutes` (60),
+  `history.idleMinutes` (2), `history.remoteUrl`, `history.remoteBranch` (`main`),
+  `history.remoteUser`. The push token is in the OS keystore (`history.pushToken`); a URL with
+  credentials in it is refused.
+
+### Locking
+`HistoryService` (`synapse-ffi`) exports through its own SQLite connection in one read
+transaction, so a snapshot never holds the graph lock. Restores write and do hold it. On a
+generated graph of 5,000 pages and 100,000 blocks (dev profile, shared 4-core machine):
+
+| Operation | Duration | Slowest concurrent edit |
+|---|---|---|
+| First snapshot | 4-8 s | 7 ms |
+| Incremental snapshot (one edit) | 0.1 s | < 1 ms |
+| Page history (3 snapshots) | 4 ms | < 1 ms |
+| Restore one page | 0.2 s | 0.1 s |
+| Restore the graph | 16-24 s | the whole restore (the app blocks input) |
+
+`cargo test --workspace --test history -- --ignored --nocapture` reproduces it.
+
 ## Why gix
 gix is pure Rust: no C toolchain or OpenSSL/libssh needed for Android and Windows builds.
 Fallback if gix ever blocks us: libgit2 via `git2` with vendored libgit2.
 
 ## Known limits
+- Restoring the whole graph holds the graph lock until it finishes (see "Locking").
+- Page history follows the title: a renamed page starts a new history (older versions are
+  still in the graph snapshots).
+- Push is manual and fast-forward only: a remote with other commits (a second device, or a
+  recreated history) is refused. Use one repository or branch per device.
 - Block content lines that look like `key:: value` at the end of a block read back as block
   properties on restore.
 - Alias changes trigger a full re-export (the previous owner of an alias is not logged).
