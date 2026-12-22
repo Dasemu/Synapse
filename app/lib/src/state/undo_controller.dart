@@ -47,20 +47,25 @@ class UndoController extends AppService {
       shift: kb.isShiftPressed,
       alt: kb.isAltPressed,
     );
-    final bound = app.keymap.actionFor(combo);
-    final undoing = bound == AppAction.undo;
-    // Ctrl+Y redoes too, unless it was given to something else.
-    const ctrlY = Combo(LogicalKeyboardKey.keyY, ctrl: true);
-    if (!undoing &&
-        bound != AppAction.redo &&
-        !(bound == null && combo == ctrlY)) {
-      return KeyEventResult.ignored;
-    }
+    final step = stepFor(combo);
+    if (step == null) return KeyEventResult.ignored;
     final field = FocusManager.instance.primaryFocus?.context
         ?.findAncestorWidgetOfExactType<EditableText>();
     if (field != null && _editor == null) return KeyEventResult.ignored;
-    (undoing ? undo() : redo()).ignore();
+    step().ignore();
     return KeyEventResult.handled;
+  }
+
+  /// [undo] or [redo] if `combo` asks for it.
+  Future<void> Function()? stepFor(Combo combo) {
+    if (backend == null) return null;
+    final bound = app.keymap.actionFor(combo);
+    if (bound == AppAction.undo) return undo;
+    // Ctrl+Y redoes too, unless it was given to something else.
+    const ctrlY = Combo(LogicalKeyboardKey.keyY, ctrl: true);
+    return bound == AppAction.redo || (bound == null && combo == ctrlY)
+        ? redo
+        : null;
   }
 
   /// The outline being edited, if any.

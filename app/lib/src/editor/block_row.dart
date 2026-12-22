@@ -808,6 +808,7 @@ class _BlockEditorState extends State<BlockEditor> {
         k.intent != null ||
         k.accent != null ||
         _formatAction(k) != null ||
+        _undoStep(k) != null ||
         (k.key == LogicalKeyboardKey.tab && !k.ctrl) ||
         k.key == LogicalKeyboardKey.escape ||
         k.key == LogicalKeyboardKey.arrowUp ||
@@ -902,8 +903,10 @@ class _BlockEditorState extends State<BlockEditor> {
       return;
     }
     if (_onKey(k) == KeyEventResult.handled) return;
-    final (typed, intent) = (k.typed, k.intent);
-    if (typed != null) {
+    final (typed, intent, undo) = (k.typed, k.intent, _undoStep(k));
+    if (undo != null) {
+      undo().ignore();
+    } else if (typed != null) {
       _insert(typed);
     } else if (intent != null) {
       Actions.maybeInvoke(_focus.context!, intent);
@@ -999,11 +1002,12 @@ class _BlockEditorState extends State<BlockEditor> {
   }
 
   AppAction? _formatAction(HeldKey k) => k.ctrl || k.alt
-      ? AppScope.read(context).keymap.actionFor(
-          Combo(k.key, ctrl: k.ctrl, shift: k.shift, alt: k.alt),
-          editor: true,
-        )
+      ? AppScope.read(context).keymap.actionFor(k.combo, editor: true)
       : null;
+
+  /// The app's undo or redo, which the shell runs for keys that are not held.
+  Future<void> Function()? _undoStep(HeldKey k) =>
+      AppScope.read(context).undo.stepFor(k.combo);
 
   KeyEventResult _onKey(HeldKey k) {
     final HeldKey(:key, :shift, :ctrl, :alt) = k;

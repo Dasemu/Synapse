@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'keymap.dart';
+
 /// A key press as the block editor sees it, with everything needed to run it later: by then
 /// the modifiers may have been released.
 class HeldKey {
@@ -27,6 +29,8 @@ class HeldKey {
 
   /// What the app's shortcuts do with the key (caret movement, deletion, undo, paste...).
   final Intent? intent;
+
+  Combo get combo => Combo(key, ctrl: ctrl, shift: shift, alt: alt);
 }
 
 /// Accents of the GTK dead keys, by key value (`GDK_KEY_dead_*`).

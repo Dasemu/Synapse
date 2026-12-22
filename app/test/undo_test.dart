@@ -159,6 +159,33 @@ void main() {
     expect(fake.steps, 1);
   });
 
+  testWidgets('Ctrl+Z right after fast typing undoes through the app too', (
+    tester,
+  ) async {
+    final b = MemoryBackend();
+    FakeEditing(b);
+    final p = b.createPage('Page');
+    b.seed(p.id, [(0, 'one')]);
+    final app = await pump(tester, b, route: PageTarget(id: p.id));
+    await tester.tap(find.text('one'));
+    await settle(tester, 300);
+    // The platform inserts the x after the app has seen Ctrl+Z.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX, character: 'x');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'onex',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    await settle(tester);
+    expect(blockField('one'), findsOneWidget);
+    expect(texts(b, p.id), ['one']);
+    expect(app.undo.canRedo, isTrue);
+  });
+
   testWidgets('splitting a block is one step', (tester) async {
     final b = MemoryBackend();
     final fake = FakeEditing(b);
