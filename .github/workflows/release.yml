@@ -101,7 +101,7 @@ jobs:
         if: steps.signing.outputs.available == 'true'
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21" # lint in AGP 9.3 needs it (the app still targets 17)
       # SDK and licences; Gradle and Cargokit then install the NDK that Flutter asks for.
       - uses: android-actions/setup-android@v3
         with:

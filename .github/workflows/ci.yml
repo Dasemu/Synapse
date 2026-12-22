@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21" # lint in AGP 9.3 needs it (the app still targets 17)
           cache: gradle
       - uses: android-actions/setup-android@v3
         with:

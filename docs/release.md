@@ -70,5 +70,5 @@ or set `SYNAPSE_ANDROID_KEYSTORE`, `SYNAPSE_ANDROID_KEYSTORE_PASSWORD`,
 `SYNAPSE_ANDROID_KEY_ALIAS` and `SYNAPSE_ANDROID_KEY_PASSWORD`, which take precedence. With
 neither, `flutter run --release` signs with the debug key.
 
-Building needs the Android SDK (with command-line tools), JDK 17 and rustup; Gradle and
+Building needs the Android SDK (with command-line tools), JDK 21 or later and rustup; Gradle and
 Cargokit install the NDK and the Rust target.
