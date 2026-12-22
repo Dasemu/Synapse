@@ -8,12 +8,15 @@ import '../state/keymap.dart';
 import '../theme/theme.dart';
 import '../widgets/dates.dart';
 import 'all_pages_view.dart';
+import 'ask_view.dart';
 import 'journals_view.dart';
 import 'module_view.dart';
 import 'page_screen.dart';
 import 'hubs_tree.dart';
 import 'quick_switcher.dart';
 import 'graph_view.dart';
+import 'review_view.dart';
+import 'search_view.dart';
 import 'settings_view.dart';
 import 'tab_strip.dart';
 import 'tag_view.dart';
@@ -136,6 +139,9 @@ class _ShellState extends State<Shell> {
                                 AllPagesRoute() => const AllPagesView(),
                                 SettingsRoute() => const SettingsView(),
                                 TagsTypesRoute() => const TagsTypesView(),
+                                SearchRoute() => SearchView(query: route.query),
+                                AskRoute() => const AskView(),
+                                ReviewRoute() => const ReviewView(),
                                 ModuleRoute() => ModuleView(
                                   moduleId: route.moduleId,
                                   viewId: route.viewId,
@@ -338,6 +344,22 @@ class _Sidebar extends StatelessWidget {
               onTap: () => go(const TagsTypesRoute()),
               onMiddle: () => newTab(const TagsTypesRoute()),
             ),
+            if (app.review.backend != null)
+              _NavItem(
+                icon: Icons.school_outlined,
+                label: 'Review',
+                selected: route is ReviewRoute,
+                onTap: () => go(const ReviewRoute()),
+                onMiddle: () => newTab(const ReviewRoute()),
+              ),
+            if (app.ai.backend != null)
+              _NavItem(
+                icon: Icons.auto_awesome_outlined,
+                label: 'Ask',
+                selected: route is AskRoute,
+                onTap: () => go(const AskRoute()),
+                onMiddle: () => newTab(const AskRoute()),
+              ),
             // Views of enabled modules.
             ListenableBuilder(
               listenable: app.modules,

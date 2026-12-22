@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:synapse/src/backend/graph_backend.dart';
+import 'package:synapse/src/backend/services.dart';
 import 'package:synapse/src/graph/graph_model.dart';
 import 'package:synapse/src/state/outline_ops.dart';
 
@@ -14,6 +15,8 @@ class MemoryBackend implements GraphBackend {
 
   @override
   String get graphName => 'Test graph';
+  @override
+  final services = GraphServices();
   final pages = <String, PageDto>{};
   final outlines = <String, List<OutlineNode>>{};
   final aliases = <String, String>{};
