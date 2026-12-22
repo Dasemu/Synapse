@@ -2,7 +2,8 @@
 //!
 //! - `graph`: the opaque [`graph::SynapseGraph`] handle and read-side queries.
 //! - `outline`: block editing (insert, update, move, indent/outdent, merge, delete).
-//! - `search`: title/block lookup (stopgap until `synapse-search` is wired).
+//! - `search`: title/block lookup for the switcher and autocompletes.
+//! - `search_service`: the `synapse-search` index, shared by the search and AI features.
 //! - `graph_view`: the whole page-level graph for the graph views (cached by op seq).
 //! - `structure`: hubs (folder-like pages), namespaces and the legacy page purge.
 //! - `tags`: free-form tags on pages (names, not pages) and their vocabulary.
@@ -21,5 +22,6 @@ pub mod layout;
 pub mod modules;
 pub mod outline;
 pub mod search;
+pub mod search_service;
 pub mod structure;
 pub mod tags;
