@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse/src/backend/graph_backend.dart';
 import 'package:synapse/src/state/app_state.dart';
+import 'package:synapse/src/state/outline_controller.dart';
 import 'package:synapse/src/state/write_queue.dart';
 import 'package:synapse/src/theme/theme.dart';
 import 'package:synapse/src/views/shell.dart';
@@ -64,7 +68,49 @@ List<String> texts(MemoryBackend b, String page) => [
   for (final n in b.outlines[page]!) n.content,
 ];
 
+/// Answers `outline` when told to.
+class _SlowBackend extends MemoryBackend {
+  Completer<void>? gate;
+
+  @override
+  Future<List<BlockDto>> outline(String pageId) async {
+    final read = await super.outline(pageId);
+    await gate?.future;
+    return read;
+  }
+}
+
 void main() {
+  test('refreshing keeps what is written while the page is read', () async {
+    final b = _SlowBackend();
+    final p = b.createPage('P');
+    final ids = b.seed(p.id, [(0, 'one'), (0, 'two')]);
+    final c = OutlineController(
+      backend: b,
+      queue: WriteQueue(),
+      pageId: p.id,
+      blocks: (await b.page(p.id))!.blocks,
+      saveDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(c.dispose);
+    // Changed outside the editor.
+    await b.updateBlock(ids[0], 'one!');
+    final gate = b.gate = Completer<void>();
+    final done = c.refresh();
+    await pumpEventQueue();
+    // Meanwhile: text that is also saved, and a new block.
+    c.setText(c.nodes[1], 'two, typed');
+    c.flushAll();
+    c.split(c.nodes[1], 'two, typed'.length);
+    final concurrent = c.refresh(); // must not make the two chase each other
+    b.gate = null;
+    gate.complete();
+    await Future.wait([done, concurrent]).timeout(const Duration(seconds: 5));
+    expect([for (final n in c.nodes) n.content], ['one!', 'two, typed', '']);
+    expect(texts(b, p.id), ['one!', 'two, typed', '']);
+    expect(c.focusedId, c.nodes.last.id);
+  });
+
   test(
     'one queue task is one step, and a failing hook never fails a write',
     () async {
