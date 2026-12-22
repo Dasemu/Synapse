@@ -6,8 +6,10 @@ mod auth;
 mod blobs;
 pub mod config;
 mod error;
+mod gc;
 mod graphs;
 mod mcp;
+pub mod tokens;
 
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, head, post};
@@ -15,10 +17,11 @@ use axum::{Json, Router, middleware};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use tower_http::trace::TraceLayer;
 
 pub use config::Config;
+pub use gc::Collected;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -29,7 +32,10 @@ pub struct AppState {
     pub(crate) data_dir: Arc<std::path::PathBuf>,
     pub(crate) updater: Arc<admin::Updater>,
     pub(crate) shutdown: Arc<Notify>,
+    /// Becomes true when the server is shutting down: ends the open event streams.
+    pub(crate) closing: Arc<watch::Sender<bool>>,
     pub(crate) max_clock_skew: std::time::Duration,
+    pub(crate) limits: blobs::Limits,
     /// MCP endpoint state; `None` when `SYNAPSE_MCP_TOKEN` is unset.
     pub(crate) mcp: Option<Arc<mcp::McpState>>,
     pub(crate) mcp_config: Option<config::McpConfig>,
@@ -40,7 +46,11 @@ impl AppState {
         std::fs::create_dir_all(&cfg.data_dir)?;
         Ok(Self {
             graphs: Arc::new(graphs::Graphs::new(cfg.data_dir.clone())),
-            auth: Arc::new(auth::Authenticator::from_shared_tokens(&cfg.auth_tokens)),
+            auth: Arc::new(auth::Authenticator::new(
+                &cfg.auth_tokens,
+                &cfg.tokens,
+                tokens::Service::Sync,
+            )),
             update_token: cfg
                 .update_token
                 .as_ref()
@@ -49,8 +59,16 @@ impl AppState {
             data_dir: Arc::new(cfg.data_dir.clone()),
             updater: Arc::new(admin::Updater::default()),
             shutdown: Arc::new(Notify::new()),
+            closing: Arc::new(watch::channel(false).0),
             max_clock_skew: cfg.max_clock_skew,
-            mcp: cfg.mcp.as_ref().map(|m| Arc::new(mcp::McpState::new(m))),
+            limits: blobs::Limits {
+                max_blob: cfg.max_blob_bytes,
+                quota: cfg.blob_quota_bytes,
+            },
+            mcp: cfg
+                .mcp
+                .as_ref()
+                .map(|m| Arc::new(mcp::McpState::new(m, &cfg.tokens))),
             mcp_config: cfg.mcp.clone(),
         })
     }
@@ -112,9 +130,19 @@ pub struct RunningServer {
     pub addr: SocketAddr,
     pub task: tokio::task::JoinHandle<std::io::Result<()>>,
     shutdown: Arc<Notify>,
+    graphs: Arc<graphs::Graphs>,
 }
 
+/// How long open requests (e.g. a large download) may hold back a shutdown.
+const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
+
 impl RunningServer {
+    /// Deletes the unreferenced blobs and abandoned uploads older than `grace` now (the server
+    /// also does it periodically, see `Config::blob_gc_grace`).
+    pub async fn collect_garbage(&self, grace: std::time::Duration) -> gc::Collected {
+        gc::collect(&self.graphs, grace).await
+    }
+
     pub fn shutdown(&self) {
         self.shutdown.notify_one();
     }
@@ -127,16 +155,39 @@ pub async fn start(cfg: &Config) -> std::io::Result<RunningServer> {
     let listener = TcpListener::bind(cfg.bind).await?;
     let addr = listener.local_addr()?;
     let sd = shutdown.clone();
+    let graphs = state.graphs.clone();
+    let closing = state.closing.clone();
+    let mut closed = closing.subscribe();
+    let gc_task = cfg
+        .blob_gc_grace
+        .map(|grace| tokio::spawn(gc::run_periodically(graphs.clone(), grace)));
     let app = router(state);
     let task = tokio::spawn(async move {
-        axum::serve(listener, app)
-            .with_graceful_shutdown(async move { sd.notified().await })
-            .await
+        let serve = axum::serve(listener, app).with_graceful_shutdown(async move {
+            sd.notified().await;
+            closing.send_replace(true);
+        });
+        let timeout = async {
+            let _ = closed.wait_for(|c| *c).await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        };
+        let result = tokio::select! {
+            r = serve => r,
+            _ = timeout => {
+                tracing::warn!("shutting down with requests still open");
+                Ok(())
+            }
+        };
+        if let Some(t) = gc_task {
+            t.abort();
+        }
+        result
     });
     Ok(RunningServer {
         addr,
         task,
         shutdown,
+        graphs,
     })
 }
 
