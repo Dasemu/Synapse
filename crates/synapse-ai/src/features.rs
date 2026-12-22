@@ -460,6 +460,35 @@ pub fn insert_tasks(
 }
 
 // ---------------------------------------------------------------------------------------------
+// rewrite_block
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rewrite {
+    /// The block text the proposal was made from (to detect later edits).
+    pub original: String,
+    pub text: String,
+}
+
+/// Proposes a new text for one block (children are not sent).
+pub fn rewrite_block(graph: &Graph, block: BlockId, instruction: &str) -> Result<Job<Rewrite>> {
+    let original = graph
+        .get_block(block)?
+        .ok_or_else(|| Error::Config(format!("block {block} not found")))?
+        .content;
+    let user = format!("Instruction: {instruction}\n\n<note>\n{original}\n</note>");
+    Ok(Job::new(
+        ChatRequest::new(prompts::rewrite_system(), user),
+        move |r| {
+            let text = r.text.trim().to_string();
+            if text.is_empty() {
+                return Err(Error::BadModelOutput("empty rewrite".into()));
+            }
+            Ok(Rewrite { original, text })
+        },
+    ))
+}
+
+// ---------------------------------------------------------------------------------------------
 // consolidate_week
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

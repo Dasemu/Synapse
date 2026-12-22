@@ -95,6 +95,11 @@ impl AiClient {
         })
     }
 
+    /// `provider/model` of the configured embedding model (the key vectors are stored under).
+    pub fn embed_model_id(&self) -> Result<String> {
+        Ok(self.embedder()?.model_id())
+    }
+
     pub async fn embed(
         &self,
         texts: &[String],
