@@ -831,6 +831,12 @@ class BlockRefCache extends ChangeNotifier {
   void invalidate(String id) {
     if (_cache.remove(id) != null) notifyListeners();
   }
+
+  /// Forgets every target (the graph changed under the app).
+  void clear() {
+    _cache.clear();
+    notifyListeners();
+  }
 }
 
 /// Gives widgets access to the [AppState].

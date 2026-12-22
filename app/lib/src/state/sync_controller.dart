@@ -1,9 +1,288 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/widgets.dart' show EditableText, FocusManager;
+
 import '../backend/sync_backend.dart';
 import 'app_service.dart';
+import 'app_state.dart';
+
+/// Name of the token in the keystore.
+const syncTokenSecret = 'sync.token';
 
 /// Replication with a self-hosted server: state and background work behind the UI.
+///
+/// The client runs in Rust; this polls its status while the app is visible. When remote
+/// changes arrive the views are reloaded, but never while a text field has focus or a write
+/// is queued, so nothing being typed is lost.
 class SyncController extends AppService {
-  SyncController(super.app);
+  SyncController(
+    super.app, {
+    this.pollEvery = const Duration(seconds: 1),
+    this.isEditing = _textFieldHasFocus,
+  });
+
+  final Duration pollEvery;
+  final bool Function() isEditing;
 
   SyncBackend? get backend => app.backend.services.sync;
+
+  bool get enabled => app.pref('sync.enabled') == true;
+  String get url => app.pref('sync.url') as String? ?? '';
+  String get graphId => app.pref('sync.graph') as String? ?? '';
+
+  /// Unsaved values of the settings form (they survive the view being rebuilt).
+  String? draftUrl, draftGraph;
+  String draftToken = '';
+
+  /// Last polled state; null while not connected.
+  SyncSnapshot? snapshot;
+
+  /// Why the last action failed.
+  String? error;
+
+  /// A token is stored in the keystore.
+  bool hasToken = false;
+
+  bool busy = false;
+
+  bool _connected = false;
+  bool _hidden = false;
+  bool _stale = false;
+  bool _disposed = false;
+  int _seenChanges = 0;
+  Timer? _poll;
+
+  bool get connected => _connected;
+
+  @override
+  void start() {
+    if (backend == null) return;
+    app.queue.revision.addListener(_localWrite);
+    if (enabled) enable(url, graphId, '').ignore();
+  }
+
+  /// Reads the keystore to know whether a token is already saved.
+  Future<void> loadToken() async {
+    try {
+      hasToken = (await app.secrets.read(syncTokenSecret))?.isNotEmpty ?? false;
+    } catch (e) {
+      error = _describe(e);
+    }
+    _notify();
+  }
+
+  /// Connects with these settings and saves them. An empty [token] keeps the saved one.
+  Future<bool> enable(String url, String graphId, String token) =>
+      _action(() async {
+        final used = await _token(token);
+        await backend!.connect(url.trim(), graphId.trim(), used);
+        _connected = true;
+        _seenChanges = 0;
+        if (token.isNotEmpty) {
+          try {
+            await app.secrets.write(syncTokenSecret, token);
+          } catch (_) {
+            await _disconnect();
+            rethrow;
+          }
+        }
+        hasToken = true;
+        draftUrl = draftGraph = null;
+        draftToken = '';
+        app
+          ..setPref('sync.url', url.trim())
+          ..setPref('sync.graph', graphId.trim())
+          ..setPref('sync.enabled', true);
+        poll();
+        _startPolling();
+      });
+
+  Future<bool> disable() => _action(() async {
+    app.setPref('sync.enabled', null);
+    await _disconnect();
+  });
+
+  Future<bool> forgetToken() => _action(() async {
+    await app.secrets.delete(syncTokenSecret);
+    hasToken = false;
+  });
+
+  /// Returns a message for the user, or null if the check failed (see [error]).
+  Future<String?> test(String url, String graphId, String token) async {
+    String? message;
+    await _action(() async {
+      final probe = await backend!.test(
+        url.trim(),
+        graphId.trim(),
+        await _token(token),
+      );
+      message = !probe.graphExists
+          ? 'Connection works. The graph will be created on the server.'
+          : probe.readOnly
+          ? 'Connection works. This token is read-only.'
+          : 'Connection works.';
+    });
+    return message;
+  }
+
+  Future<bool> syncNow() => _action(() async {
+    try {
+      await backend!.syncNow();
+    } finally {
+      poll();
+    }
+  });
+
+  /// A random graph id (to type on the other devices).
+  static String newGraphId() {
+    final random = Random.secure();
+    return [for (var i = 0; i < 16; i++) random.nextInt(16).toRadixString(16)]
+        .join();
+  }
+
+  /// Reads the client's state and reloads the views if remote changes arrived.
+  void poll() {
+    if (!_connected || _disposed) return;
+    final next = backend!.status();
+    if (next.remoteChanges != _seenChanges) {
+      _seenChanges = next.remoteChanges;
+      _stale = true;
+    }
+    if (next != snapshot) {
+      snapshot = next;
+      _notify();
+    }
+    // The settings view shows no notes: reloading it would only scroll it to the top.
+    if (_stale &&
+        app.queue.isIdle &&
+        app.route is! SettingsRoute &&
+        !isEditing()) {
+      _stale = false;
+      app.refs.clear();
+      app.reload();
+    }
+  }
+
+  @override
+  void onHide() {
+    _hidden = true;
+    _poll?.cancel();
+    if (_connected) backend!.trigger();
+  }
+
+  @override
+  void onResume() {
+    _hidden = false;
+    if (!_connected) return;
+    _startPolling();
+    // Also retries at once if the client was backing off; failures show in the status.
+    backend!.syncNow().then((_) => poll(), onError: (Object _) => poll());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _poll?.cancel();
+    app.queue.revision.removeListener(_localWrite);
+    if (_connected) backend!.disconnect().ignore();
+    super.dispose();
+  }
+
+  void _localWrite() {
+    if (_connected) backend!.trigger();
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    if (!_hidden) _poll = Timer.periodic(pollEvery, (_) => poll());
+  }
+
+  Future<void> _disconnect() async {
+    _poll?.cancel();
+    _connected = false;
+    snapshot = null;
+    await backend!.disconnect();
+  }
+
+  Future<String> _token(String typed) async {
+    if (typed.isNotEmpty) return typed;
+    final saved = await app.secrets.read(syncTokenSecret);
+    if (saved == null || saved.isEmpty) {
+      throw const _UserError('Enter a token.');
+    }
+    return saved;
+  }
+
+  Future<bool> _action(Future<void> Function() run) async {
+    if (backend == null || busy) return false;
+    busy = true;
+    error = null;
+    _notify();
+    var ok = true;
+    try {
+      await run();
+    } catch (e) {
+      error = _describe(e);
+      ok = false;
+    }
+    busy = false;
+    _notify();
+    return ok;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  static String _describe(Object e) =>
+      e is PlatformException ? e.message ?? e.code : '$e';
+
+  static bool _textFieldHasFocus() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    return context != null &&
+        (context.widget is EditableText ||
+            context.findAncestorWidgetOfExactType<EditableText>() != null);
+  }
+}
+
+class _UserError implements Exception {
+  const _UserError(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Whether [url] sends the token and the notes unencrypted over a network that is not
+/// private: `http://` to anything but this machine, a LAN or a VPN.
+bool isInsecureUrl(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || uri.scheme != 'http' || uri.host.isEmpty) return false;
+  final host = uri.host.toLowerCase();
+  if (host.contains(':')) {
+    // IPv6: loopback, unique local (fc00::/7) and link local (fe80::/10).
+    return !(host == '::1' || RegExp(r'^(f[cd]|fe[89ab])').hasMatch(host));
+  }
+  final ip = RegExp(r'^(\d+)\.(\d+)\.\d+\.\d+$').firstMatch(host);
+  if (ip != null) {
+    final a = int.parse(ip[1]!), b = int.parse(ip[2]!);
+    return !(a == 10 ||
+        a == 127 ||
+        (a == 172 && b >= 16 && b < 32) ||
+        (a == 192 && b == 168) ||
+        (a == 169 && b == 254) ||
+        // Carrier-grade NAT range, used by Tailscale.
+        (a == 100 && b >= 64 && b < 128));
+  }
+  // Single-label names and private suffixes only resolve locally.
+  return host.contains('.') &&
+      !const [
+        '.local',
+        '.lan',
+        '.internal',
+        '.home.arpa',
+        '.localhost',
+      ].any(host.endsWith);
 }
