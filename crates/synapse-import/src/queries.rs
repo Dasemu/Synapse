@@ -3,7 +3,9 @@
 //! kept as code blocks and reported.
 
 /// Filters of simple queries that Synapse understands.
-const FILTERS: [&str; 6] = ["and", "or", "not", "task", "between", "property"];
+const FILTERS: [&str; 10] = [
+    "and", "or", "not", "task", "priority", "between", "property", "type", "sort-by", "limit",
+];
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Queries {
@@ -112,15 +114,20 @@ fn note_filters(expr: &str, found: &mut Queries) {
         if c == '"' {
             string = !string;
         } else if c == '(' && !string {
-            let name: String = expr[i + 1..]
-                .trim_start()
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '-')
-                .collect();
-            if !name.is_empty()
-                && !FILTERS.contains(&name.as_str())
-                && !found.unknown_filters.contains(&name)
+            let mut words = expr[i + 1..]
+                .split(|c: char| !(c.is_alphanumeric() || c == '-'))
+                .filter(|w| !w.is_empty());
+            let mut name = words.next().unwrap_or("").to_string();
+            let mut known = FILTERS.contains(&name.as_str());
+            // Synapse sorts by fewer fields than Logseq.
+            if name == "sort-by"
+                && let Some(field) = words.next()
+                && !["created", "updated", "title"].contains(&field)
             {
+                name = format!("sort-by {field}");
+                known = false;
+            }
+            if !name.is_empty() && !known && !found.unknown_filters.contains(&name) {
                 found.unknown_filters.push(name);
             }
         }
@@ -168,9 +175,10 @@ mod tests {
             "{{query (and [[A]] (task TODO DOING) (between 2024-01-01 2024-01-31))}}"
         );
         assert_eq!(q, Queries::default());
-        let (out, q) = run("{{query (and (priority A) (sort-by created-at))}}");
-        assert_eq!(out, "{{query (and (priority A) (sort-by created-at))}}");
-        assert_eq!(q.unknown_filters, ["priority", "sort-by"]);
+        let src = "{{query (and (priority A) (page-tags x) (sort-by created-at))}}";
+        let (out, q) = run(src);
+        assert_eq!(out, src);
+        assert_eq!(q.unknown_filters, ["page-tags", "sort-by created-at"]);
         let same = "`{{query [:find x]}}` and {{query unclosed";
         assert_eq!(run(same).0, same);
         let same = "```\n{{query [:find x]}}\n```";

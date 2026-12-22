@@ -68,8 +68,9 @@ arrows are not reproduced.**
 
 ## Queries
 Simple queries (`{{query (and [[Page]] (task TODO) …)}}`) are Synapse's query syntax and are
-kept; journal dates in them are written as ISO dates. Filters other than `and`, `or`, `not`,
-`task`, `between` and `property` add a warning. Advanced queries (Datalog, `#+BEGIN_QUERY`)
+kept; journal dates in them are written as ISO dates. Filters Synapse does not have (anything
+but `and`, `or`, `not`, `task`, `priority`, `between`, `property`, `type`, `sort-by` and `limit`)
+add a warning. Advanced queries (Datalog, `#+BEGIN_QUERY`)
 become `clojure` code blocks and are listed in `Report::unconverted_queries`.
 
 ## Re-import and native content
