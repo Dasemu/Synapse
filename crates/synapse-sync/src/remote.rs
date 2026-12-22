@@ -129,6 +129,23 @@ impl Remote {
         Ok(info)
     }
 
+    /// The graph on the server, without creating it; `None` if it does not exist yet.
+    pub async fn info(&self) -> Result<Option<Info>> {
+        match Self::json::<Info>(self.json_req(Method::GET, "")).await {
+            Ok(i) if i.protocol == PROTOCOL_VERSION => Ok(Some(i)),
+            Ok(i) => Err(Error::Protocol(format!(
+                "server speaks protocol {}, client {}",
+                i.protocol, PROTOCOL_VERSION
+            ))),
+            // Any other 404 means the URL does not point at a Synapse server.
+            Err(Error::Status {
+                status: 404,
+                message,
+            }) if message == "graph not found" => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     pub async fn push(&self, ops: Vec<WireOp>) -> Result<PushResponse> {
         Self::json(
             self.json_req(Method::POST, "/ops")

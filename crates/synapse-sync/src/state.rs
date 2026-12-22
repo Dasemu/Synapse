@@ -34,6 +34,9 @@ pub struct SyncState {
     pub skipped_assets: u64,
     /// Blobs that could not be downloaded in the last cycle (retried next cycle).
     pub failed_blobs: u64,
+    /// Remote ops applied plus blobs downloaded since the client was created. Only grows:
+    /// when it changes, the local graph changed under the UI.
+    pub remote_changes: u64,
 }
 
 impl Default for SyncState {
@@ -48,6 +51,7 @@ impl Default for SyncState {
             quarantined_ops: 0,
             skipped_assets: 0,
             failed_blobs: 0,
+            remote_changes: 0,
         }
     }
 }

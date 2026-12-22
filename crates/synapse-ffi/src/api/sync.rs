@@ -1,0 +1,230 @@
+//! Replication with a self-hosted server: a [`SyncService`] runs a `synapse-sync` client over
+//! the shared graph on its own tokio runtime (see `docs/sync.md`).
+//!
+//! The graph lock is only taken by the client for short database steps. The token is kept in
+//! memory only: never logged, never written to the graph.
+
+use super::graph::SynapseGraph;
+use anyhow::{Context, Result, anyhow, bail};
+use flutter_rust_bridge::frb;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use synapse_core::Graph;
+use synapse_sync::{Remote, RemoteConfig, SyncClient, SyncConfig, SyncHandle, SyncStatus};
+use tokio::runtime::{Builder, Runtime};
+
+/// What the client is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncPhase {
+    /// Not connected.
+    Off,
+    Idle,
+    Syncing,
+    /// Server unreachable; local edits are kept and pushed once it is back.
+    Offline,
+    /// The server answered but something failed. See [`SyncSnapshot::message`].
+    Error,
+}
+
+/// What the UI shows about sync.
+#[derive(Debug, Clone)]
+pub struct SyncSnapshot {
+    pub phase: SyncPhase,
+    pub message: Option<String>,
+    /// Local ops not yet pushed.
+    pub pending_ops: u32,
+    /// Wall-clock millis of the last fully successful cycle.
+    pub last_sync_ms: Option<i64>,
+    /// Ops refused by the server or that can never apply (this connection).
+    pub quarantined_ops: u32,
+    /// Local assets whose file is missing, so they were not uploaded.
+    pub skipped_assets: u32,
+    /// Files that could not be downloaded in the last cycle.
+    pub failed_blobs: u32,
+    /// Grows whenever remote ops or files arrived: the UI must reload.
+    pub remote_changes: u32,
+}
+
+/// One connection. Field order matters: the loop stops before the runtime, and dropping the
+/// runtime waits for the database step in progress, so a later connection never races it.
+struct Connection {
+    handle: SyncHandle,
+    runtime: Runtime,
+}
+
+/// Sync of one open graph. Opaque to Dart.
+pub struct SyncService {
+    graph: Arc<Mutex<Graph>>,
+    connection: Mutex<Option<Connection>>,
+}
+
+impl SyncService {
+    #[frb(sync)]
+    pub fn open(graph: &SynapseGraph) -> SyncService {
+        SyncService {
+            graph: graph.shared(),
+            connection: Mutex::new(None),
+        }
+    }
+
+    fn connection(&self) -> MutexGuard<'_, Option<Connection>> {
+        self.connection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Starts syncing in the background, replacing any previous connection. Does not wait for
+    /// the server: watch [`SyncService::status`].
+    pub fn connect(&self, url: String, graph_id: String, token: String) -> Result<()> {
+        let cfg = SyncConfig::new(remote_config(&url, &graph_id, token)?);
+        self.disconnect();
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("synapse-sync")
+            .enable_all()
+            .build()
+            .context("starting the sync runtime")?;
+        let client = SyncClient::new(self.graph.clone(), cfg)?;
+        let handle = {
+            let _guard = runtime.enter();
+            client.start()
+        };
+        *self.connection() = Some(Connection { handle, runtime });
+        Ok(())
+    }
+
+    /// Stops syncing. Local edits stay pending and are pushed on the next connection.
+    pub fn disconnect(&self) {
+        let old = self.connection().take();
+        // Dropped outside the lock: shutting the runtime down may take a moment.
+        drop(old);
+    }
+
+    /// Checks the server and the token without creating or changing anything. Returns whether
+    /// the graph already exists there.
+    pub fn test(&self, url: String, graph_id: String, token: String) -> Result<bool> {
+        let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
+        let runtime = Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .context("starting the sync runtime")?;
+        Ok(runtime.block_on(remote.info())?.is_some())
+    }
+
+    /// Asks for a sync soon (call after local edits). Ignored while backing off from a failure.
+    #[frb(sync)]
+    pub fn trigger(&self) {
+        if let Some(c) = self.connection().as_ref() {
+            c.handle.trigger();
+        }
+    }
+
+    /// Runs a full cycle right away and waits for it, also while backing off from a failure.
+    pub fn sync_now(&self) -> Result<()> {
+        let (done, result) = mpsc::channel();
+        match self.connection().as_ref() {
+            Some(c) => {
+                let client = c.handle.client().clone();
+                c.runtime.spawn(async move {
+                    let _ = done.send(client.sync_once().await);
+                });
+            }
+            None => bail!("sync is not connected"),
+        }
+        // The sender is dropped without a value if the connection is closed meanwhile.
+        result
+            .recv()
+            .map_err(|_| anyhow!("sync was stopped"))?
+            .map_err(Into::into)
+    }
+
+    #[frb(sync)]
+    pub fn status(&self) -> SyncSnapshot {
+        let state = self.connection().as_ref().map(|c| c.handle.client().state());
+        let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+        match state {
+            None => SyncSnapshot {
+                phase: SyncPhase::Off,
+                message: None,
+                pending_ops: 0,
+                last_sync_ms: None,
+                quarantined_ops: 0,
+                skipped_assets: 0,
+                failed_blobs: 0,
+                remote_changes: 0,
+            },
+            Some(s) => SyncSnapshot {
+                phase: match s.status {
+                    SyncStatus::Idle => SyncPhase::Idle,
+                    SyncStatus::Syncing => SyncPhase::Syncing,
+                    SyncStatus::Offline => SyncPhase::Offline,
+                    SyncStatus::Error => SyncPhase::Error,
+                },
+                message: s.message,
+                pending_ops: count(s.pending_ops),
+                last_sync_ms: s.last_sync_ms,
+                quarantined_ops: count(s.quarantined_ops),
+                skipped_assets: count(s.skipped_assets),
+                failed_blobs: count(s.failed_blobs),
+                remote_changes: count(s.remote_changes),
+            },
+        }
+    }
+}
+
+fn remote_config(url: &str, graph_id: &str, token: String) -> Result<RemoteConfig> {
+    let url = url.trim();
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        bail!("the server URL must start with https:// or http://");
+    }
+    if token.is_empty() {
+        bail!("the token is empty");
+    }
+    Ok(RemoteConfig::new(url, graph_id.trim(), token))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_bad_settings_and_reports_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = SynapseGraph::open(dir.path().to_string_lossy().into_owned()).unwrap();
+        let sync = SyncService::open(&graph);
+        assert_eq!(sync.status().phase, SyncPhase::Off);
+        assert!(sync.sync_now().is_err());
+        for (url, id, token) in [
+            ("notes.example.com", "g", "t"),
+            ("https://notes.example.com", "no spaces", "t"),
+            ("https://notes.example.com", "g", ""),
+        ] {
+            assert!(
+                sync.connect(url.into(), id.into(), token.into()).is_err(),
+                "{url} {id}"
+            );
+        }
+        assert_eq!(sync.status().phase, SyncPhase::Off);
+    }
+
+    #[test]
+    fn unreachable_server_keeps_edits_pending() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = SynapseGraph::open(dir.path().to_string_lossy().into_owned()).unwrap();
+        graph.open_page("Offline".into()).unwrap();
+        let sync = SyncService::open(&graph);
+        // Port 1 has no listener.
+        let url = "http://127.0.0.1:1".to_string();
+        assert!(sync.test(url.clone(), "g".into(), "t".into()).is_err());
+        sync.connect(url, "g".into(), "t".into()).unwrap();
+        assert!(sync.sync_now().is_err());
+        // The background loop may be running its own attempt.
+        let start = std::time::Instant::now();
+        while sync.status().phase != SyncPhase::Offline {
+            assert!(start.elapsed().as_secs() < 10, "{:?}", sync.status());
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(sync.status().pending_ops > 0);
+        sync.disconnect();
+        assert_eq!(sync.status().phase, SyncPhase::Off);
+    }
+}

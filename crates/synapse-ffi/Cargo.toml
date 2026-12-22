@@ -15,11 +15,16 @@ flutter_rust_bridge = "=2.13.0"
 synapse-core.workspace = true
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
+synapse-sync = { path = "../synapse-sync" }
+# Runtime of the sync client (one per connection).
+tokio = { version = "1", features = ["rt-multi-thread"] }
 serde_json.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+# Server router for the sync integration test.
+synapse-server = { path = "../synapse-server" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
