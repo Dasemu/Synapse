@@ -3637,6 +3637,7 @@ dependencies = [
 name = "synapse-import"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "rayon",
  "serde_json",

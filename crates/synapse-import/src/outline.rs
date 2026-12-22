@@ -1,4 +1,4 @@
-//! Parser for Logseq Markdown outlines (and raw `.org` files) into a block tree.
+//! Parser for Logseq Markdown outlines into a block tree.
 
 use serde_json::Value;
 use synapse_core::Properties;
@@ -264,36 +264,6 @@ fn take_structural(mut props: Properties) -> (Option<Uuid>, bool, Properties) {
         .remove("collapsed")
         .is_some_and(|v| v.as_str().is_some_and(|s| s.trim() == "true"));
     (id, collapsed, props)
-}
-
-/// `.org` files are imported as raw text: one root block per top-level heading.
-pub fn parse_org_raw(text: &str) -> Vec<PBlock> {
-    let mut chunks: Vec<Vec<&str>> = vec![Vec::new()];
-    for l in text.lines() {
-        if l.starts_with("* ") && chunks.last().is_some_and(|c| !c.is_empty()) {
-            chunks.push(Vec::new());
-        }
-        chunks.last_mut().unwrap().push(l);
-    }
-    let mut prev: Option<String> = None;
-    let mut out = Vec::new();
-    for c in chunks {
-        let content = c.join("\n").trim_end().to_string();
-        if content.trim().is_empty() {
-            continue;
-        }
-        let position = between(prev.as_deref(), None);
-        prev = Some(position.clone());
-        out.push(PBlock {
-            explicit_id: None,
-            parent: None,
-            position,
-            content,
-            properties: Properties::new(),
-            collapsed: false,
-        });
-    }
-    out
 }
 
 /// Aliases from an `alias::` value: comma separated, optionally `[[wrapped]]`.
