@@ -26,7 +26,7 @@ Cargo workspace under `crates/`, Flutter app under `app/`. Details in `docs/arch
 roadmap in `docs/plan.md`.
 - `synapse-core`: domain model (blocks, pages, journals, typed links), SQLite store, blob store.
 - `synapse-search`: full-text (tantivy) + vector index; auto-link suggestions.
-- `synapse-import`: Logseq graph importer (pages, journals, assets).
+- `synapse-import`: Logseq graph importer (Markdown and org, journals, assets, whiteboards).
 - `synapse-ai`: provider-agnostic LLM/embeddings clients (user-supplied API keys).
 - `synapse-history`: automatic git-like snapshots of the graph.
 - `synapse-caldav`: CalDAV calendar + VTODO tasks.
@@ -84,5 +84,5 @@ fix/*  ─┴─► development ──(release PR)──► main
 - Server: see `docs/server.md` (LXC/VPS + systemd, per the `web-deploy` skill).
 
 ## Gotchas
-- Logseq graphs mix `.md` and `.org`; the importer only parses Markdown fully and keeps org
-  files as raw blocks.
+- Logseq graphs mix `.md` and `.org`; the importer parses both and keeps what it does not
+  understand verbatim (`docs/import.md`).

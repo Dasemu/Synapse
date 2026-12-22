@@ -20,6 +20,7 @@ pub mod ai;
 pub mod dto;
 pub mod graph;
 pub mod graph_view;
+pub mod importer;
 pub mod layout;
 pub mod modules;
 pub mod outline;

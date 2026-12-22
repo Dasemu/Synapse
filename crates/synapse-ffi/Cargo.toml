@@ -14,6 +14,7 @@ chrono.workspace = true
 flutter_rust_bridge = "=2.13.0"
 synapse-ai = { path = "../synapse-ai" }
 synapse-core.workspace = true
+synapse-import = { path = "../synapse-import" }
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 serde_json.workspace = true

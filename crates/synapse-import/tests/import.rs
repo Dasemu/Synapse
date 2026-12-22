@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use synapse_core::Graph;
-use synapse_import::{ExistingPages, ImportOptions, Phase, Report, import_logseq};
+use synapse_import::{
+    CANCELLED, ExistingPages, ImportOptions, Phase, Report, import_logseq, preview,
+};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/graph")
@@ -76,10 +80,16 @@ fn imports_fixture_graph() {
     assert_eq!(a.original_name.as_deref(), Some("pic one.png"));
     assert!(g.blobs().contains(&hash));
 
-    // org raw
+    // org: headings become nested blocks
     let org = texts(&g, "Legacy");
-    assert_eq!(org.len(), 2);
-    assert!(org[0].1.starts_with("* Heading one"));
+    assert_eq!(
+        org,
+        [
+            (0, "Heading one\nsome text".to_string()),
+            (1, "sub".to_string()),
+            (0, "Heading two".to_string()),
+        ]
+    );
 
     // journals: date links normalised, origin = earliest referencing journal
     let j = g.page_by_title("2024-03-15").unwrap().unwrap();
@@ -412,4 +422,81 @@ fn reimport_never_writes_hubs() {
     assert!(area.is_hub());
     assert!(g.page_tree(area.id).unwrap().is_empty());
     assert_eq!(g.hub_members(area.id).unwrap(), vec![note.id]);
+}
+
+fn write(root: &Path, rel: &str, content: &str) {
+    let path = root.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
+#[test]
+fn imports_boards_and_queries() {
+    let src = tempfile::tempdir().unwrap();
+    write(
+        src.path(),
+        "pages/Plan.md",
+        "- {{query (and [[A]] (task TODO) (between [[Mar 1st, 2024]] [[Mar 9th, 2024]]))}}\n\
+         - {{query [:find ?b :where [?b :block/marker]]}}\n",
+    );
+    write(
+        src.path(),
+        "whiteboards/Plan.edn",
+        r#"{:blocks ({:block/properties {:logseq.tldraw.shape {:type "text" :text "On the board"}}})
+            :pages ({:block/original-name "Plan"})}"#,
+    );
+    write(
+        src.path(),
+        "draws/sketch.excalidraw",
+        r#"{"elements":[{"type":"text","text":"label"}]}"#,
+    );
+    let p = preview(src.path()).unwrap();
+    assert_eq!((p.pages, p.whiteboards, p.drawings), (1, 1, 1));
+
+    let dir = tempfile::tempdir().unwrap();
+    let g = Graph::open(dir.path()).unwrap();
+    let opts = ImportOptions::default();
+    let r = import_logseq(src.path(), &g, &opts, |_| {}).unwrap();
+    assert_eq!((r.boards, r.assets), (2, 2), "{:?}", r.warnings);
+    assert_eq!(r.unconverted_queries.len(), 1);
+    assert_eq!(
+        texts(&g, "Plan")[0].1,
+        "{{query (and [[A]] (task TODO) (between 2024-03-01 2024-03-09))}}"
+    );
+    assert!(texts(&g, "Plan")[1].1.starts_with("```clojure\n"));
+    let board = texts(&g, "Plan (whiteboard)");
+    assert!(board[0].1.starts_with("[Plan.edn](asset://"));
+    assert_eq!(board[1].1, "On the board");
+    assert_eq!(texts(&g, "draws/sketch.excalidraw")[1].1, "label");
+
+    let again = import_logseq(src.path(), &g, &opts, |_| {}).unwrap();
+    assert_eq!(
+        (again.blocks, again.unchanged),
+        (0, 3),
+        "{:?}",
+        again.warnings
+    );
+}
+
+#[test]
+fn cancelling_rolls_everything_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let g = Graph::open(dir.path()).unwrap();
+    for stop_at in [Phase::Assets, Phase::Parsing, Phase::Pages, Phase::Blocks] {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let opts = ImportOptions {
+            cancel: Some(cancel.clone()),
+            ..ImportOptions::default()
+        };
+        let err = import_logseq(&fixture(), &g, &opts, |p| {
+            if p.phase == stop_at {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains(CANCELLED), "{err}");
+        assert!(g.list_pages(false, u32::MAX, 0).unwrap().is_empty());
+        assert!(g.asset(&blake3_hex(b"PNGDATA")).unwrap().is_none());
+    }
+    assert_eq!(run(&g, &ImportOptions::default()).pages, 6);
 }
