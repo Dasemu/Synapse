@@ -12,14 +12,17 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 anyhow = "1"
 chrono.workspace = true
 flutter_rust_bridge = "=2.13.0"
+synapse-ai = { path = "../synapse-ai" }
 synapse-core.workspace = true
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 serde_json.workspace = true
+tokio = { version = "1.54.0", default-features = false, features = ["rt", "rt-multi-thread"] }
 uuid.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+wiremock = "0.6.5"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

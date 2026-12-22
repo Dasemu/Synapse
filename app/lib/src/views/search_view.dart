@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../backend/search_backend.dart';
+import '../state/ai_controller.dart';
 import '../state/app_state.dart';
 import '../state/search_controller.dart';
 import '../theme/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dates.dart';
+import '../widgets/pickers.dart' show errorText;
 import '../widgets/snippet.dart';
 import '../widgets/type_icon.dart';
 
@@ -31,18 +33,43 @@ class _SearchViewState extends State<SearchView> {
   Object? _error;
   int _seq = 0;
 
+  late final AiController _ai;
+  bool _canSemantic = false;
+  int? _op;
+
+  /// Why the last results are full-text only although semantic search is on.
+  String? _notice;
+
+  bool get _semantic => _canSemantic && _ai.semanticSearch;
+
   @override
   void initState() {
     super.initState();
     _search = AppScope.read(context).search;
     _search.addListener(_indexChanged);
+    _ai = AppScope.read(context).ai;
     _run();
+    _checkSemantic();
+  }
+
+  Future<void> _checkSemantic() async {
+    final can = await _ai.semanticAvailable();
+    if (!mounted || !can) return;
+    setState(() => _canSemantic = true);
+    if (_ai.semanticSearch) _run();
+  }
+
+  void _cancelSemantic() {
+    final op = _op;
+    if (op != null) _ai.backend?.cancel(op);
+    _op = null;
   }
 
   @override
   void dispose() {
     _search.removeListener(_indexChanged);
     _timer?.cancel();
+    _cancelSemantic();
     _text.dispose();
     super.dispose();
   }
@@ -58,28 +85,47 @@ class _SearchViewState extends State<SearchView> {
     _timer?.cancel();
     // Whatever is still on its way answers an older query.
     _seq++;
-    _timer = Timer(SearchView.debounce, _run);
+    _cancelSemantic();
+    // Longer with semantic results: each search is a request to the provider.
+    _timer = Timer(SearchView.debounce * (_semantic ? 4 : 1), _run);
   }
 
   Future<void> _run() async {
     final seq = ++_seq;
+    _cancelSemantic();
     final backend = _search.backend;
     final query = _text.text.trim();
     if (backend == null || query.isEmpty) {
       setState(() {
         _results = null;
         _error = null;
+        _notice = null;
       });
       return;
     }
     final app = AppScope.read(context);
     try {
       await app.queue.idle;
-      final r = await backend.search(query, _search.options, limit: 100);
+      NoteSearchResults? found;
+      String? notice;
+      if (_semantic) {
+        final op = _op = _ai.newOp();
+        try {
+          found = await _ai.call(
+            (ai) => ai.semanticSearch(op, query, _search.options),
+          );
+        } catch (e) {
+          notice = 'Semantic search failed: ${errorText(e)}';
+        }
+        if (!mounted || seq != _seq) return;
+      }
+      final r =
+          found ?? await backend.search(query, _search.options, limit: 100);
       if (!mounted || seq != _seq) return;
       setState(() {
         _results = r;
         _error = null;
+        _notice = notice;
       });
       // Nothing else may be driving the index (it failed earlier, or was just emptied).
       if (r.indexing) _search.pump().ignore();
@@ -151,6 +197,7 @@ class _SearchViewState extends State<SearchView> {
               padding: EdgeInsets.fromLTRB(pad, 36, pad, 12),
               sliver: SliverToBoxAdapter(child: _header(context)),
             ),
+            if (_notice != null) _message('$_notice', pad),
             if (_error != null)
               _message('Search failed: $_error', pad)
             else if (results == null)
@@ -251,6 +298,19 @@ class _SearchViewState extends State<SearchView> {
               o.journals,
               (v) => _filter(journals: v),
             ),
+            if (_canSemantic)
+              Tooltip(
+                message: 'Sends your query to the embeddings provider',
+                child: FilterChip(
+                  key: const ValueKey('search-semantic'),
+                  label: const Text('Semantic'),
+                  selected: _ai.semanticSearch,
+                  onSelected: (on) {
+                    setState(() => _ai.semanticSearch = on);
+                    _run();
+                  },
+                ),
+              ),
             TextButton.icon(
               icon: const Icon(Icons.date_range_outlined, size: 16),
               label: Text(

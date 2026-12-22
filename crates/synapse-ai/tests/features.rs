@@ -277,3 +277,26 @@ fn block_refs_parse() {
         vec![a]
     );
 }
+
+#[tokio::test]
+async fn rewrite_block_proposes_without_writing() {
+    let (_d, g) = graph();
+    let p = g.create_page(NewPage::titled("Draft")).unwrap();
+    let b = g
+        .insert_block(p.id, Placement::LastChildOf(None), "teh cat")
+        .unwrap();
+    let (ai, seen) = client("  the cat\n");
+    let out = rewrite_block(&g, b.id, "Fix the typos")
+        .unwrap()
+        .run(&ai, None, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(out.value.original, "teh cat");
+    assert_eq!(out.value.text, "the cat");
+    assert!(
+        seen.seen.lock().unwrap()[0].messages[0]
+            .content
+            .contains("Fix the typos")
+    );
+    assert_eq!(g.get_block(b.id).unwrap().unwrap().content, "teh cat");
+}

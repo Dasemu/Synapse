@@ -249,6 +249,19 @@ impl SearchService {
         options: NoteSearchOptions,
         limit: u32,
     ) -> Result<NoteSearchResults> {
+        self.search_with_vector(&query, options, limit, None)
+    }
+
+    /// [`SearchService::search`], fused with a vector ranking when `vector` (model id and
+    /// query embedding) is given.
+    #[frb(ignore)]
+    pub(crate) fn search_with_vector(
+        &self,
+        query: &str,
+        options: NoteSearchOptions,
+        limit: u32,
+        vector: Option<(&str, &[f32])>,
+    ) -> Result<NoteSearchResults> {
         let filter = Filter {
             scope: match options.scope {
                 SearchScope::All => Scope::All,
@@ -267,7 +280,7 @@ impl SearchService {
         self.recovering(|s, g| {
             let ready = catch_up(s, g)?;
             Ok(NoteSearchResults {
-                hits: note_hits(s, g, &query, &filter, limit as usize)?,
+                hits: note_hits(s, g, query, &filter, vector, limit as usize)?,
                 indexing: !ready,
             })
         })
@@ -291,7 +304,7 @@ impl SearchService {
             };
             Ok(Some(QuickResults {
                 titles: title_hits(s, g, &query, titles as usize)?,
-                blocks: note_hits(s, g, &query, &filter, blocks as usize)?,
+                blocks: note_hits(s, g, &query, &filter, None, blocks as usize)?,
             }))
         })
     }
@@ -391,11 +404,12 @@ fn note_hits(
     graph: &Graph,
     query: &str,
     filter: &Filter,
+    vector: Option<(&str, &[f32])>,
     limit: usize,
 ) -> Result<Vec<NoteHit>> {
     let mut pages = Pages::default();
     let mut out = Vec::new();
-    for h in search.search(graph, query, filter, limit)? {
+    for h in search.hybrid_with_vector(graph, query, vector, filter, limit)? {
         let Some(p) = pages.get(graph, h.page_id)? else {
             continue;
         };

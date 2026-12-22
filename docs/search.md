@@ -6,6 +6,10 @@ Search and auto-link suggestions over a `synapse_core::Graph`. All entry points 
 ## In the app
 - **Search view** (Ctrl+Shift+F, or "Search all for …" in the quick switcher): results as you
   type, filtered by pages or blocks, journals (only or excluded) and date range.
+- **Semantic** chip in the search view (shown once notes are embedded, off by default): each
+  query is sent to the embeddings provider and results are fused with full-text; if that fails
+  the view says so and shows full-text results. See `ai.md`.
+- **Link related pages…** in a block's menu: semantic link suggestions from stored vectors.
 - **Unlinked references**: collapsed section of each page (hubs have none), searched when
   opened; "Link" turns one mention into `[[Title]]`, unless the block changed meanwhile.
 - **Settings → Search**: stemming (none, English, Spanish), index status, rebuild.
@@ -18,8 +22,8 @@ Search and auto-link suggestions over a `synapse_core::Graph`. All entry points 
 Known limits:
 - Matching is by word (prefix on the last one, one typo from 5 characters on), not by
   substring.
-- No semantic or hybrid search and no semantic link suggestions in the app: they need an
-  embedding provider.
+- Semantic results and related pages need an embeddings provider and an index built from
+  Settings → AI; the quick switcher stays full-text only.
 - Lexical link suggestions for a single block are in the FFI but have no UI.
 - Search results open the page, not the matching block.
 

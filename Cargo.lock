@@ -3610,11 +3610,14 @@ dependencies = [
  "chrono",
  "flutter_rust_bridge",
  "serde_json",
+ "synapse-ai",
  "synapse-core",
  "synapse-modules",
  "synapse-search",
  "tempfile",
+ "tokio",
  "uuid",
+ "wiremock",
 ]
 
 [[package]]
