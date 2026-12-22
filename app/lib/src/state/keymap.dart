@@ -67,6 +67,7 @@ class Combo {
 /// the others anywhere in the app.
 enum AppAction {
   quickSwitcher('Quick switcher', false),
+  search('Search notes', false),
   journals('Journals', false),
   graph('Graph view', false),
   timeline('Timeline', false),
@@ -92,6 +93,7 @@ enum AppAction {
 
   Combo get defaultCombo => switch (this) {
     quickSwitcher => Combo(LogicalKeyboardKey.keyK, ctrl: true),
+    search => Combo(LogicalKeyboardKey.keyF, ctrl: true, shift: true),
     journals => Combo(LogicalKeyboardKey.keyJ, ctrl: true, shift: true),
     graph => Combo(LogicalKeyboardKey.keyG, ctrl: true, shift: true),
     timeline => Combo(LogicalKeyboardKey.keyT, ctrl: true, shift: true),

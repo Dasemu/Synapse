@@ -55,6 +55,11 @@ class _ShellState extends State<Shell> {
     }
     final actions = <AppAction, VoidCallback>{
       AppAction.quickSwitcher: () => showQuickSwitcher(context),
+      AppAction.search: () {
+        if (app.search.backend != null && app.route is! SearchRoute) {
+          app.go(const SearchRoute());
+        }
+      },
       AppAction.journals: () => app.go(const JournalsRoute()),
       AppAction.graph: () => app.go(const GraphRoute(GraphMode.network)),
       AppAction.timeline: () => app.go(const TimelineRoute()),

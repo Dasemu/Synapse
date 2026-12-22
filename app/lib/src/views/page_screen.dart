@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
+import '../widgets/unlinked_references.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
 import 'convert_dialog.dart';
 import 'graph_view.dart';
@@ -79,18 +80,24 @@ class _PageScreenState extends State<PageScreen> {
       await app.queue.idle;
       if (view.page.journalDate == null) await _loadStructure();
       if (view.page.isHub) return;
-      final results = await Future.wait([
-        app.backend.backlinks(view.page.id),
-        app.backend.related(view.page.id),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _backlinks = results[0] as List<BacklinkGroup>;
-        _related = results[1] as List<RelatedDto>;
-      });
+      await _loadReferences();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  Future<void> _loadReferences() async {
+    final app = AppScope.read(context);
+    final id = _view!.page.id;
+    final results = await Future.wait([
+      app.backend.backlinks(id),
+      app.backend.related(id),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _backlinks = results[0] as List<BacklinkGroup>;
+      _related = results[1] as List<RelatedDto>;
+    });
   }
 
   /// Hub and namespace context of the page (not shown for journals).
@@ -155,6 +162,12 @@ class _PageScreenState extends State<PageScreen> {
                   OutlineSliver(controller: _outline!),
                   SliverToBoxAdapter(
                     child: _LinkedReferences(groups: _backlinks),
+                  ),
+                  SliverToBoxAdapter(
+                    child: UnlinkedReferences(
+                      pageId: view.page.id,
+                      onLinked: _loadReferences,
+                    ),
                   ),
                   if (open && !wide) ...[
                     SliverToBoxAdapter(child: RelatedPanel(related: _related)),
