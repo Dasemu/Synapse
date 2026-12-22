@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS ops (
     hlc TEXT NOT NULL,
     payload TEXT NOT NULL
 );
+-- The highest HLC is read on every write transaction (`Graph::refresh_clock`).
+CREATE INDEX IF NOT EXISTS ops_hlc ON ops(hlc);
 "#;
 
 /// Every page's tag sources: `tags`, `types` and the title of its direct hub (an implicit tag,

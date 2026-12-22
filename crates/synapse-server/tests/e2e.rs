@@ -24,6 +24,7 @@ impl TestServer {
             update_script: "/nonexistent".into(),
             max_clock_skew: Duration::from_secs(600),
             mcp: None,
+            ..Config::default()
         };
         let server = synapse_server::start(&cfg).await.unwrap();
         Self { server, _dir: dir }

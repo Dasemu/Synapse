@@ -12,6 +12,9 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("unauthorized: check the auth token")]
     Unauthorized,
+    /// The token is valid but not for this (another graph, or read-only).
+    #[error("forbidden: {0}")]
+    Forbidden(String),
     #[error("server returned {status}: {message}")]
     Status { status: u16, message: String },
     #[error("protocol: {0}")]
@@ -21,6 +24,18 @@ pub enum Error {
 }
 
 impl Error {
+    /// Why the server will not store a blob (too large, or no space left), if that is the
+    /// error. Other ops can still be pushed.
+    pub fn blob_refused(&self) -> Option<&str> {
+        match self {
+            Error::Status {
+                status: 413 | 507,
+                message,
+            } => Some(message),
+            _ => None,
+        }
+    }
+
     /// True when the server could not be reached (as opposed to rejecting a request).
     pub fn is_offline(&self) -> bool {
         match self {
