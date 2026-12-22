@@ -21,6 +21,8 @@ use fulltext::{FullText, day_of_date, day_of_ms};
 use rusqlite::{OptionalExtension, params};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use synapse_core::embed::Embedder;
 use synapse_core::{BlockId, Graph, Op, PageId, parse};
 use uuid::Uuid;
@@ -141,6 +143,14 @@ pub struct SyncStats {
     pub docs_deleted: usize,
 }
 
+/// Result of one [`Search::sync_batch`] step.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SyncProgress {
+    pub stats: SyncStats,
+    /// More ops are waiting; call again.
+    pub more: bool,
+}
+
 #[derive(Default)]
 struct ModelVectors {
     blocks: VecIndex,
@@ -198,6 +208,44 @@ impl Search {
         Self::open_with(graph, Config::default())
     }
 
+    /// Like [`Search::open_with`], but an index that cannot be opened (corrupt or truncated
+    /// files) is deleted and left to be rebuilt by the next sync. An index locked by another
+    /// process is left alone and reported as an error.
+    pub fn open_or_rebuild(graph: &Graph, config: Config) -> Result<Self> {
+        // tantivy may panic rather than fail on damaged segment files.
+        let first = catch_unwind(AssertUnwindSafe(|| Self::open_with(graph, config.clone())));
+        match first {
+            Ok(Ok(s)) => Ok(s),
+            Ok(Err(e)) if !e.is_index_damage() => Err(e),
+            _ => {
+                Self::discard(graph)?;
+                Self::open_with(graph, config)
+            }
+        }
+    }
+
+    /// Deletes the on-disk index so that it is rebuilt from scratch. No [`Search`] of this
+    /// graph may be alive.
+    pub fn discard(graph: &Graph) -> Result<()> {
+        graph.conn().execute_batch(SEARCH_SCHEMA)?;
+        let dir = graph.dir().join("index");
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir)?;
+        }
+        state_set(graph, "last_seq", "0")?;
+        Ok(())
+    }
+
+    /// The stemming the existing index was built with (none before the first open).
+    pub fn recorded_stemming(graph: &Graph) -> Result<Stemming> {
+        graph.conn().execute_batch(SEARCH_SCHEMA)?;
+        Ok(match state_get(graph, "index_config")? {
+            Some(c) if c.ends_with("/en") => Stemming::English,
+            Some(c) if c.ends_with("/es") => Stemming::Spanish,
+            _ => Stemming::None,
+        })
+    }
+
     pub fn open_with(graph: &Graph, config: Config) -> Result<Self> {
         graph.conn().execute_batch(SEARCH_SCHEMA)?;
         let dir = graph.dir().join("index");
@@ -228,86 +276,116 @@ impl Search {
 
     // ------------------------------------------------------------ indexing
 
+    /// Sequence of the last op in the index; compare with [`Graph::last_seq`].
+    pub fn indexed_seq(&self, graph: &Graph) -> Result<i64> {
+        last_seq(graph)
+    }
+
     /// Applies op-log entries newer than the persisted sequence to the index.
     pub fn sync(&mut self, graph: &Graph) -> Result<SyncStats> {
-        let mut stats = SyncStats::default();
-        let mut last = last_seq(graph)?;
-        let start = last;
+        let mut total = SyncStats::default();
         loop {
-            let ops = graph.ops_since(last, 5000)?;
-            let Some(tail) = ops.last() else { break };
-            let next = tail.seq;
-            let mut blocks: HashSet<BlockId> = HashSet::new();
-            let mut pages: HashSet<PageId> = HashSet::new();
-            let mut all_pages = false;
-            for rec in &ops {
-                match &rec.op {
-                    Op::UpsertBlock { block } => {
-                        blocks.insert(block.id);
-                    }
-                    Op::DeleteBlock { id } => {
-                        blocks.insert(*id);
-                    }
-                    Op::UpsertPage { page } => {
-                        pages.insert(page.id);
-                    }
-                    Op::DeletePage { id } => {
-                        pages.insert(*id);
-                    }
-                    // The previous owner of an alias is not in the op, so refresh all pages.
-                    Op::SetAlias { .. } => all_pages = true,
-                    Op::PutAsset { .. } | Op::PutTypeDef { .. } | Op::PutModuleData { .. } => {}
-                }
+            let p = self.sync_batch(graph, 5000)?;
+            total.ops_processed += p.stats.ops_processed;
+            total.blocks_indexed += p.stats.blocks_indexed;
+            total.docs_deleted += p.stats.docs_deleted;
+            if !p.more {
+                return Ok(total);
             }
-            stats.ops_processed += ops.len();
-            let mut cache: HashMap<PageId, Option<(Option<NaiveDate>, i64)>> = HashMap::new();
-            for id in blocks {
-                match graph.get_block(id)? {
-                    Some(b) => {
-                        let info = *cache.entry(b.page_id).or_insert_with(|| {
-                            graph
-                                .get_page(b.page_id)
-                                .ok()
-                                .flatten()
-                                .map(|p| (p.journal_date, p.updated_at))
-                        });
-                        let (day, journal) = match info.and_then(|i| i.0) {
-                            Some(d) => (day_of_date(d), true),
-                            None => (day_of_ms(b.updated_at), false),
-                        };
-                        self.ft
-                            .upsert_block(b.id, b.page_id, &b.content, day, journal)?;
-                        stats.blocks_indexed += 1;
-                    }
-                    None => {
-                        self.ft.delete(id);
-                        self.drop_vectors(graph, id)?;
-                        stats.docs_deleted += 1;
-                    }
-                }
-            }
-            if all_pages {
-                self.index_all_pages(graph)?;
-            } else {
-                for id in pages {
-                    self.index_page(graph, id)?;
-                }
-            }
-            last = next;
         }
-        if last != start {
+    }
+
+    /// Indexes at most `max_ops` pending ops and commits, so that a long catch-up can release
+    /// the graph between steps. Progress is persisted: an interrupted build resumes.
+    pub fn sync_batch(&mut self, graph: &Graph, max_ops: u32) -> Result<SyncProgress> {
+        let mut stats = SyncStats::default();
+        let last = last_seq(graph)?;
+        let ops = graph.ops_since(last, max_ops.max(1))?;
+        let next = ops.last().map_or(last, |o| o.seq);
+        let mut blocks: HashSet<BlockId> = HashSet::new();
+        let mut pages: HashSet<PageId> = HashSet::new();
+        let mut aliases_changed = false;
+        for rec in &ops {
+            match &rec.op {
+                Op::UpsertBlock { block } => {
+                    blocks.insert(block.id);
+                }
+                Op::DeleteBlock { id } => {
+                    blocks.insert(*id);
+                }
+                Op::UpsertPage { page } => {
+                    pages.insert(page.id);
+                }
+                Op::DeletePage { id } => {
+                    pages.insert(*id);
+                }
+                // The previous owner of an alias is not in the op, so refresh all pages.
+                Op::SetAlias { .. } => aliases_changed = true,
+                Op::PutAsset { .. } | Op::PutTypeDef { .. } | Op::PutModuleData { .. } => {}
+            }
+        }
+        stats.ops_processed = ops.len();
+        let mut cache: HashMap<PageId, Option<(Option<NaiveDate>, i64)>> = HashMap::new();
+        for id in blocks {
+            match graph.get_block(id)? {
+                Some(b) => {
+                    let info = *cache.entry(b.page_id).or_insert_with(|| {
+                        graph
+                            .get_page(b.page_id)
+                            .ok()
+                            .flatten()
+                            .map(|p| (p.journal_date, p.updated_at))
+                    });
+                    let (day, journal) = match info.and_then(|i| i.0) {
+                        Some(d) => (day_of_date(d), true),
+                        None => (day_of_ms(b.updated_at), false),
+                    };
+                    self.ft
+                        .upsert_block(b.id, b.page_id, &b.content, day, journal)?;
+                    stats.blocks_indexed += 1;
+                }
+                None => {
+                    self.ft.delete(id);
+                    self.drop_vectors(graph, id)?;
+                    stats.docs_deleted += 1;
+                }
+            }
+        }
+        for id in pages {
+            self.index_page(graph, id)?;
+        }
+        let more = next < graph.last_seq()?;
+        // Refreshing every page is done once per catch-up, not once per batch.
+        let mut dirty = aliases_changed || state_get(graph, "pages_dirty")?.as_deref() == Some("1");
+        let refresh = dirty && !more;
+        if refresh {
+            self.index_all_pages(graph)?;
+            dirty = false;
+        }
+        if next != last || refresh {
             self.ft.commit()?;
-            state_set(graph, "last_seq", &last.to_string())?;
+            state_set(graph, "pages_dirty", if dirty { "1" } else { "0" })?;
+            state_set(graph, "last_seq", &next.to_string())?;
         }
-        Ok(stats)
+        Ok(SyncProgress { stats, more })
     }
 
     /// Drops the index and rebuilds it from the current graph state.
     pub fn rebuild(&mut self, graph: &Graph) -> Result<SyncStats> {
+        self.clear(graph)?;
+        self.sync(graph)
+    }
+
+    /// Empties the full-text index; the next [`Search::sync`] indexes everything again.
+    pub fn clear(&mut self, graph: &Graph) -> Result<()> {
         self.ft.clear()?;
         self.ft.commit()?;
-        state_set(graph, "last_seq", "0")?;
-        self.sync(graph)
+        state_set(graph, "last_seq", "0")
+    }
+
+    /// Byte ranges of the words of `text` that match `query` as full-text search does.
+    pub fn highlights(&self, query: &str, text: &str) -> Vec<Range<usize>> {
+        self.ft.highlights(query, text)
     }
 
     fn index_page(&mut self, graph: &Graph, id: PageId) -> Result<()> {

@@ -12,6 +12,8 @@ pub mod model;
 pub mod module_data;
 pub mod parse;
 pub mod position;
+pub mod query;
+pub mod review;
 mod schema;
 pub mod store;
 pub mod structure;

@@ -10,11 +10,13 @@ import '../state/keymap.dart';
 import '../state/outline_controller.dart';
 import '../state/outline_ops.dart';
 import '../theme/theme.dart';
+import '../views/query_block.dart';
 import 'completion.dart';
 import 'markdown.dart';
 import '../views/image_viewer.dart';
 import '../widgets/module_ui.dart';
 import '../widgets/template_picker.dart';
+import '../views/ai_menu.dart';
 
 const indentWidth = 24.0;
 const _gutter = 18.0;
@@ -164,6 +166,10 @@ class _BlockRowState extends State<BlockRow> {
         cursor: SystemMouseCursors.grab,
         child: GestureDetector(
           onTap: widget.hasChildren ? () => c.toggleCollapsed(n) : null,
+          onSecondaryTapUp: (d) =>
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
+          onLongPressStart: (d) =>
+              showBlockAiMenu(context, d.globalPosition, c.pageId, n),
           child: dot,
         ),
       ),
@@ -338,6 +344,8 @@ class _BlockViewState extends State<BlockView> {
       onToggleTodo: () => widget.controller.cycleTodo(widget.node),
       onImage: (src) => _openImage(widget.node, src),
       macro: (name, args) {
+        final own = reviewMacro(app, name, args);
+        if (own != null) return own;
         final id = app.modules.macroOwner(name);
         return id == null
             ? null

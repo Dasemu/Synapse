@@ -4,15 +4,321 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'dto.dart';
 import 'graph.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `catch_up`, `get`, `guard`, `hints`, `note_hits`, `open_index`, `recovering`, `search_with_vector`, `snippet`, `status`, `title_hits`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Pages`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `with`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SearchService>>
 abstract class SearchService implements RustOpaqueInterface {
-  /// Opens the index stored next to the graph (created or rebuilt if missing).
+  /// Turns a mention into a `[[link]]`. `false` if the block or page changed meanwhile, in
+  /// which case nothing is written.
+  Future<bool> applyLink({required LinkHint hint});
+
+  /// Page names found in the text of one block that are not linked yet.
+  Future<List<LinkHint>> linkSuggestions({required String blockId});
+
+  /// Opens the index stored next to the graph (created, or rebuilt if missing or damaged).
+  /// Nothing is indexed yet: call [`SearchService::sync_step`] until it is ready.
   static Future<SearchService> open({required SynapseGraph graph}) =>
       RustLib.instance.api.crateApiSearchServiceSearchServiceOpen(graph: graph);
+
+  /// Quick switcher results from the index. `None` while the index is far behind the
+  /// graph: the caller then scans the graph instead.
+  Future<QuickResults?> quickSearch({
+    required String query,
+    required int titles,
+    required int blocks,
+  });
+
+  /// Empties the index; the following [`SearchService::sync_step`] calls fill it again.
+  Future<void> rebuild();
+
+  /// Full-text search over page titles and blocks.
+  Future<NoteSearchResults> search({
+    required String query,
+    required NoteSearchOptions options,
+    required int limit,
+  });
+
+  /// Changes the stemming language, which empties the index.
+  Future<void> setStemming({required SearchStemming stemming});
+
+  Future<IndexStatus> status();
+
+  /// Indexes the next batch of pending changes.
+  Future<IndexStatus> syncStep();
+
+  /// Blocks of other pages that mention `page_id` by title or alias without linking it.
+  Future<LinkHints> unlinkedReferences({
+    required String pageId,
+    required int limit,
+  });
+}
+
+class IndexStatus {
+  final PlatformInt64 indexedOps;
+  final PlatformInt64 totalOps;
+
+  /// Pages and blocks in the index.
+  final BigInt documents;
+  final SearchStemming stemming;
+
+  /// The index has caught up with the graph.
+  final bool ready;
+
+  const IndexStatus({
+    required this.indexedOps,
+    required this.totalOps,
+    required this.documents,
+    required this.stemming,
+    required this.ready,
+  });
+
+  @override
+  int get hashCode =>
+      indexedOps.hashCode ^
+      totalOps.hashCode ^
+      documents.hashCode ^
+      stemming.hashCode ^
+      ready.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IndexStatus &&
+          runtimeType == other.runtimeType &&
+          indexedOps == other.indexedOps &&
+          totalOps == other.totalOps &&
+          documents == other.documents &&
+          stemming == other.stemming &&
+          ready == other.ready;
+}
+
+/// A mention of a page that could become a `[[link]]`. Pass it back to
+/// [`SearchService::apply_link`].
+class LinkHint {
+  final String blockId;
+
+  /// Page of the block.
+  final String pageId;
+  final String pageTitle;
+  final bool isJournal;
+
+  /// Page the text would link to.
+  final String targetId;
+  final String targetTitle;
+  final String matched;
+
+  /// Byte range of `matched` in the block.
+  final int start;
+  final int end;
+
+  /// The block around the mention, the mention highlighted.
+  final List<SnippetPart> snippet;
+
+  const LinkHint({
+    required this.blockId,
+    required this.pageId,
+    required this.pageTitle,
+    required this.isJournal,
+    required this.targetId,
+    required this.targetTitle,
+    required this.matched,
+    required this.start,
+    required this.end,
+    required this.snippet,
+  });
+
+  @override
+  int get hashCode =>
+      blockId.hashCode ^
+      pageId.hashCode ^
+      pageTitle.hashCode ^
+      isJournal.hashCode ^
+      targetId.hashCode ^
+      targetTitle.hashCode ^
+      matched.hashCode ^
+      start.hashCode ^
+      end.hashCode ^
+      snippet.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LinkHint &&
+          runtimeType == other.runtimeType &&
+          blockId == other.blockId &&
+          pageId == other.pageId &&
+          pageTitle == other.pageTitle &&
+          isJournal == other.isJournal &&
+          targetId == other.targetId &&
+          targetTitle == other.targetTitle &&
+          matched == other.matched &&
+          start == other.start &&
+          end == other.end &&
+          snippet == other.snippet;
+}
+
+class LinkHints {
+  final List<LinkHint> hints;
+  final bool indexing;
+
+  const LinkHints({required this.hints, required this.indexing});
+
+  @override
+  int get hashCode => hints.hashCode ^ indexing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LinkHints &&
+          runtimeType == other.runtimeType &&
+          hints == other.hints &&
+          indexing == other.indexing;
+}
+
+class NoteHit {
+  /// A page hit (its snippet is the title) rather than a block hit.
+  final bool isPage;
+
+  /// Block id for blocks, page id for pages.
+  final String id;
+  final String pageId;
+  final String pageTitle;
+  final String? pageType;
+  final bool isJournal;
+  final List<SnippetPart> snippet;
+
+  const NoteHit({
+    required this.isPage,
+    required this.id,
+    required this.pageId,
+    required this.pageTitle,
+    this.pageType,
+    required this.isJournal,
+    required this.snippet,
+  });
+
+  @override
+  int get hashCode =>
+      isPage.hashCode ^
+      id.hashCode ^
+      pageId.hashCode ^
+      pageTitle.hashCode ^
+      pageType.hashCode ^
+      isJournal.hashCode ^
+      snippet.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NoteHit &&
+          runtimeType == other.runtimeType &&
+          isPage == other.isPage &&
+          id == other.id &&
+          pageId == other.pageId &&
+          pageTitle == other.pageTitle &&
+          pageType == other.pageType &&
+          isJournal == other.isJournal &&
+          snippet == other.snippet;
+}
+
+class NoteSearchOptions {
+  final SearchScope scope;
+  final SearchJournals journals;
+
+  /// `YYYY-MM-DD`, inclusive: journal date, or last edit day of other content.
+  final String? from;
+  final String? to;
+
+  const NoteSearchOptions({
+    required this.scope,
+    required this.journals,
+    this.from,
+    this.to,
+  });
+
+  @override
+  int get hashCode =>
+      scope.hashCode ^ journals.hashCode ^ from.hashCode ^ to.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NoteSearchOptions &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          journals == other.journals &&
+          from == other.from &&
+          to == other.to;
+}
+
+class NoteSearchResults {
+  final List<NoteHit> hits;
+
+  /// The index is still catching up, so the results may be incomplete.
+  final bool indexing;
+
+  const NoteSearchResults({required this.hits, required this.indexing});
+
+  @override
+  int get hashCode => hits.hashCode ^ indexing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NoteSearchResults &&
+          runtimeType == other.runtimeType &&
+          hits == other.hits &&
+          indexing == other.indexing;
+}
+
+class QuickResults {
+  final List<TitleHit> titles;
+  final List<NoteHit> blocks;
+
+  const QuickResults({required this.titles, required this.blocks});
+
+  @override
+  int get hashCode => titles.hashCode ^ blocks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QuickResults &&
+          runtimeType == other.runtimeType &&
+          titles == other.titles &&
+          blocks == other.blocks;
+}
+
+enum SearchJournals { any, only, exclude }
+
+enum SearchScope { all, pages, blocks }
+
+enum SearchStemming { none, english, spanish }
+
+/// A run of text, highlighted when it matches the query.
+class SnippetPart {
+  final String text;
+  final bool hit;
+
+  const SnippetPart({required this.text, required this.hit});
+
+  @override
+  int get hashCode => text.hashCode ^ hit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SnippetPart &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          hit == other.hit;
 }

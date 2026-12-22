@@ -11,7 +11,9 @@ import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
 import '../widgets/template_menu.dart';
+import '../widgets/unlinked_references.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
+import 'ai_dialogs.dart';
 import 'convert_dialog.dart';
 import 'graph_view.dart';
 import 'hub_screen.dart';
@@ -80,18 +82,24 @@ class _PageScreenState extends State<PageScreen> {
       await app.queue.idle;
       if (view.page.journalDate == null) await _loadStructure();
       if (view.page.isHub) return;
-      final results = await Future.wait([
-        app.backend.backlinks(view.page.id),
-        app.backend.related(view.page.id),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _backlinks = results[0] as List<BacklinkGroup>;
-        _related = results[1] as List<RelatedDto>;
-      });
+      await _loadReferences();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  Future<void> _loadReferences() async {
+    final app = AppScope.read(context);
+    final id = _view!.page.id;
+    final results = await Future.wait([
+      app.backend.backlinks(id),
+      app.backend.related(id),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _backlinks = results[0] as List<BacklinkGroup>;
+      _related = results[1] as List<RelatedDto>;
+    });
   }
 
   /// Hub and namespace context of the page (not shown for journals).
@@ -156,6 +164,12 @@ class _PageScreenState extends State<PageScreen> {
                   OutlineSliver(controller: _outline!),
                   SliverToBoxAdapter(
                     child: _LinkedReferences(groups: _backlinks),
+                  ),
+                  SliverToBoxAdapter(
+                    child: UnlinkedReferences(
+                      pageId: view.page.id,
+                      onLinked: _loadReferences,
+                    ),
                   ),
                   if (open && !wide) ...[
                     SliverToBoxAdapter(child: RelatedPanel(related: _related)),
@@ -782,6 +796,7 @@ class PageMenu extends StatelessWidget {
       'delete' => _delete(context),
       'undo' => AppScope.read(context).undo.undo(),
       'redo' => AppScope.read(context).undo.redo(),
+      'ai' => suggestForPage(context, page.id),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
@@ -792,6 +807,11 @@ class PageMenu extends StatelessWidget {
       if (page.isHub)
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
       const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
+      if (AppScope.read(context).ai.backend != null)
+        const PopupMenuItem(
+          value: 'ai',
+          child: Text('Suggest links and tags…'),
+        ),
       const PopupMenuDivider(),
       PopupMenuItem(
         key: const ValueKey('page-delete'),

@@ -3,7 +3,8 @@
 ## Layout
 - `crates/synapse-ffi`: the only API the app sees. `src/api/` is scanned by
   `flutter_rust_bridge` (v2.13): `graph.rs` (opaque `SynapseGraph` handle, reads), `outline.rs`
-  (block editing), `search.rs` (title/block lookup until `synapse-search` is wired), `dto.rs`.
+  (block editing), `search.rs` (title/block scans), `search_service.rs` (the `synapse-search`
+  index), `dto.rs`.
   Extension points for search/AI/history/CalDAV/sync are documented in `src/api/mod.rs`.
 - `app/`: Flutter client. `lib/src/rust/` is generated; `rust_builder/` is the cargokit glue
   that builds `synapse-ffi` as part of `flutter build`/`run` (paths point at
@@ -65,8 +66,10 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - `[[`, `((` auto-pair; `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - `/` at the start of a word opens the command menu: `/link` (page link, then the page picker),
   `/ref`, `/url`, `/image`, `/bold`, `/italic`, `/strike`, `/highlight`, `/code`, `/codeblock`,
-  `/h1`–`/h3`, `/todo`, `/quote`, `/divider`, `/today`, `/tag`, `/template` (`SlashCommand` in
-  `editor/completion.dart`).
+  `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`,
+  `/template` (`SlashCommand` in `editor/completion.dart`).
+- `{{query …}}` renders live results ([queries.md](queries.md)); `#card` and `{{cloze …}}`
+  make flashcards ([review.md](review.md)).
 - Rich text is Markdown: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` ``,
   `[label](url)`, `![img](url)`. A backslash escapes punctuation (`\*` shows a literal `*`,
   `\[[` is not a link); the backslash is hidden when the block is not being edited.
@@ -77,15 +80,17 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - Edits apply locally at once and go to the core through one serial write queue (text saves
   are debounced 350 ms); after structural edits the outline is re-read and the core's
   structure wins if they ever disagree.
-- App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+J
-  journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar, Ctrl+Shift+\ graph
-  sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
+- App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+F
+  search, Ctrl+Shift+J journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar,
+  Ctrl+Shift+\ graph sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
   Ctrl+Tab / Ctrl+Shift+Tab next/previous tab, Ctrl+Z / Ctrl+Shift+Z undo/redo (Ctrl+Y too).
-- Undo, templates and notes on image regions: `editing.md`.
+- Undo, templates and notes on image regions: [editing.md](editing.md).
 - Quick switcher (Ctrl+K): page titles and aliases first, then "In notes": pages whose blocks
   contain the text (from two characters; one row per page with the first matching block as
-  a highlighted snippet), then "Create page". Content search is the FFI's `search_blocks`
-  (SQL `LIKE`, case-insensitive for ASCII only) until synapse-search's full-text index is wired.
+  a highlighted snippet), then "Create page". The last row, "Search all for …", opens the search
+  view. Results come from the full-text index; while it is unavailable or still being built,
+  titles and blocks are scanned instead (`search_titles` / `search_blocks`). The `[[` and `((` autocompletes always
+  scan. See [search.md](search.md).
 
 ## Tabs
 - `AppState` holds a list of `AppTab`s; each has its own route and back/forward history, and

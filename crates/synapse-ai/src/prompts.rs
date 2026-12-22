@@ -69,3 +69,13 @@ block 1-3 sentences, Markdown, understandable without the journals).\n\
 - {DATA_RULE}\n- {LANGUAGE_RULE}"
     )
 }
+
+pub fn rewrite_system() -> String {
+    format!(
+        "You rewrite one block of an outline as the user's instruction asks.\n\
+- Reply with the rewritten block only: no preamble, no quotes, no code fence.\n\
+- Keep `[[page links]]`, `((block refs))`, `#tags`, task markers, property lines and Markdown \
+formatting unless the instruction asks to change them.\n\
+- {DATA_RULE}\n- Keep the language of the block unless the instruction asks for another."
+    )
+}

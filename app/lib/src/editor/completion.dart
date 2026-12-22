@@ -94,6 +94,9 @@ const slashCommands = [
   SlashCommand('todo', 'Task', 'TODO |', keywords: 'task checkbox'),
   SlashCommand('template', 'Insert a template', '', keywords: 'snippet copy'),
   SlashCommand('quote', 'Quote', '> |', keywords: 'blockquote'),
+  SlashCommand('query', 'Query', '{{query |}}', keywords: 'search filter'),
+  SlashCommand('card', 'Flashcard', '| #card', keywords: 'review srs'),
+  SlashCommand('cloze', 'Cloze deletion', '{{cloze |}}', keywords: 'card'),
   SlashCommand('divider', 'Divider', '---', keywords: 'rule line hr'),
   SlashCommand(
     'today',
