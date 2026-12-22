@@ -31,7 +31,7 @@ fn add(g: &Graph, page: PageId, content: &str) -> Block {
 
 fn run(g: &Graph, q: &str) -> Vec<String> {
     let mut out: Vec<String> = g
-        .run_query(q, None)
+        .run_query(q)
         .unwrap()
         .hits
         .into_iter()
@@ -148,18 +148,16 @@ fn between_uses_the_journal_day_or_creation_day() {
 fn excludes_itself_sorts_and_limits() {
     let (_d, g) = graph();
     let p = page(&g, "P");
-    let host = add(&g, p, "{{query \"apple\"}}");
+    add(&g, p, "{{query \"apple\"}}");
     add(&g, p, "{{query \"apple\"}} another query");
     add(&g, p, "apple one");
     at(&g, "2026-03-11");
     add(&g, p, "apple two");
-    let res = g
-        .run_query("\"apple\" (sort-by created asc)", Some(host.id))
-        .unwrap();
+    let res = g.run_query("\"apple\" (sort-by created asc)").unwrap();
     let text: Vec<_> = res.hits.iter().map(|h| h.block.content.as_str()).collect();
     assert_eq!(text, ["apple one", "apple two"]);
     assert!(!res.truncated);
-    let res = g.run_query("\"apple\" (limit 1)", None).unwrap();
+    let res = g.run_query("\"apple\" (limit 1)").unwrap();
     assert_eq!(res.hits[0].block.content, "apple two");
     assert_eq!(res.hits[0].page_title, "P");
     assert!(res.truncated);

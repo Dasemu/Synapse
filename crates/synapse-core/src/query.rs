@@ -3,7 +3,7 @@
 //! SQL statement over `blocks` and `pages`; the syntax is documented in `docs/queries.md`.
 
 use crate::error::{Error, Result};
-use crate::model::{Block, BlockId, title_key};
+use crate::model::{Block, title_key};
 use crate::parse::property_split;
 use crate::store::{BLOCK_COLS, Graph, block_row, parse_day};
 use chrono::{Days, Months, NaiveDate};
@@ -504,17 +504,14 @@ fn compile(g: &Graph, expr: &Expr, params: &mut Vec<Value>) -> Result<String> {
 }
 
 impl Graph {
-    /// Runs the query written in `source`. `host` is the block holding it, which never
-    /// matches; neither do other query blocks or blocks of templates. Errors in the
-    /// expression are [`Error::Invalid`] with a message meant for the user.
-    pub fn run_query(&self, source: &str, host: Option<BlockId>) -> Result<QueryResult> {
+    /// Runs the query written in `source`. Query blocks never match (so a query cannot find
+    /// itself), nor do blocks of templates. Errors in the expression are [`Error::Invalid`]
+    /// with a message meant for the user.
+    pub fn run_query(&self, source: &str) -> Result<QueryResult> {
         let query = parse_query(source, self.today())?;
         register(self)?;
         let mut params = Vec::new();
         let filter = compile(self, &query.expr, &mut params)?;
-        params.push(Value::Text(
-            host.map(|id| id.to_string()).unwrap_or_default(),
-        ));
         params.push(Value::Integer(i64::from(query.limit) + 1));
         let columns = BLOCK_COLS
             .split(", ")
@@ -529,7 +526,7 @@ impl Graph {
         };
         let sql = format!(
             "SELECT {columns}, p.title, p.journal_date FROM blocks b JOIN pages p ON p.id = b.page_id
-             WHERE {filter} AND b.id != ? AND p.kind != 'template'
+             WHERE {filter} AND p.kind != 'template'
                AND instr(b.content, '{{{{query ') = 0
              ORDER BY {order}, b.id LIMIT ?"
         );
