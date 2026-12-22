@@ -10,7 +10,8 @@ Crates: `synapse-sync` (wire types in `protocol`, HTTP transport `Remote`, repli
 /v1/graphs/{id}` returns the server's `protocol` and the client refuses a mismatch.
 
 ## Auth
-Every `/v1` request needs `Authorization: Bearer <token>`. `/healthz` is public. TLS is
+Every `/v1` request needs `Authorization: Bearer <token>`. A token may be limited to some graphs
+and to reading (`docs/server.md`): `403` when it lacks the right, `401` when unknown. `/healthz` is public. TLS is
 terminated by a reverse proxy (see `docs/server.md`); the client uses rustls (no OpenSSL).
 
 ## Endpoints (`/v1/graphs/{id}`)
@@ -18,12 +19,12 @@ terminated by a reverse proxy (see `docs/server.md`); the client uses rustls (no
 
 | Method | Path | Purpose |
 |---|---|---|
-| PUT | `/` | Create the graph if missing (idempotent). Returns `Info {protocol, server_id, last_seq}` |
+| PUT | `/` | Create the graph if missing (idempotent). Returns `Info {protocol, server_id, last_seq, read_only}`. A read-only token gets an existing graph but never creates one |
 | GET | `/` | Same, 404 if the graph does not exist |
 | POST | `/ops` | Push `{ops:[{hlc, op}]}` (≤ 5000). Returns `{applied, last_seq}` |
 | GET | `/ops?since=&limit=&exclude_actor=` | Pull ops with `seq > since` (limit ≤ 2000). Returns `{server_id, ops:[{seq,hlc,op}], next_cursor, last_seq, has_more}` |
 | GET | `/events` | Server-Sent Events: `event: seq`, `data: {"last_seq":N}` on connect and after every change |
-| HEAD | `/blobs/{hash}` | 200 if stored. Else 404 with `Upload-Offset` = bytes of a partial upload |
+| HEAD | `/blobs/{hash}` | 200 if stored. Else 404 with `Upload-Offset` = bytes of a partial upload. With `Upload-Length` it also checks the storage limits (`413`, `507`). Restarts the age of the blob for the garbage collector |
 | GET | `/blobs/{hash}` | Streams the blob; supports `Range: bytes=N-[M]` (206) |
 | PUT | `/blobs/{hash}` | Streamed upload, see below |
 
@@ -63,7 +64,8 @@ Never fully in memory on either side. Upload is resumable:
    - offset ≠ stored length → `409` + the real `Upload-Offset`;
    - body ended before `Upload-Length` → `202` + `Upload-Offset` (partial kept, resume later);
    - complete → the content is hashed; match → moved into the blob store (`201`), mismatch →
-     `422` and the partial file is dropped.
+     `422` and the partial file is dropped;
+   - larger than the server accepts → `413`; over the graph's quota, or disk full → `507`.
 Download resumes from a partial `blobs/tmp/sync-<hash>.part` with `Range`, verifies the hash
 and renames atomically. A `PutAsset` op is only pushed after its blob is on the server.
 
@@ -99,11 +101,33 @@ runtime (`start()` spawns onto the current one). After local edits call `trigger
   `SyncState.quarantined_ops` counts these plus ops the server rejected (per session).
 - **Missing local blob**: the asset's `PutAsset` op is not pushed (warning,
   `SyncState.skipped_assets`) and later ops still flow.
+- **Refused blob** (`413`, `507`): its `PutAsset` op is set aside in table
+  `sync_refused_assets`, later ops still flow, and both are offered again every 15 minutes and
+  after a restart. `SyncState.refused_assets` counts them and `message` says why.
+- **Read-only token** (`Info.read_only`): the client only pulls. Local ops stay pending and are
+  pushed if the token is later allowed to write. `SyncState.read_only` tells the UI.
 - **Failed blob downloads** (e.g. 404): logged, counted in `SyncState.failed_blobs`, retried
   next cycle; other blobs and the op sync are unaffected. Connectivity/auth errors still abort
   the cycle.
 - **Uploads** only complete when the server reports the blob stored (`HEAD` 200); `202`/`409`
   responses make the client resume until done.
+
+## In the app
+Settings → Sync: server URL, graph ID (generate one on the first device, type the same on the
+others), token, "Test connection" (changes nothing on the server), "Enable sync", "Sync now"
+and the client's state. It is off by default. While enabled, a top-bar icon shows the state.
+`http://` addresses outside this machine, a private network or a VPN range are flagged as
+unencrypted.
+
+- URL, graph ID and the on/off switch are preferences (`sync.*`); the token is only kept in the
+  OS keystore: Android Keystore (AES-GCM, ciphertext in preferences excluded from backup),
+  libsecret on Linux (needs a running secret service such as GNOME Keyring or KWallet) and the
+  Credential Manager on Windows.
+- `SyncService` (`synapse-ffi/src/api/sync.rs`) runs one client on its own tokio runtime. The
+  app triggers it after local writes and on resume, and polls its state while visible.
+- When remote changes arrive the open view is reloaded from the graph, but not while a text
+  field has focus, a write is queued or the settings are open: it waits. A reload returns the
+  view to the top.
 
 ## Op kinds
 `upsert_page`, `delete_page`, `upsert_block`, `delete_block`, `put_asset`, `set_alias` and
@@ -114,7 +138,6 @@ containing it, so new op kinds bump the protocol: v2 added `put_type_def` and
 `put_module_data`, and v1 clients get a clear version error instead of a stalled sync.
 
 ## Limits / not in v1
-- Per-user tokens and per-graph ACLs: `auth::Principal` already carries a graph allow-list;
-  only the token source (env list) is implemented.
-- No blob quota, no garbage collection of unreferenced blobs, no op-log compaction.
+- No op-log compaction. Blobs that were registered once are kept even if no note uses them.
+- Quotas cover blobs, not the op log.
 - A client with a wrong clock can win LWW; HLCs are not validated against the server time.

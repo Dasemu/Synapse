@@ -184,6 +184,8 @@ pub fn write_job(f: impl Fn(&Graph) -> ToolResult + Send + Sync + 'static) -> Jo
     Box::new(move |g| {
         with_retry(g, |g| {
             let tx = Txn::begin(g, "BEGIN IMMEDIATE")?;
+            // The app may have written since `g` was opened.
+            g.refresh_clock()?;
             let out = f(g)?;
             tx.commit()?;
             Ok(out)

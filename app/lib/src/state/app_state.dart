@@ -6,11 +6,20 @@ import 'package:flutter/services.dart' show HardwareKeyboard;
 
 import '../backend/graph_backend.dart';
 import '../graph/network_canvas.dart';
+import '../platform/secret_store.dart';
 import '../theme/theme.dart';
 import '../widgets/dates.dart';
+import 'ai_controller.dart';
+import 'app_service.dart';
+import 'calendar_controller.dart';
+import 'history_controller.dart';
+import 'importer_controller.dart';
 import 'keymap.dart';
 import 'modules.dart';
+import 'review_controller.dart';
+import 'search_controller.dart';
 import 'settings.dart';
+import 'sync_controller.dart';
 import 'write_queue.dart';
 
 sealed class AppRoute {
@@ -31,6 +40,22 @@ class AllPagesRoute extends AppRoute {
 
 class SettingsRoute extends AppRoute {
   const SettingsRoute();
+}
+
+/// Full search results.
+class SearchRoute extends AppRoute {
+  const SearchRoute({this.query = ''});
+  final String query;
+}
+
+/// Questions answered by the AI from the user's notes.
+class AskRoute extends AppRoute {
+  const AskRoute();
+}
+
+/// Flashcards due and notes worth revisiting.
+class ReviewRoute extends AppRoute {
+  const ReviewRoute();
 }
 
 /// Manage the vocabulary: types (with their emoji) and tags.
@@ -120,6 +145,9 @@ class AppTab {
     AllPagesRoute() => 'All pages',
     SettingsRoute() => 'Settings',
     TagsTypesRoute() => 'Tags & types',
+    SearchRoute() => 'Search',
+    AskRoute() => 'Ask',
+    ReviewRoute() => 'Review',
     ModuleRoute(:final title) => title,
     TagRoute(:final name) => '#$name',
     GraphRoute() => 'Graph',
@@ -132,6 +160,9 @@ class AppTab {
     AllPagesRoute() => Icons.description_outlined,
     SettingsRoute() => Icons.settings_outlined,
     TagsTypesRoute() => Icons.style_outlined,
+    SearchRoute() => Icons.search_rounded,
+    AskRoute() => Icons.auto_awesome_outlined,
+    ReviewRoute() => Icons.school_outlined,
     ModuleRoute() => Icons.extension_outlined,
     TagRoute() => Icons.sell_outlined,
     GraphRoute() => Icons.hub_outlined,
@@ -150,6 +181,9 @@ Map<String, dynamic>? routeToJson(AppRoute r, {String? label}) => switch (r) {
   AllPagesRoute() => {'t': 'all'},
   SettingsRoute() => {'t': 'settings'},
   TagsTypesRoute() => {'t': 'tags-types'},
+  SearchRoute() => {'t': 'search', 'query': r.query},
+  AskRoute() => {'t': 'ask'},
+  ReviewRoute() => {'t': 'review'},
   ModuleRoute() => {
     't': 'module',
     'id': r.moduleId,
@@ -184,6 +218,13 @@ AppRoute? routeFromJson(Object? j) {
       return const SettingsRoute();
     case 'tags-types':
       return const TagsTypesRoute();
+    case 'search':
+      final query = j['query'];
+      return SearchRoute(query: query is String ? query : '');
+    case 'ask':
+      return const AskRoute();
+    case 'review':
+      return const ReviewRoute();
     case 'module':
       final id = j['id'];
       final view = j['view'];
@@ -217,10 +258,15 @@ AppRoute? routeFromJson(Object? j) {
 /// page, so a framework (Riverpod, Bloc) would add a dependency and indirection without
 /// paying for itself; rebuilds are scoped with `ListenableBuilder`.
 class AppState extends ChangeNotifier {
-  AppState(this.backend, {WriteQueue? queue, SettingsStore? settings})
-    : refs = BlockRefCache(backend),
-      queue = queue ?? WriteQueue(),
-      _settings = settings ?? MemorySettings() {
+  AppState(
+    this.backend, {
+    WriteQueue? queue,
+    SettingsStore? settings,
+    SecretStore? secrets,
+  }) : refs = BlockRefCache(backend),
+       queue = queue ?? WriteQueue(),
+       secrets = secrets ?? MemorySecretStore(),
+       _settings = settings ?? MemorySettings() {
     this.queue.onError = _writeFailed;
     final saved = _settings.load();
     final custom = saved['customThemes'];
@@ -232,6 +278,8 @@ class AppState extends ChangeNotifier {
         }
       }
     }
+    final prefs = saved['prefs'];
+    if (prefs is Map<String, dynamic>) _prefs.addAll(prefs);
     final id = saved['theme'];
     if (id is String && (id == autoThemeId || resolveTheme(id) != null)) {
       themeId = id;
@@ -246,6 +294,39 @@ class AppState extends ChangeNotifier {
   }
 
   final SettingsStore _settings;
+
+  /// Tokens, passwords and API keys (OS keystore).
+  final SecretStore secrets;
+
+  final _prefs = <String, dynamic>{};
+
+  /// JSON-encodable preference of a feature, e.g. `history.enabled`. Never for secrets.
+  Object? pref(String key) => _prefs[key];
+
+  /// Saves a preference (null removes it).
+  void setPref(String key, Object? value) {
+    value == null ? _prefs.remove(key) : _prefs[key] = value;
+    _saveSettings();
+    notifyListeners();
+  }
+
+  late final history = HistoryController(this);
+  late final sync = SyncController(this);
+  late final search = NoteSearchController(this);
+  late final ai = AiController(this);
+  late final calendar = CalendarController(this);
+  late final importer = ImporterController(this);
+  late final review = ReviewController(this);
+
+  late final List<AppService> services = [
+    history,
+    sync,
+    search,
+    ai,
+    calendar,
+    importer,
+    review,
+  ];
 
   /// Installed modules, their views, macros and effects.
   late final ModulesController modules = ModulesController(backend);
@@ -262,6 +343,7 @@ class AppState extends ChangeNotifier {
   void _saveSettings() {
     _settings.save({
       'theme': themeId,
+      'prefs': _prefs,
       'customThemes': [for (final t in customThemes) t.toJson()],
       'keys': keymap.toJson(),
       'tabs': {
@@ -706,6 +788,9 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    for (final s in services) {
+      s.dispose();
+    }
     modules.dispose();
     super.dispose();
   }
@@ -745,6 +830,12 @@ class BlockRefCache extends ChangeNotifier {
 
   void invalidate(String id) {
     if (_cache.remove(id) != null) notifyListeners();
+  }
+
+  /// Forgets every target (the graph changed under the app).
+  void clear() {
+    _cache.clear();
+    notifyListeners();
   }
 }
 

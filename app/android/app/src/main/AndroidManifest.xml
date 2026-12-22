@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sync server, AI providers and calendars. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Synapse"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

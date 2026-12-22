@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use synapse_core::{Graph, Op};
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
@@ -59,6 +59,19 @@ struct Inner {
     /// Some synced assets may lack their blob locally.
     blobs_dirty: AtomicBool,
     quarantined: AtomicU64,
+    /// When to offer refused assets to the server again (`None`: in the next cycle).
+    refused_retry_at: Mutex<Option<Instant>>,
+}
+
+/// Refused assets are not offered again in every cycle: most would be refused again.
+const REFUSED_RETRY: Duration = Duration::from_secs(15 * 60);
+
+enum Upload {
+    Done,
+    /// The blob is not stored locally.
+    Missing,
+    /// The server does not accept it (size limit, quota, disk full).
+    Refused(String),
 }
 
 /// Per-cycle counters.
@@ -68,6 +81,8 @@ struct Cycle {
     pulled: u64,
     skipped_assets: u64,
     failed_blobs: u64,
+    refused_assets: u64,
+    refused_reason: Option<String>,
 }
 
 /// Replicates a local [`Graph`] with a Synapse server. Cheap to clone.
@@ -93,6 +108,7 @@ impl SyncClient {
             wake: Notify::new(),
             blobs_dirty: AtomicBool::new(true),
             quarantined: AtomicU64::new(0),
+            refused_retry_at: Mutex::new(None),
         });
         Ok(Self { inner })
     }
@@ -158,7 +174,10 @@ impl SyncClient {
                     .unwrap_or(0);
                 self.inner.state.send_modify(|s| {
                     s.status = SyncStatus::Idle;
-                    s.message = None;
+                    s.message = c.refused_reason.as_ref().map(|reason| {
+                        format!("{} attachment(s) not uploaded: {reason}", c.refused_assets)
+                    });
+                    s.refused_assets = c.refused_assets;
                     s.pending_ops = pending;
                     s.last_sync_ms = Some(now);
                     s.last_pushed = c.pushed;
@@ -191,12 +210,20 @@ impl SyncClient {
         let info = remote.ensure_graph().await?;
         let key = remote.key();
         let server_id = info.server_id.clone();
+        self.inner
+            .state
+            .send_modify(|s| s.read_only = info.read_only);
         let mut cur = self
             .with_graph(move |g| Ok(state::load(g, &key, &server_id)?))
             .await?;
 
         let mut stats = Cycle::default();
-        self.push_all(&mut cur, &mut stats).await?;
+        if !info.read_only {
+            self.retry_refused(&mut stats).await?;
+            self.push_all(&mut cur, &mut stats).await?;
+        }
+        (stats.refused_assets, stats.refused_reason) =
+            self.with_graph(|g| Ok(state::refused_summary(g)?)).await?;
         let (pulled, got_assets) = self.pull_all(&mut cur, &info.server_id).await?;
         stats.pulled = pulled;
         if got_assets {
@@ -253,19 +280,26 @@ impl SyncClient {
                         _ => None,
                     })
                     .collect();
-                let mut missing = BTreeSet::new();
                 for h in hashes {
-                    if !self.upload_blob(&h).await? {
-                        missing.insert(h);
+                    let is_op =
+                        |w: &WireOp| matches!(&w.op, Op::PutAsset { asset } if asset.hash == h);
+                    match self.upload_blob(&h).await? {
+                        Upload::Done => {}
+                        Upload::Missing => {
+                            let before = batch.len();
+                            batch.retain(|w| !is_op(w));
+                            stats.skipped_assets += (before - batch.len()) as u64;
+                        }
+                        // Same for a blob the server does not take, but it may take it later
+                        // (space freed, limits raised): keep the op aside.
+                        Upload::Refused(reason) => {
+                            if let Some(i) = batch.iter().position(is_op) {
+                                let op = batch.remove(i);
+                                self.with_graph(move |g| Ok(state::refuse(g, &h, &op, &reason)?))
+                                    .await?;
+                            }
+                        }
                     }
-                }
-                if !missing.is_empty() {
-                    let before = batch.len();
-                    batch.retain(|w| match &w.op {
-                        Op::PutAsset { asset } => !missing.contains(&asset.hash),
-                        _ => true,
-                    });
-                    stats.skipped_assets += (before - batch.len()) as u64;
                 }
                 if !batch.is_empty() {
                     stats.pushed += batch.len() as u64;
@@ -287,6 +321,32 @@ impl SyncClient {
                 return Ok(());
             }
         }
+    }
+
+    /// Offers the refused assets to the server again, at most every [`REFUSED_RETRY`].
+    async fn retry_refused(&self, stats: &mut Cycle) -> Result<()> {
+        let retry_at = || {
+            let at = self.inner.refused_retry_at.lock();
+            at.unwrap_or_else(PoisonError::into_inner)
+        };
+        if retry_at().is_some_and(|t| Instant::now() < t) {
+            return Ok(());
+        }
+        for (hash, op) in self.with_graph(|g| Ok(state::refused(g)?)).await? {
+            match self.upload_blob(&hash).await? {
+                // Still refused; a smaller one may fit.
+                Upload::Refused(_) => continue,
+                Upload::Missing => stats.skipped_assets += 1,
+                Upload::Done => {
+                    self.inner.remote.push(vec![op]).await?;
+                    stats.pushed += 1;
+                }
+            }
+            self.with_graph(move |g| Ok(state::unrefuse(g, &hash)?))
+                .await?;
+        }
+        *retry_at() = Some(Instant::now() + REFUSED_RETRY);
+        Ok(())
     }
 
     async fn pull_all(&self, cur: &mut Cursors, server_id: &str) -> Result<(u64, bool)> {
@@ -338,6 +398,12 @@ impl SyncClient {
             self.inner
                 .quarantined
                 .fetch_add(quarantined, Ordering::SeqCst);
+            // Published per batch, so the UI hears of it even if the cycle fails later.
+            if applied > 0 {
+                self.inner
+                    .state
+                    .send_modify(|s| s.remote_changes += applied);
+            }
             cur.pull_cursor = next;
             applied_total += applied;
             got_assets |= assets;
@@ -349,16 +415,24 @@ impl SyncClient {
 
     // ----------------------------------------------------------------- blobs
 
-    /// Uploads the blob of a local asset. `Ok(false)` if the blob is missing locally.
-    async fn upload_blob(&self, hash: &str) -> Result<bool> {
+    /// Uploads the blob of a local asset.
+    async fn upload_blob(&self, hash: &str) -> Result<Upload> {
         let h = hash.to_string();
         let path = self.with_graph(move |g| Ok(g.blobs().path_of(&h))).await?;
         if !path.exists() {
             warn!(%hash, "asset registered but its blob is missing locally; not pushing it");
-            return Ok(false);
+            return Ok(Upload::Missing);
         }
-        self.inner.remote.upload_blob(hash, &path).await?;
-        Ok(true)
+        match self.inner.remote.upload_blob(hash, &path).await {
+            Ok(()) => Ok(Upload::Done),
+            Err(e) => match e.blob_refused() {
+                Some(reason) => {
+                    warn!(%hash, %reason, "the server refused a blob");
+                    Ok(Upload::Refused(reason.to_string()))
+                }
+                None => Err(e),
+            },
+        }
     }
 
     /// Downloads blob `hash` if it is not stored locally yet (resumes partial downloads).
@@ -418,8 +492,12 @@ impl SyncClient {
         for h in missing {
             debug!(hash = %h, "downloading blob");
             match self.ensure_blob(&h).await {
-                Ok(()) => {}
-                Err(e) if e.is_offline() || matches!(e, Error::Unauthorized) => return Err(e),
+                Ok(()) => self.inner.state.send_modify(|s| s.remote_changes += 1),
+                Err(e)
+                    if e.is_offline() || matches!(e, Error::Unauthorized | Error::Forbidden(_)) =>
+                {
+                    return Err(e);
+                }
                 Err(e) => {
                     warn!(hash = %h, error = %e, "blob download failed; will retry next cycle");
                     failed += 1;
@@ -451,8 +529,10 @@ impl SyncClient {
         let mut last_full: Option<tokio::time::Instant> = None;
         loop {
             let pending = self.refresh_pending().await.unwrap_or(0);
+            // A read-only token cannot push them: do not poll for it.
+            let pushable = pending > 0 && !self.inner.state.borrow().read_only;
             let due = last_full.is_none_or(|t| t.elapsed() >= cfg.full_sync_interval);
-            if self.inner.dirty.load(Ordering::SeqCst) || pending > 0 || due {
+            if self.inner.dirty.load(Ordering::SeqCst) || pushable || due {
                 match self.sync_once().await {
                     Ok(()) => {
                         backoff = Duration::from_secs(1);
