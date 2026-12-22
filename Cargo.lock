@@ -3584,6 +3584,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "uuid",
  "webpki-roots",
 ]
@@ -3608,12 +3609,16 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "flutter_rust_bridge",
+ "iana-time-zone",
  "serde_json",
+ "synapse-caldav",
  "synapse-core",
  "synapse-modules",
  "synapse-search",
  "tempfile",
+ "tokio",
  "uuid",
 ]
 

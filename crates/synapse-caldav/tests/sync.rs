@@ -56,7 +56,7 @@ async fn discovery_and_calendar_listing() {
     let m = Mock::start().await;
     let (_d, g) = graph();
     let c = client(&m);
-    let cals = refresh_calendars(&g, &c).await.unwrap();
+    let cals = refresh_calendars(&g, &c, "default").await.unwrap();
     assert_eq!(cals.len(), 2);
     let tasks = cals.iter().find(|c| c.href == TASKS).unwrap();
     assert!(tasks.supports_tasks && !tasks.supports_events);

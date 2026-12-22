@@ -18,6 +18,9 @@ pub struct State {
     pub support_sync: bool,
     pub requests: Vec<String>,
     pub puts: Vec<(String, Option<String>)>, // path, if-match
+    /// Run on every request; false is counted in `blocked`.
+    pub probe: Option<Box<dyn Fn() -> bool + Send>>,
+    pub blocked: usize,
 }
 
 #[derive(Clone)]
@@ -239,6 +242,9 @@ fn hrefs_in(body: &str) -> Vec<String> {
 fn handle(st: &Arc<Mutex<State>>, req: Req) -> String {
     let mut s = st.lock().unwrap();
     s.requests.push(format!("{} {}", req.method, req.path));
+    if s.probe.as_ref().is_some_and(|ok| !ok()) {
+        s.blocked += 1;
+    }
     if !req
         .headers
         .get("authorization")
