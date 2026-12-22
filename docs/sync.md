@@ -112,6 +112,129 @@ runtime (`start()` spawns onto the current one). After local edits call `trigger
 - **Uploads** only complete when the server reports the blob stored (`HEAD` 200); `202`/`409`
   responses make the client resume until done.
 
+## Encrypted graphs
+Opt-in, chosen when the graph is created on the server and fixed for good: an encrypted graph
+is another kind of graph, with its own endpoints. The client encrypts everything before sending
+it; the server stores bytes it cannot read. Code: `synapse-sync/src/encryption.rs` (format),
+`setup.rs` (create, join, change passphrase), `synapse-server/src/sealed.rs`.
+
+### Keys
+- A random 256-bit **data key** per graph. Subkeys for ops, op nonces, blobs and blob ids come
+  from it with `blake3::derive_key`.
+- The server stores a **keyset**: the data key wrapped (XChaCha20-Poly1305) with a key derived
+  from the passphrase (Argon2id, 64 MiB, 3 iterations, random salt), plus the data key's
+  fingerprint (`key_id`). Clients refuse parameters outside 19-128 MiB, 2-10 iterations and 1-4
+  lanes, so a server cannot make them exhaust memory.
+- The passphrase has at least 12 characters; spaces around it are ignored. Whoever has the
+  server's data can try to guess it offline, at the cost of one Argon2id per attempt: several
+  random words are a good choice.
+- The **recovery key** is the data key itself with a checksum (9 groups of 8 hex digits). It
+  works wherever the passphrase does and cannot be cancelled.
+- Devices keep the data key in the OS keystore, never the passphrase. Neither ever goes to the
+  server, the logs or the preferences.
+- Changing the passphrase wraps the same data key again: nothing is uploaded and unlocked
+  devices go on. It does **not** lock out someone who had the old passphrase and a copy of the
+  old keyset, nor a lost device: for that, move to a new encrypted graph (new graph ID).
+
+### What is encrypted
+- **Ops**: the whole op, its kind included, as JSON padded to a multiple of 256 bytes. The
+  associated data is (format version, "op", graph ID, HLC): an op moved to another graph or HLC
+  does not open. The nonce is a keyed hash of the associated data and the content, so the same
+  op always gives the same bytes and the server drops repeated pushes (`UNIQUE(hlc, digest)`).
+- **Blobs**: a header with the length, the content and padding (Padmé: up to 12 % more, at least
+  1 KiB), in chunks of 64 KiB, each sealed with its number and a last-chunk flag, with a key per
+  content. The name on the server is a keyed hash of the blake3, never the blake3. Encrypting is
+  repeatable, so uploads resume; `Upload-Digest` carries the blake3 of the *encrypted* file for
+  the server to check. After decrypting, the client checks the real blake3.
+- The graph ID is part of the encryption: a graph directory cannot be renamed on the server.
+
+### What the server still sees
+- The graph ID (do not put anything private in it), IP addresses, tokens and connection times.
+- For each op: its HLC, that is, the device id and the **exact time of the edit** (to the
+  millisecond, also for offline edits), its order, and its size in steps of 256 bytes. So: how
+  many devices there are, when each one is used, how much is written.
+- The number of attachments, their approximate size, when they are uploaded and downloaded, and
+  whether the same file is uploaded again to the same graph.
+- When the passphrase changes, and the Argon2id parameters.
+
+It does not see titles, text, aliases, types, module data, file names, hashes of files, page or
+block ids, nor which kind of change an op is (though the op sent right after an upload is likely
+the one that registers the file).
+
+### What a hostile server can and cannot do
+It **cannot** read or alter content, make up ops, move them between graphs or HLCs, or swap
+files: such data fails to open, is not applied, and the app shows it (`sync_quarantine`, reason
+`not authentic`). It cannot turn encryption off (next section).
+
+It **can**:
+- withhold ops or files, from everybody or from some devices, or say it stored what it did not;
+- go back to an older state and show it to a new device. A device that had pulled further than
+  the server's last op notices, and uploads everything it knows again; otherwise nobody notices;
+- repeat or reorder ops, which changes nothing (last writer wins by the HLC, which is
+  authenticated);
+- offer an old keyset, so that an old passphrase works again for whoever knows it;
+- delete everything, and keep every version of every note ever pushed: deleting a note does not
+  remove its earlier encrypted versions;
+- serve a fake plaintext graph to a **new** device whose user forgets to turn encryption on.
+
+Anyone with a read-write token but without the key can add junk (ignored) or replace the
+keyset, which stops new devices from joining until an unlocked device sets the passphrase
+again. Every device with the key is trusted: there are no per-author signatures.
+
+### No way back to plaintext
+A client with a key uses the encrypted endpoints only. If the server says that the graph is
+plaintext, missing or has another key, it stops with an error and neither sends nor accepts
+anything; it never creates the graph by itself. The device also remembers (in `sync_state`, by
+graph ID) that the graph is encrypted, and refuses to sync that ID unencrypted with any server.
+Without the key in the keystore the app does not connect at all.
+
+In the other direction, the plain endpoints of an encrypted graph answer `409` (older clients
+stop there, before sending any note), and so do the read API and MCP.
+
+### Situations
+| Situation | What happens |
+|---|---|
+| Wrong passphrase | "wrong passphrase"; nothing changes |
+| Second device | Joins with the graph ID and the passphrase, or the recovery key |
+| Two devices create the same graph at once | The first one wins. With the same passphrase the other joins it; with a different one it is told that the graph is already encrypted |
+| Lost passphrase, some device still syncs | Set a new one there (Change passphrase does not ask for the old one) |
+| Lost passphrase, no device left | Only the recovery key opens the data. Without it, it is lost |
+| The server lost the graph | The client stops. "Change passphrase" creates it again with the same key and everything known to that device is uploaded |
+| The keystore was reset | Join again with the passphrase |
+| Two passphrase changes at once | The second is refused and can try again |
+
+### Moving a synced plaintext graph
+The server never converts a graph. The app proposes a new graph ID, creates it encrypted and
+uploads the full op log of the device, with the ops of other devices it knows (also when a
+restart from zero is needed later); the server drops the ones it already has. Then:
+1. let the first device finish, having synced the old graph just before;
+2. join the encrypted graph from every other device. Until then they keep writing to the old
+   one; what they had not sent goes up to the new one when they join;
+3. delete the old graph **and its backups** on the server: `docs/server.md`, "Deleting a graph".
+   What was stored in plaintext was readable until then: change any secret that matters.
+
+A token limited to some graphs needs the new ID added.
+
+### Endpoints (`/v1/graphs/{id}`)
+| Method | Path | Purpose |
+|---|---|---|
+| PUT | `/encrypted` | `{keyset}`: create if missing. Returns `{server_id, last_seq, read_only, keyset, keyset_revision}`, with the stored keyset if it existed |
+| GET | `/encrypted` | Same, `404` if missing, `409` if the graph is plaintext |
+| PUT | `/encrypted/keyset` | `{revision, keyset}`: new passphrase. `409` if the revision is not the current one, `400` for another data key |
+| POST | `/encrypted/ops` | `{ops:[{hlc, data}]}`, `data` in base64. Same limits and answer as `/ops` |
+| GET | `/encrypted/ops` | Like `/ops`, with `{seq, hlc, data}` |
+
+`/events` and `/blobs/{id}` are shared; a `PUT` of a blob needs `Upload-Digest`. The protocol
+version is still 2: servers without these endpoints answer `404` and the client says so. An op
+kind the client does not know stops the pull with "update this one" instead of being skipped.
+
+### Not covered
+- **The device**: the local database, files, history and search index are not encrypted by this.
+- The server cannot compact the log or tell which blobs are in use, so it never deletes a blob
+  of an encrypted graph (only abandoned partial uploads), and the log only grows, as in
+  plaintext graphs: under 1 KB per edit of a short block. To start small again there is no shortcut yet:
+  a new graph receives the full log.
+
 ## In the app
 Settings → Sync: server URL, graph ID (generate one on the first device, type the same on the
 others), token, "Test connection" (changes nothing on the server), "Enable sync", "Sync now"
@@ -119,6 +242,11 @@ and the client's state. It is off by default. While enabled, a top-bar icon show
 `http://` addresses outside this machine, a private network or a VPN range are flagged as
 unencrypted.
 
+- **End-to-end encryption** (switch): "New graph" asks for a passphrase twice; "Already
+  encrypted" joins with the passphrase or the recovery key. Once set up it offers "Change
+  passphrase" and "Recovery key". After moving from a plaintext graph it reminds the user that
+  the old one is still on the server.
+- The key of an encrypted graph is in the keystore too, as `sync.key.<graph ID>`.
 - URL, graph ID and the on/off switch are preferences (`sync.*`); the token is only kept in the
   OS keystore: Android Keystore (AES-GCM, ciphertext in preferences excluded from backup),
   libsecret on Linux (needs a running secret service such as GNOME Keyring or KWallet) and the

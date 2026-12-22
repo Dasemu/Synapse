@@ -31,6 +31,7 @@ roadmap in `docs/plan.md`.
 - `synapse-history`: automatic git-like snapshots of the graph.
 - `synapse-caldav`: CalDAV calendar + VTODO tasks.
 - `synapse-sync` / `synapse-server`: client-server protocol and axum server (`docs/sync.md`).
+- `synapse-crypto`: Argon2id and XChaCha20-Poly1305 primitives shared by modules and sync.
 - `synapse-modules`: sandboxed WebAssembly modules (wasmi), permissions, host crypto
   (`docs/modules.md`); module sources and SDK in `modules/` (own workspace, wasm32 only).
 - `synapse-mcp`: MCP tools for AI assistants; stdio binary + HTTP service (`docs/mcp.md`).
@@ -42,6 +43,8 @@ roadmap in `docs/plan.md`.
   in-memory backend).
 - Core crates are sync-free of UI concerns and must compile for Android (no desktop-only deps
   in `synapse-core`).
+- Encrypted sync: ops leave and enter `SyncClient` only through `push_ops` / `pull_ops`. A change
+  to what is encrypted or how (`synapse-sync/src/encryption.rs`) bumps `ENCRYPTION_VERSION`.
 - IDs are UUIDv7 (time-ordered). Journals are keyed by local date `YYYY-MM-DD`.
 - Several processes write the same graph with one actor id (app, stdio MCP). Write through `Graph`
   methods or `Graph::transaction`; code that opens its own `BEGIN IMMEDIATE` must call

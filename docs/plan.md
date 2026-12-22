@@ -53,7 +53,8 @@ knowledge resurfaces on its own.
     journals), local neighborhood, heat map of activity.
 15. Extras: queries (Datalog-lite filters), templates, flashcards (SRS), quick capture
     (Android share target, global hotkey on desktop), web clipper via share, encryption at
-    rest for the server, PDF/image annotation as blocks (later).
+    rest for the server (done as optional end-to-end encrypted graphs, `docs/sync.md`),
+    PDF/image annotation as blocks (later).
 
 ## Phases
 - **Phase 0 – Foundation** (this branch): workspace, `synapse-core` (model, SQLite store,
