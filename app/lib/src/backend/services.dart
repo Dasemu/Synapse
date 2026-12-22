@@ -1,6 +1,7 @@
 import '../rust/api/graph.dart';
 import 'ai_backend.dart';
 import 'calendar_backend.dart';
+import 'editing_backend.dart';
 import 'history_backend.dart';
 import 'importer_backend.dart';
 import 'review_backend.dart';
@@ -18,6 +19,7 @@ class GraphServices {
     this.calendar,
     this.importer,
     this.review,
+    this.editing,
   });
 
   factory GraphServices.ffi(SynapseGraph g) => GraphServices(
@@ -28,6 +30,7 @@ class GraphServices {
     calendar: openCalendarBackend(g),
     importer: openImporterBackend(g),
     review: openReviewBackend(g),
+    editing: openEditingBackend(g),
   );
 
   HistoryBackend? history;
@@ -37,4 +40,5 @@ class GraphServices {
   CalendarBackend? calendar;
   ImporterBackend? importer;
   ReviewBackend? review;
+  EditingBackend? editing;
 }

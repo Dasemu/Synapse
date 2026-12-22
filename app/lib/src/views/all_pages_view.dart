@@ -109,9 +109,12 @@ class _AllPagesViewState extends State<AllPagesView> {
     if (ok != true) return;
     final ids = [for (final p in targets) p.id];
     try {
-      for (final id in ids) {
-        await app.queue.run(() => app.backend.deletePage(id));
-      }
+      // One task: one undo step.
+      await app.queue.run(() async {
+        for (final id in ids) {
+          await app.backend.deletePage(id);
+        }
+      });
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
       app.reload();

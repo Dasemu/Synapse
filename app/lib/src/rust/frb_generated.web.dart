@@ -6,11 +6,19 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/ai.dart';
+import 'api/annotations.dart';
+import 'api/calendar.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
+import 'api/history.dart';
+import 'api/importer.dart';
 import 'api/layout.dart';
+import 'api/review.dart';
 import 'api/search_service.dart';
 import 'api/sync.dart';
+import 'api/templates.dart';
+import 'api/undo.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -28,8 +36,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_AiServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_CalendarServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ForceLayoutPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_HistoryServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ImportServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ReviewServicePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService;
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_SearchServicePtr => wire
@@ -47,8 +75,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  AiService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    dynamic raw,
+  );
+
+  @protected
+  CalendarService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    dynamic raw,
+  );
+
+  @protected
   ForceLayout
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  HistoryService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    dynamic raw,
+  );
+
+  @protected
+  ImportService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    dynamic raw,
+  );
+
+  @protected
+  ReviewService
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     dynamic raw,
   );
 
@@ -77,6 +135,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    dynamic raw,
+  );
+
+  @protected
+  CalendarService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    dynamic raw,
+  );
+
+  @protected
+  HistoryService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    dynamic raw,
+  );
+
+  @protected
+  ImportService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    dynamic raw,
+  );
+
+  @protected
+  ReviewService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    dynamic raw,
+  );
+
+  @protected
+  SearchService
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    dynamic raw,
+  );
+
+  @protected
   SynapseGraph
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     dynamic raw,
@@ -89,8 +183,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    dynamic raw,
+  );
+
+  @protected
+  CalendarService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    dynamic raw,
+  );
+
+  @protected
   ForceLayout
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    dynamic raw,
+  );
+
+  @protected
+  HistoryService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    dynamic raw,
+  );
+
+  @protected
+  ImportService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    dynamic raw,
+  );
+
+  @protected
+  ReviewService
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     dynamic raw,
   );
 
@@ -113,7 +237,59 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AiAskEvent> dco_decode_StreamSink_ai_ask_event_Sse(
+    dynamic raw,
+  );
+
+  @protected
+  RustStreamSink<ImportEvent> dco_decode_StreamSink_import_event_Sse(
+    dynamic raw,
+  );
+
+  @protected
   String dco_decode_String(dynamic raw);
+
+  @protected
+  AiAskEvent dco_decode_ai_ask_event(dynamic raw);
+
+  @protected
+  AiCitation dco_decode_ai_citation(dynamic raw);
+
+  @protected
+  AiConsolidation dco_decode_ai_consolidation(dynamic raw);
+
+  @protected
+  AiIndexStatus dco_decode_ai_index_status(dynamic raw);
+
+  @protected
+  AiLink dco_decode_ai_link(dynamic raw);
+
+  @protected
+  AiProposal dco_decode_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider dco_decode_ai_provider(dynamic raw);
+
+  @protected
+  AiRewrite dco_decode_ai_rewrite(dynamic raw);
+
+  @protected
+  AiSuggestions dco_decode_ai_suggestions(dynamic raw);
+
+  @protected
+  AiTag dco_decode_ai_tag(dynamic raw);
+
+  @protected
+  AiTask dco_decode_ai_task(dynamic raw);
+
+  @protected
+  AiTasks dco_decode_ai_tasks(dynamic raw);
+
+  @protected
+  AiText dco_decode_ai_text(dynamic raw);
+
+  @protected
+  AiTokens dco_decode_ai_tokens(dynamic raw);
 
   @protected
   AssetDto dco_decode_asset_dto(dynamic raw);
@@ -134,10 +310,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  AiProposal dco_decode_box_autoadd_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider dco_decode_box_autoadd_ai_provider(dynamic raw);
+
+  @protected
   BlockRefDto dco_decode_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  CalendarAccountData dco_decode_box_autoadd_calendar_account_data(dynamic raw);
+
+  @protected
+  CalendarEventData dco_decode_box_autoadd_calendar_event_data(dynamic raw);
+
+  @protected
+  CalendarEventFields dco_decode_box_autoadd_calendar_event_fields(dynamic raw);
+
+  @protected
+  HistorySnapshot dco_decode_box_autoadd_history_snapshot(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  ImageRegion dco_decode_box_autoadd_image_region(dynamic raw);
+
+  @protected
+  ImportReportData dco_decode_box_autoadd_import_report_data(dynamic raw);
+
+  @protected
+  LinkHint dco_decode_box_autoadd_link_hint(dynamic raw);
+
+  @protected
+  NoteSearchOptions dco_decode_box_autoadd_note_search_options(dynamic raw);
 
   @protected
   PageData dco_decode_box_autoadd_page_data(dynamic raw);
@@ -146,7 +352,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Place dco_decode_box_autoadd_place(dynamic raw);
 
   @protected
+  QuickResults dco_decode_box_autoadd_quick_results(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  CalendarAccountData dco_decode_calendar_account_data(dynamic raw);
+
+  @protected
+  CalendarEventData dco_decode_calendar_event_data(dynamic raw);
+
+  @protected
+  CalendarEventFields dco_decode_calendar_event_fields(dynamic raw);
+
+  @protected
+  CalendarSaveResult dco_decode_calendar_save_result(dynamic raw);
+
+  @protected
+  CalendarSourceData dco_decode_calendar_source_data(dynamic raw);
+
+  @protected
+  CalendarSyncOutcome dco_decode_calendar_sync_outcome(dynamic raw);
+
+  @protected
+  CardGrade dco_decode_card_grade(dynamic raw);
+
+  @protected
+  CardLineDto dco_decode_card_line_dto(dynamic raw);
 
   @protected
   EditDto dco_decode_edit_dto(dynamic raw);
@@ -155,10 +388,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_32(dynamic raw);
 
   @protected
+  double dco_decode_f_64(dynamic raw);
+
+  @protected
+  ForgottenDto dco_decode_forgotten_dto(dynamic raw);
+
+  @protected
   GraphData dco_decode_graph_data(dynamic raw);
 
   @protected
   GraphNode dco_decode_graph_node(dynamic raw);
+
+  @protected
+  HistoryPageVersion dco_decode_history_page_version(dynamic raw);
+
+  @protected
+  HistoryPush dco_decode_history_push(dynamic raw);
+
+  @protected
+  HistoryRestore dco_decode_history_restore(dynamic raw);
+
+  @protected
+  HistorySnapshot dco_decode_history_snapshot(dynamic raw);
 
   @protected
   HubDto dco_decode_hub_dto(dynamic raw);
@@ -176,13 +427,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  ImageAnnotation dco_decode_image_annotation(dynamic raw);
+
+  @protected
+  ImageRegion dco_decode_image_region(dynamic raw);
+
+  @protected
+  ImportEvent dco_decode_import_event(dynamic raw);
+
+  @protected
+  ImportPreviewData dco_decode_import_preview_data(dynamic raw);
+
+  @protected
+  ImportReportData dco_decode_import_report_data(dynamic raw);
+
+  @protected
+  IndexStatus dco_decode_index_status(dynamic raw);
+
+  @protected
   LayoutFrame dco_decode_layout_frame(dynamic raw);
 
   @protected
   LegacyCandidate dco_decode_legacy_candidate(dynamic raw);
 
   @protected
+  LinkHint dco_decode_link_hint(dynamic raw);
+
+  @protected
+  LinkHints dco_decode_link_hints(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AiCitation> dco_decode_list_ai_citation(dynamic raw);
+
+  @protected
+  List<AiLink> dco_decode_list_ai_link(dynamic raw);
+
+  @protected
+  List<AiTag> dco_decode_list_ai_tag(dynamic raw);
+
+  @protected
+  List<AiTask> dco_decode_list_ai_task(dynamic raw);
 
   @protected
   List<BacklinkGroup> dco_decode_list_backlink_group(dynamic raw);
@@ -194,16 +481,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockHit> dco_decode_list_block_hit(dynamic raw);
 
   @protected
+  List<CalendarEventData> dco_decode_list_calendar_event_data(dynamic raw);
+
+  @protected
+  List<CalendarSourceData> dco_decode_list_calendar_source_data(dynamic raw);
+
+  @protected
+  List<CardLineDto> dco_decode_list_card_line_dto(dynamic raw);
+
+  @protected
   List<EditDto> dco_decode_list_edit_dto(dynamic raw);
+
+  @protected
+  List<ForgottenDto> dco_decode_list_forgotten_dto(dynamic raw);
 
   @protected
   List<GraphNode> dco_decode_list_graph_node(dynamic raw);
 
   @protected
+  List<HistoryPageVersion> dco_decode_list_history_page_version(dynamic raw);
+
+  @protected
+  List<HistorySnapshot> dco_decode_list_history_snapshot(dynamic raw);
+
+  @protected
   List<HubDto> dco_decode_list_hub_dto(dynamic raw);
 
   @protected
+  List<ImageAnnotation> dco_decode_list_image_annotation(dynamic raw);
+
+  @protected
   List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw);
+
+  @protected
+  List<LinkHint> dco_decode_list_link_hint(dynamic raw);
+
+  @protected
+  List<MemoryDto> dco_decode_list_memory_dto(dynamic raw);
 
   @protected
   List<ModuleDto> dco_decode_list_module_dto(dynamic raw);
@@ -213,6 +527,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<NamespaceEntry> dco_decode_list_namespace_entry(dynamic raw);
+
+  @protected
+  List<NoteHit> dco_decode_list_note_hit(dynamic raw);
 
   @protected
   List<PageBrief> dco_decode_list_page_brief(dynamic raw);
@@ -242,16 +559,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<QueryHitDto> dco_decode_list_query_hit_dto(dynamic raw);
+
+  @protected
   List<RelatedDto> dco_decode_list_related_dto(dynamic raw);
 
   @protected
+  List<ReviewCardDto> dco_decode_list_review_card_dto(dynamic raw);
+
+  @protected
+  List<SnippetPart> dco_decode_list_snippet_part(dynamic raw);
+
+  @protected
   List<TagDto> dco_decode_list_tag_dto(dynamic raw);
+
+  @protected
+  List<TemplateDto> dco_decode_list_template_dto(dynamic raw);
 
   @protected
   List<TimelineDayDto> dco_decode_list_timeline_day_dto(dynamic raw);
 
   @protected
   List<TitleHit> dco_decode_list_title_hit(dynamic raw);
+
+  @protected
+  MemoryDto dco_decode_memory_dto(dynamic raw);
 
   @protected
   ModuleDto dco_decode_module_dto(dynamic raw);
@@ -263,16 +595,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NamespaceEntry dco_decode_namespace_entry(dynamic raw);
 
   @protected
+  NoteHit dco_decode_note_hit(dynamic raw);
+
+  @protected
+  NoteSearchOptions dco_decode_note_search_options(dynamic raw);
+
+  @protected
+  NoteSearchResults dco_decode_note_search_results(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  AiProposal? dco_decode_opt_box_autoadd_ai_proposal(dynamic raw);
+
+  @protected
+  AiProvider? dco_decode_opt_box_autoadd_ai_provider(dynamic raw);
 
   @protected
   BlockRefDto? dco_decode_opt_box_autoadd_block_ref_dto(dynamic raw);
 
   @protected
+  HistorySnapshot? dco_decode_opt_box_autoadd_history_snapshot(dynamic raw);
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  ImportReportData? dco_decode_opt_box_autoadd_import_report_data(dynamic raw);
+
+  @protected
   PageData? dco_decode_opt_box_autoadd_page_data(dynamic raw);
+
+  @protected
+  QuickResults? dco_decode_opt_box_autoadd_quick_results(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -299,10 +655,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind dco_decode_place_kind(dynamic raw);
 
   @protected
+  QueryHitDto dco_decode_query_hit_dto(dynamic raw);
+
+  @protected
+  QueryResultDto dco_decode_query_result_dto(dynamic raw);
+
+  @protected
+  QuickResults dco_decode_quick_results(dynamic raw);
+
+  @protected
   (String?, String?) dco_decode_record_opt_string_opt_string(dynamic raw);
 
   @protected
   RelatedDto dco_decode_related_dto(dynamic raw);
+
+  @protected
+  ReviewCardDto dco_decode_review_card_dto(dynamic raw);
+
+  @protected
+  SearchJournals dco_decode_search_journals(dynamic raw);
+
+  @protected
+  SearchScope dco_decode_search_scope(dynamic raw);
+
+  @protected
+  SearchStemming dco_decode_search_stemming(dynamic raw);
+
+  @protected
+  SnippetPart dco_decode_snippet_part(dynamic raw);
+
+  @protected
+  SuggestionsDto dco_decode_suggestions_dto(dynamic raw);
 
   @protected
   SyncPhase dco_decode_sync_phase(dynamic raw);
@@ -315,6 +698,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagDto dco_decode_tag_dto(dynamic raw);
+
+  @protected
+  TemplateDto dco_decode_template_dto(dynamic raw);
+
+  @protected
+  TemplateSource dco_decode_template_source(dynamic raw);
 
   @protected
   TimelineDayDto dco_decode_timeline_day_dto(dynamic raw);
@@ -335,6 +724,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_8(dynamic raw);
 
   @protected
+  UndoAvailable dco_decode_undo_available(dynamic raw);
+
+  @protected
+  UndoReport dco_decode_undo_report(dynamic raw);
+
+  @protected
+  UndoStatus dco_decode_undo_status(dynamic raw);
+
+  @protected
   void dco_decode_unit(dynamic raw);
 
   @protected
@@ -344,8 +742,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  AiService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ForceLayout
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewService
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     SseDeserializer deserializer,
   );
 
@@ -374,6 +802,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SearchService
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SynapseGraph
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SseDeserializer deserializer,
@@ -386,8 +850,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ForceLayout
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewService
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     SseDeserializer deserializer,
   );
 
@@ -410,7 +904,59 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AiAskEvent> sse_decode_StreamSink_ai_ask_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<ImportEvent> sse_decode_StreamSink_import_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  AiAskEvent sse_decode_ai_ask_event(SseDeserializer deserializer);
+
+  @protected
+  AiCitation sse_decode_ai_citation(SseDeserializer deserializer);
+
+  @protected
+  AiConsolidation sse_decode_ai_consolidation(SseDeserializer deserializer);
+
+  @protected
+  AiIndexStatus sse_decode_ai_index_status(SseDeserializer deserializer);
+
+  @protected
+  AiLink sse_decode_ai_link(SseDeserializer deserializer);
+
+  @protected
+  AiProposal sse_decode_ai_proposal(SseDeserializer deserializer);
+
+  @protected
+  AiProvider sse_decode_ai_provider(SseDeserializer deserializer);
+
+  @protected
+  AiRewrite sse_decode_ai_rewrite(SseDeserializer deserializer);
+
+  @protected
+  AiSuggestions sse_decode_ai_suggestions(SseDeserializer deserializer);
+
+  @protected
+  AiTag sse_decode_ai_tag(SseDeserializer deserializer);
+
+  @protected
+  AiTask sse_decode_ai_task(SseDeserializer deserializer);
+
+  @protected
+  AiTasks sse_decode_ai_tasks(SseDeserializer deserializer);
+
+  @protected
+  AiText sse_decode_ai_text(SseDeserializer deserializer);
+
+  @protected
+  AiTokens sse_decode_ai_tokens(SseDeserializer deserializer);
 
   @protected
   AssetDto sse_decode_asset_dto(SseDeserializer deserializer);
@@ -431,12 +977,54 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  AiProposal sse_decode_box_autoadd_ai_proposal(SseDeserializer deserializer);
+
+  @protected
+  AiProvider sse_decode_box_autoadd_ai_provider(SseDeserializer deserializer);
+
+  @protected
   BlockRefDto sse_decode_box_autoadd_block_ref_dto(
     SseDeserializer deserializer,
   );
 
   @protected
+  CalendarAccountData sse_decode_box_autoadd_calendar_account_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventData sse_decode_box_autoadd_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventFields sse_decode_box_autoadd_calendar_event_fields(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistorySnapshot sse_decode_box_autoadd_history_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  ImageRegion sse_decode_box_autoadd_image_region(SseDeserializer deserializer);
+
+  @protected
+  ImportReportData sse_decode_box_autoadd_import_report_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LinkHint sse_decode_box_autoadd_link_hint(SseDeserializer deserializer);
+
+  @protected
+  NoteSearchOptions sse_decode_box_autoadd_note_search_options(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PageData sse_decode_box_autoadd_page_data(SseDeserializer deserializer);
@@ -445,7 +1033,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Place sse_decode_box_autoadd_place(SseDeserializer deserializer);
 
   @protected
+  QuickResults sse_decode_box_autoadd_quick_results(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  CalendarAccountData sse_decode_calendar_account_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventData sse_decode_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarEventFields sse_decode_calendar_event_fields(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSaveResult sse_decode_calendar_save_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSourceData sse_decode_calendar_source_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CalendarSyncOutcome sse_decode_calendar_sync_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CardGrade sse_decode_card_grade(SseDeserializer deserializer);
+
+  @protected
+  CardLineDto sse_decode_card_line_dto(SseDeserializer deserializer);
 
   @protected
   EditDto sse_decode_edit_dto(SseDeserializer deserializer);
@@ -454,10 +1083,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  ForgottenDto sse_decode_forgotten_dto(SseDeserializer deserializer);
+
+  @protected
   GraphData sse_decode_graph_data(SseDeserializer deserializer);
 
   @protected
   GraphNode sse_decode_graph_node(SseDeserializer deserializer);
+
+  @protected
+  HistoryPageVersion sse_decode_history_page_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryPush sse_decode_history_push(SseDeserializer deserializer);
+
+  @protected
+  HistoryRestore sse_decode_history_restore(SseDeserializer deserializer);
+
+  @protected
+  HistorySnapshot sse_decode_history_snapshot(SseDeserializer deserializer);
 
   @protected
   HubDto sse_decode_hub_dto(SseDeserializer deserializer);
@@ -475,13 +1124,51 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  ImageAnnotation sse_decode_image_annotation(SseDeserializer deserializer);
+
+  @protected
+  ImageRegion sse_decode_image_region(SseDeserializer deserializer);
+
+  @protected
+  ImportEvent sse_decode_import_event(SseDeserializer deserializer);
+
+  @protected
+  ImportPreviewData sse_decode_import_preview_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportReportData sse_decode_import_report_data(SseDeserializer deserializer);
+
+  @protected
+  IndexStatus sse_decode_index_status(SseDeserializer deserializer);
+
+  @protected
   LayoutFrame sse_decode_layout_frame(SseDeserializer deserializer);
 
   @protected
   LegacyCandidate sse_decode_legacy_candidate(SseDeserializer deserializer);
 
   @protected
+  LinkHint sse_decode_link_hint(SseDeserializer deserializer);
+
+  @protected
+  LinkHints sse_decode_link_hints(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AiCitation> sse_decode_list_ai_citation(SseDeserializer deserializer);
+
+  @protected
+  List<AiLink> sse_decode_list_ai_link(SseDeserializer deserializer);
+
+  @protected
+  List<AiTag> sse_decode_list_ai_tag(SseDeserializer deserializer);
+
+  @protected
+  List<AiTask> sse_decode_list_ai_task(SseDeserializer deserializer);
 
   @protected
   List<BacklinkGroup> sse_decode_list_backlink_group(
@@ -495,18 +1182,57 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockHit> sse_decode_list_block_hit(SseDeserializer deserializer);
 
   @protected
+  List<CalendarEventData> sse_decode_list_calendar_event_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CalendarSourceData> sse_decode_list_calendar_source_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CardLineDto> sse_decode_list_card_line_dto(SseDeserializer deserializer);
+
+  @protected
   List<EditDto> sse_decode_list_edit_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ForgottenDto> sse_decode_list_forgotten_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GraphNode> sse_decode_list_graph_node(SseDeserializer deserializer);
 
   @protected
+  List<HistoryPageVersion> sse_decode_list_history_page_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistorySnapshot> sse_decode_list_history_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<HubDto> sse_decode_list_hub_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ImageAnnotation> sse_decode_list_image_annotation(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<LegacyCandidate> sse_decode_list_legacy_candidate(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<LinkHint> sse_decode_list_link_hint(SseDeserializer deserializer);
+
+  @protected
+  List<MemoryDto> sse_decode_list_memory_dto(SseDeserializer deserializer);
 
   @protected
   List<ModuleDto> sse_decode_list_module_dto(SseDeserializer deserializer);
@@ -520,6 +1246,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NamespaceEntry> sse_decode_list_namespace_entry(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<NoteHit> sse_decode_list_note_hit(SseDeserializer deserializer);
 
   @protected
   List<PageBrief> sse_decode_list_page_brief(SseDeserializer deserializer);
@@ -549,10 +1278,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<QueryHitDto> sse_decode_list_query_hit_dto(SseDeserializer deserializer);
+
+  @protected
   List<RelatedDto> sse_decode_list_related_dto(SseDeserializer deserializer);
 
   @protected
+  List<ReviewCardDto> sse_decode_list_review_card_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SnippetPart> sse_decode_list_snippet_part(SseDeserializer deserializer);
+
+  @protected
   List<TagDto> sse_decode_list_tag_dto(SseDeserializer deserializer);
+
+  @protected
+  List<TemplateDto> sse_decode_list_template_dto(SseDeserializer deserializer);
 
   @protected
   List<TimelineDayDto> sse_decode_list_timeline_day_dto(
@@ -561,6 +1304,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TitleHit> sse_decode_list_title_hit(SseDeserializer deserializer);
+
+  @protected
+  MemoryDto sse_decode_memory_dto(SseDeserializer deserializer);
 
   @protected
   ModuleDto sse_decode_module_dto(SseDeserializer deserializer);
@@ -572,7 +1318,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NamespaceEntry sse_decode_namespace_entry(SseDeserializer deserializer);
 
   @protected
+  NoteHit sse_decode_note_hit(SseDeserializer deserializer);
+
+  @protected
+  NoteSearchOptions sse_decode_note_search_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  NoteSearchResults sse_decode_note_search_results(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  AiProposal? sse_decode_opt_box_autoadd_ai_proposal(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiProvider? sse_decode_opt_box_autoadd_ai_provider(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BlockRefDto? sse_decode_opt_box_autoadd_block_ref_dto(
@@ -580,10 +1349,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  HistorySnapshot? sse_decode_opt_box_autoadd_history_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  ImportReportData? sse_decode_opt_box_autoadd_import_report_data(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PageData? sse_decode_opt_box_autoadd_page_data(SseDeserializer deserializer);
+
+  @protected
+  QuickResults? sse_decode_opt_box_autoadd_quick_results(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -612,12 +1396,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaceKind sse_decode_place_kind(SseDeserializer deserializer);
 
   @protected
+  QueryHitDto sse_decode_query_hit_dto(SseDeserializer deserializer);
+
+  @protected
+  QueryResultDto sse_decode_query_result_dto(SseDeserializer deserializer);
+
+  @protected
+  QuickResults sse_decode_quick_results(SseDeserializer deserializer);
+
+  @protected
   (String?, String?) sse_decode_record_opt_string_opt_string(
     SseDeserializer deserializer,
   );
 
   @protected
   RelatedDto sse_decode_related_dto(SseDeserializer deserializer);
+
+  @protected
+  ReviewCardDto sse_decode_review_card_dto(SseDeserializer deserializer);
+
+  @protected
+  SearchJournals sse_decode_search_journals(SseDeserializer deserializer);
+
+  @protected
+  SearchScope sse_decode_search_scope(SseDeserializer deserializer);
+
+  @protected
+  SearchStemming sse_decode_search_stemming(SseDeserializer deserializer);
+
+  @protected
+  SnippetPart sse_decode_snippet_part(SseDeserializer deserializer);
+
+  @protected
+  SuggestionsDto sse_decode_suggestions_dto(SseDeserializer deserializer);
 
   @protected
   SyncPhase sse_decode_sync_phase(SseDeserializer deserializer);
@@ -630,6 +1441,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagDto sse_decode_tag_dto(SseDeserializer deserializer);
+
+  @protected
+  TemplateDto sse_decode_template_dto(SseDeserializer deserializer);
+
+  @protected
+  TemplateSource sse_decode_template_source(SseDeserializer deserializer);
 
   @protected
   TimelineDayDto sse_decode_timeline_day_dto(SseDeserializer deserializer);
@@ -650,6 +1467,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
+  UndoAvailable sse_decode_undo_available(SseDeserializer deserializer);
+
+  @protected
+  UndoReport sse_decode_undo_report(SseDeserializer deserializer);
+
+  @protected
+  UndoStatus sse_decode_undo_status(SseDeserializer deserializer);
+
+  @protected
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
@@ -663,8 +1489,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    ImportService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
     SseSerializer serializer,
   );
 
@@ -698,6 +1559,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    ImportService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSearchService(
+    SearchService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
     SynapseGraph self,
     SseSerializer serializer,
@@ -712,8 +1615,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    AiService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    CalendarService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     ForceLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    HistoryService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    ImportService self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    ReviewService self,
     SseSerializer serializer,
   );
 
@@ -739,7 +1677,64 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_ai_ask_event_Sse(
+    RustStreamSink<AiAskEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_import_event_Sse(
+    RustStreamSink<ImportEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_ask_event(AiAskEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_citation(AiCitation self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_consolidation(
+    AiConsolidation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_index_status(AiIndexStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_link(AiLink self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_proposal(AiProposal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_provider(AiProvider self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_rewrite(AiRewrite self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_suggestions(AiSuggestions self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tag(AiTag self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_task(AiTask self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tasks(AiTasks self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_text(AiText self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_tokens(AiTokens self, SseSerializer serializer);
 
   @protected
   void sse_encode_asset_dto(AssetDto self, SseSerializer serializer);
@@ -760,14 +1755,74 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_ai_proposal(
+    AiProposal self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ai_provider(
+    AiProvider self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_block_ref_dto(
     BlockRefDto self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_box_autoadd_calendar_account_data(
+    CalendarAccountData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_calendar_event_data(
+    CalendarEventData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_calendar_event_fields(
+    CalendarEventFields self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_history_snapshot(
+    HistorySnapshot self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_image_region(
+    ImageRegion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_import_report_data(
+    ImportReportData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_link_hint(
+    LinkHint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_note_search_options(
+    NoteSearchOptions self,
     SseSerializer serializer,
   );
 
@@ -781,7 +1836,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_place(Place self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_quick_results(
+    QuickResults self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_calendar_account_data(
+    CalendarAccountData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_event_data(
+    CalendarEventData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_event_fields(
+    CalendarEventFields self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_save_result(
+    CalendarSaveResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_source_data(
+    CalendarSourceData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_calendar_sync_outcome(
+    CalendarSyncOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_card_grade(CardGrade self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_card_line_dto(CardLineDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_edit_dto(EditDto self, SseSerializer serializer);
@@ -790,10 +1893,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_forgotten_dto(ForgottenDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_graph_data(GraphData self, SseSerializer serializer);
 
   @protected
   void sse_encode_graph_node(GraphNode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_history_page_version(
+    HistoryPageVersion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_push(HistoryPush self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_history_restore(
+    HistoryRestore self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_snapshot(
+    HistorySnapshot self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_hub_dto(HubDto self, SseSerializer serializer);
@@ -811,6 +1941,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_image_annotation(
+    ImageAnnotation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_image_region(ImageRegion self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_event(ImportEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_preview_data(
+    ImportPreviewData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_report_data(
+    ImportReportData self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_index_status(IndexStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_layout_frame(LayoutFrame self, SseSerializer serializer);
 
   @protected
@@ -820,7 +1977,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_link_hint(LinkHint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_hints(LinkHints self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_citation(
+    List<AiCitation> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ai_link(List<AiLink> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_tag(List<AiTag> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_task(List<AiTask> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_backlink_group(
@@ -835,7 +2013,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_block_hit(List<BlockHit> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_calendar_event_data(
+    List<CalendarEventData> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_calendar_source_data(
+    List<CalendarSourceData> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_card_line_dto(
+    List<CardLineDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_edit_dto(List<EditDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_forgotten_dto(
+    List<ForgottenDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_graph_node(
@@ -844,11 +2046,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_history_page_version(
+    List<HistoryPageVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_snapshot(
+    List<HistorySnapshot> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_hub_dto(List<HubDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_image_annotation(
+    List<ImageAnnotation> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_legacy_candidate(
     List<LegacyCandidate> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_link_hint(List<LinkHint> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_memory_dto(
+    List<MemoryDto> self,
     SseSerializer serializer,
   );
 
@@ -869,6 +2098,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<NamespaceEntry> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_note_hit(List<NoteHit> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_page_brief(
@@ -916,13 +2148,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_query_hit_dto(
+    List<QueryHitDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_related_dto(
     List<RelatedDto> self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_review_card_dto(
+    List<ReviewCardDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_snippet_part(
+    List<SnippetPart> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tag_dto(List<TagDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_template_dto(
+    List<TemplateDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_timeline_day_dto(
@@ -932,6 +2188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_title_hit(List<TitleHit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_memory_dto(MemoryDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_module_dto(ModuleDto self, SseSerializer serializer);
@@ -946,11 +2205,44 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_note_hit(NoteHit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_note_search_options(
+    NoteSearchOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_note_search_results(
+    NoteSearchResults self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_ai_proposal(
+    AiProposal? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ai_provider(
+    AiProvider? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_block_ref_dto(
     BlockRefDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_history_snapshot(
+    HistorySnapshot? self,
     SseSerializer serializer,
   );
 
@@ -961,8 +2253,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_import_report_data(
+    ImportReportData? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_page_data(
     PageData? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_quick_results(
+    QuickResults? self,
     SseSerializer serializer,
   );
 
@@ -994,6 +2298,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_place_kind(PlaceKind self, SseSerializer serializer);
 
   @protected
+  void sse_encode_query_hit_dto(QueryHitDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_query_result_dto(
+    QueryResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_quick_results(QuickResults self, SseSerializer serializer);
+
+  @protected
   void sse_encode_record_opt_string_opt_string(
     (String?, String?) self,
     SseSerializer serializer,
@@ -1001,6 +2317,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_related_dto(RelatedDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_review_card_dto(ReviewCardDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_search_journals(
+    SearchJournals self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_search_scope(SearchScope self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_search_stemming(
+    SearchStemming self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_snippet_part(SnippetPart self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_suggestions_dto(
+    SuggestionsDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_sync_phase(SyncPhase self, SseSerializer serializer);
@@ -1013,6 +2356,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_tag_dto(TagDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_template_dto(TemplateDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_template_source(
+    TemplateSource self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_timeline_day_dto(
@@ -1036,6 +2388,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_undo_available(UndoAvailable self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_undo_report(UndoReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_undo_status(UndoStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_unit(void self, SseSerializer serializer);
 
   @protected
@@ -1046,6 +2407,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
 class RustLibWire implements BaseWire {
   RustLibWire.fromExternalLibrary(ExternalLibrary lib);
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+        ptr,
+      );
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
@@ -1060,6 +2453,54 @@ class RustLibWire implements BaseWire {
     int ptr,
   ) => wasmModule
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
         ptr,
       );
 
@@ -1119,12 +2560,62 @@ external RustLibWasmModule get wasmModule;
 @anonymous
 extension type RustLibWasmModule._(JSObject _) implements JSObject {
   external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAiService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCalendarService(
+    int ptr,
+  );
+
+  external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
     int ptr,
   );
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForceLayout(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHistoryService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReviewService(
     int ptr,
   );
 

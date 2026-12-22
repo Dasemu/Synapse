@@ -4,9 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'annotations.dart';
 import 'dto.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
+import 'templates.dart';
+import 'undo.dart';
 
 // These functions are ignored because they are not marked as `pub`: `asset_dto`, `lock`, `outline`, `page_view`, `parse_date`, `parse_day`, `parse_id`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `shared`
@@ -14,6 +18,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SynapseGraph>>
 abstract class SynapseGraph implements RustOpaqueInterface {
   Future<void> addAlias({required String pageId, required String alias});
+
+  /// Adds a note on `region` of `image`, shown by block `block_id`.
+  Future<ImageAnnotation> addAnnotation({
+    required String blockId,
+    required String image,
+    required ImageRegion region,
+    required String note,
+  });
 
   Future<PageDto> addPageTag({required String pageId, required String tag});
 
@@ -92,6 +104,13 @@ abstract class SynapseGraph implements RustOpaqueInterface {
     required String content,
   });
 
+  /// Copies a template after `block_id`, or in its place when that block is empty. Returns
+  /// the first new block (`None` for an empty template, which changes nothing).
+  Future<String?> insertTemplate({
+    required String templateId,
+    required String blockId,
+  });
+
   /// Reads and validates a module file without installing it (for the consent dialog).
   Future<ModuleDto> inspectModule({required List<int> wasm});
 
@@ -100,6 +119,8 @@ abstract class SynapseGraph implements RustOpaqueInterface {
     required List<int> wasm,
     required List<String> granted,
   });
+
+  Future<bool> isTemplate({required String pageId});
 
   /// The journal of `date` (created if missing).
   Future<PageData> journal({required String date});
@@ -163,6 +184,9 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   Future<PageData?> page({required String id});
 
+  /// Annotations of every image on a page, in outline order.
+  Future<List<ImageAnnotation>> pageAnnotations({required String pageId});
+
   /// Page by title or alias, without creating it.
   Future<PageData?> pageByTitle({required String title});
 
@@ -187,6 +211,8 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   /// Records navigation between pages (strengthens their synapse).
   Future<void> recordVisit({String? from, required String to});
+
+  Future<UndoReport> redo();
 
   /// Notes related to `page_id` by spreading activation.
   Future<List<RelatedDto>> related({
@@ -237,6 +263,9 @@ abstract class SynapseGraph implements RustOpaqueInterface {
     required String description,
   });
 
+  /// Chooses the page every new journal starts from (`None`: journals start empty).
+  Future<void> setJournalTemplate({String? pageId});
+
   Future<void> setModuleEnabled({required String id, required bool enabled});
 
   /// Replaces the tags of a page (names only, stored sorted). Journals and templates cannot
@@ -245,6 +274,8 @@ abstract class SynapseGraph implements RustOpaqueInterface {
     required String pageId,
     required List<String> tags,
   });
+
+  Future<void> setPageTemplate({required String pageId, required bool on_});
 
   /// Sets (or with `None` clears) the single type of a page. Journals and templates cannot be
   /// typed.
@@ -259,6 +290,9 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// Every tag in use (listed or implied by a type) with its number of pages, most used first.
   Future<List<TagDto>> tagCatalog();
 
+  /// Every template: pages, then blocks, then hubs, each by name.
+  Future<List<TemplateDto>> templates();
+
   /// Timeline data for `[from, to]` (oldest first) with titles of every page it mentions.
   Future<TimelineDto> timeline({required String from, required String to});
 
@@ -268,6 +302,13 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// Types in use (most used first), then defined unused types, then the seeded suggestions
   /// not used yet; each with its icon.
   Future<List<TagDto>> typeCatalog();
+
+  Future<UndoReport> undo();
+
+  /// Everything written until [`Self::undo_group_end`] is one undo step.
+  Future<void> undoGroupBegin();
+
+  Future<UndoAvailable> undoGroupEnd();
 
   /// Removes a module from this device; `delete_data` also deletes its synced data on every
   /// device.

@@ -1,18 +1,21 @@
 //! Two-way synchronisation between a CalDAV account and a Synapse graph.
 //!
-//! The futures hold `&Graph` (which is `Send` but not `Sync`) across awaits, so they are not
-//! `Send`: drive them with `block_on` on a current-thread runtime / dedicated thread.
+//! The graph is reached through [`GraphAccess`] in short steps: it is never held during a
+//! network call, so a shared `Mutex<Graph>` stays usable while a sync is running.
 
 use crate::calendar::{
-    self, Event, Todo, event_occurrences, master_todo, master_todo_mut, parse_calendar,
+    self, Event, Todo, TodoStatus, event_occurrences, master_todo, master_todo_mut, parse_calendar,
 };
 use crate::dav::{CalendarInfo, DavClient, RemoteObject};
+use crate::ical::{self, Prop};
 use crate::mapping::{self, Marker, TaskText};
+use crate::recur::{self, Completion};
 use crate::store::{self, ObjectRow};
-use crate::{Error, Result, ical};
+use crate::{Error, Result};
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, TimeZone, Utc};
 use chrono_tz::Tz;
 use serde_json::Value;
+use std::sync::Mutex;
 use synapse_core::{Block, BlockId, Graph, Placement, Properties};
 use uuid::Uuid;
 
@@ -27,6 +30,11 @@ pub struct Config {
     /// Href of the task list that receives new tasks written in journals
     /// (default: the first calendar that supports VTODO).
     pub default_task_calendar: Option<String>,
+    /// Which account is being synced or edited; caches and calendars are kept apart by it.
+    pub account: String,
+    /// Whether new journal tasks are uploaded to this account. With several accounts, set it
+    /// on one only.
+    pub create_tasks: bool,
 }
 
 impl Config {
@@ -34,12 +42,37 @@ impl Config {
         Config {
             tz,
             default_task_calendar: None,
+            account: store::DEFAULT_ACCOUNT.into(),
+            create_tasks: true,
         }
+    }
+}
+
+/// Short, exclusive access to the graph. Implemented by `Graph` itself and by `Mutex<Graph>`,
+/// which is locked for one step at a time. What is written through it is not recorded for undo:
+/// it mirrors the server, and undoing it would upload the old state on the next sync.
+pub trait GraphAccess {
+    fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T;
+}
+
+impl GraphAccess for Graph {
+    fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T {
+        self.without_undo(f)
+    }
+}
+
+impl GraphAccess for Mutex<Graph> {
+    fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T {
+        self.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .without_undo(f)
     }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct SyncReport {
+    /// Things left undone that the user should know about.
+    pub warnings: Vec<String>,
     pub calendars: usize,
     pub events_changed: usize,
     pub tasks_pulled: usize,
@@ -50,69 +83,96 @@ pub struct SyncReport {
     pub conflicts: usize,
 }
 
-fn now_utc(graph: &Graph) -> DateTime<Utc> {
+pub(crate) fn now_utc(graph: &Graph) -> DateTime<Utc> {
     Utc.timestamp_millis_opt(graph.now_ms())
         .single()
         .unwrap_or_else(Utc::now)
 }
 
 /// Discovers the account's calendars and records them locally (sync state is preserved).
-pub async fn refresh_calendars(graph: &Graph, client: &DavClient) -> Result<Vec<CalendarInfo>> {
-    store::ensure_schema(graph.conn())?;
-    let home = match store::meta_get(graph.conn(), "home")? {
+/// Calendars that are gone from the server are forgotten.
+pub async fn refresh_calendars<A: GraphAccess + ?Sized>(
+    access: &A,
+    client: &DavClient,
+    account: &str,
+) -> Result<Vec<CalendarInfo>> {
+    let key = format!("home:{account}");
+    let known = access.with(|g| {
+        store::ensure_schema(g.conn())?;
+        store::meta_get(g.conn(), &key)
+    })?;
+    let home = match known {
         Some(h) => h,
         None => {
             let h = client.discover().await?;
-            store::meta_set(graph.conn(), "home", &h)?;
+            access.with(|g| store::meta_set(g.conn(), &key, &h))?;
             h
         }
     };
     let cals = client.list_calendars(&home).await?;
-    for c in &cals {
-        if c.supports_events || c.supports_tasks {
+    access.with(|g| {
+        let usable = |c: &&CalendarInfo| c.supports_events || c.supports_tasks;
+        for c in cals.iter().filter(usable) {
             store::upsert_calendar(
-                graph.conn(),
+                g.conn(),
+                account,
                 &c.name,
                 &c.href,
                 c.supports_events,
                 c.supports_tasks,
             )?;
         }
-    }
+        for row in store::calendars(g.conn(), Some(account))? {
+            if !cals.iter().filter(usable).any(|c| c.href == row.href) {
+                store::delete_calendar(g.conn(), account, &row.href)?;
+            }
+        }
+        Ok::<_, Error>(())
+    })?;
     Ok(cals)
 }
 
-/// Full two-way sync: pull every calendar, then push local task changes.
-pub async fn sync(graph: &Graph, client: &DavClient, cfg: &Config) -> Result<SyncReport> {
-    store::ensure_schema(graph.conn())?;
-    if store::meta_get(graph.conn(), "enabled_at")?.is_none() {
-        store::meta_set(graph.conn(), "enabled_at", &graph.now_ms().to_string())?;
-    }
-    refresh_calendars(graph, client).await?;
+/// Full two-way sync of one account: pull every enabled calendar, then push local task changes.
+pub async fn sync<A: GraphAccess + ?Sized>(
+    access: &A,
+    client: &DavClient,
+    cfg: &Config,
+) -> Result<SyncReport> {
+    access.with(|g| {
+        store::ensure_schema(g.conn())?;
+        let key = format!("enabled_at:{}", cfg.account);
+        if store::meta_get(g.conn(), &key)?.is_none() {
+            store::meta_set(g.conn(), &key, &g.now_ms().to_string())?;
+        }
+        Ok::<_, Error>(())
+    })?;
+    refresh_calendars(access, client, &cfg.account).await?;
     let mut rep = SyncReport::default();
-    let cals = store::calendars(graph.conn())?;
+    let mut cals = access.with(|g| store::calendars(g.conn(), Some(&cfg.account)))?;
+    cals.retain(|c| c.enabled);
     rep.calendars = cals.len();
     for cal in &cals {
-        pull_calendar(graph, client, cfg, cal, &mut rep).await?;
+        pull_calendar(access, client, cfg, cal, &mut rep).await?;
     }
-    push_tasks(graph, client, cfg, &mut rep).await?;
+    push_tasks(access, client, cfg, &mut rep).await?;
     Ok(rep)
 }
 
 // ------------------------------------------------------------------------------- pull
 
-async fn pull_calendar(
-    graph: &Graph,
+async fn pull_calendar<A: GraphAccess + ?Sized>(
+    access: &A,
     client: &DavClient,
     cfg: &Config,
     cal: &store::CalendarRow,
     rep: &mut SyncReport,
 ) -> Result<()> {
-    let known: std::collections::HashMap<String, String> =
-        store::objects(graph.conn(), Some(&cal.href), None)?
-            .into_iter()
-            .map(|o| (o.href, o.etag))
-            .collect();
+    let account = cfg.account.as_str();
+    let known: std::collections::HashMap<String, String> = access
+        .with(|g| store::objects(g.conn(), Some(account), Some(&cal.href), None))?
+        .into_iter()
+        .map(|o| (o.href, o.etag))
+        .collect();
     type Pulled = (
         Vec<(String, String)>,
         Vec<String>,
@@ -127,14 +187,29 @@ async fn pull_calendar(
         Some(ch) => Some(ch),
         None if cal.sync_token.is_some() => {
             // Token rejected: restart with a full sync-collection.
-            store::clear_calendar_token(graph.conn(), &cal.href)?;
+            access.with(|g| store::clear_calendar_token(g.conn(), account, &cal.href))?;
             client.sync_collection(&cal.href, None).await?
         }
         None => None,
     };
     if let Some(ch) = incremental {
+        // A sync from scratch (rejected token) lists no deletions: derive them.
+        let full = cal.sync_token.is_some()
+            && access
+                .with(|g| store::calendar(g.conn(), account, &cal.href))?
+                .is_some_and(|c| c.sync_token.is_none());
+        let present: std::collections::HashSet<&String> =
+            ch.changed.iter().map(|(h, _)| h).collect();
+        deleted = if full {
+            known
+                .keys()
+                .filter(|h| !present.contains(h))
+                .cloned()
+                .collect()
+        } else {
+            ch.deleted
+        };
         changed = ch.changed;
-        deleted = ch.deleted;
         new_token = ch.new_token;
         new_ctag = None;
     } else {
@@ -155,7 +230,7 @@ async fn pull_calendar(
         new_ctag = ctag;
     }
     for h in &deleted {
-        remove_remote(graph, h, rep)?;
+        access.with(|g| remove_remote(g, account, h, rep))?;
     }
     let want: Vec<String> = changed
         .iter()
@@ -164,16 +239,18 @@ async fn pull_calendar(
         .collect();
     if !want.is_empty() {
         for obj in client.multiget(&cal.href, &want).await? {
-            apply_remote(graph, cfg, &cal.href, &cal.name, &obj, rep)?;
+            access.with(|g| apply_remote(g, cfg, &cal.href, &cal.name, &obj, rep))?;
         }
     }
-    store::set_calendar_state(
-        graph.conn(),
-        &cal.href,
-        new_ctag.as_deref(),
-        new_token.as_deref(),
-    )?;
-    Ok(())
+    access.with(|g| {
+        store::set_calendar_state(
+            g.conn(),
+            account,
+            &cal.href,
+            new_ctag.as_deref(),
+            new_token.as_deref(),
+        )
+    })
 }
 
 fn merge_props(block: &Block, uid: &str, cal: &str) -> Properties {
@@ -189,8 +266,8 @@ fn conflict_note(graph: &Graph, block: &Block, label: &str, content: &str) -> Re
     Ok(())
 }
 
-fn remove_remote(graph: &Graph, href: &str, rep: &mut SyncReport) -> Result<()> {
-    let Some(row) = store::object(graph.conn(), href)? else {
+fn remove_remote(graph: &Graph, account: &str, href: &str, rep: &mut SyncReport) -> Result<()> {
+    let Some(row) = store::object(graph.conn(), account, href)? else {
         return Ok(());
     };
     rep.removed_remote += 1;
@@ -210,7 +287,7 @@ fn remove_remote(graph: &Graph, href: &str, rep: &mut SyncReport) -> Result<()> 
             graph.set_block_properties(bid, p)?;
         }
     }
-    store::delete_object(graph.conn(), href)
+    store::delete_object(graph.conn(), account, href)
 }
 
 fn apply_remote(
@@ -233,7 +310,7 @@ fn apply_remote(
     let Some(uid) = comp.text("UID") else {
         return Ok(());
     };
-    let existing = store::object(graph.conn(), &obj.href)?;
+    let existing = store::object(graph.conn(), &cfg.account, &obj.href)?;
 
     if !is_task {
         if is_event {
@@ -242,6 +319,7 @@ fn apply_remote(
         store::put_object(
             graph.conn(),
             &ObjectRow {
+                account: cfg.account.clone(),
                 href: obj.href.clone(),
                 calendar: cal_href.to_string(),
                 uid,
@@ -259,7 +337,7 @@ fn apply_remote(
         return Ok(());
     };
     rep.tasks_pulled += 1;
-    let block = existing
+    let mut block = existing
         .as_ref()
         .and_then(|r| r.block_id.as_deref())
         .and_then(|s| Uuid::parse_str(s).ok())
@@ -267,6 +345,7 @@ fn apply_remote(
         .transpose()?
         .flatten();
     let mut row = ObjectRow {
+        account: cfg.account.clone(),
         href: obj.href.clone(),
         calendar: cal_href.to_string(),
         uid: uid.clone(),
@@ -276,6 +355,12 @@ fn apply_remote(
         block_id: existing.as_ref().and_then(|r| r.block_id.clone()),
         synced_content: existing.as_ref().and_then(|r| r.synced_content.clone()),
     };
+    if row.block_id.is_none() {
+        // The task may already have its block: synced from another device, or the account
+        // was removed and added again.
+        block = untracked_block(graph, &uid, cal_href)?;
+        row.block_id = block.as_ref().map(|b| b.id.to_string());
+    }
     match block {
         None if existing.as_ref().is_some_and(|r| r.block_id.is_some()) => {
             // Deleted locally: keep the old etag so the push phase can delete remotely.
@@ -318,34 +403,51 @@ fn apply_remote(
     store::put_object(graph.conn(), &row)
 }
 
+/// A block carrying this task's properties that no cached object points to.
+fn untracked_block(graph: &Graph, uid: &str, cal_href: &str) -> Result<Option<Block>> {
+    let ids: Vec<String> = graph
+        .conn()
+        .prepare(
+            r#"SELECT id FROM blocks WHERE properties LIKE '%caldav-uid%'
+               AND json_extract(properties, '$."caldav-uid"') = ?1
+               AND json_extract(properties, '$."caldav-calendar"') = ?2"#,
+        )?
+        .query_map([uid, cal_href], |r| r.get(0))?
+        .collect::<std::result::Result<_, _>>()?;
+    for id in ids {
+        if store::object_by_block(graph.conn(), &id)?.is_none()
+            && let Ok(id) = Uuid::parse_str(&id)
+        {
+            return Ok(graph.get_block(id)?);
+        }
+    }
+    Ok(None)
+}
+
 // ------------------------------------------------------------------------------- push
 
 fn default_task_calendar(graph: &Graph, cfg: &Config) -> Result<Option<store::CalendarRow>> {
-    let cals = store::calendars(graph.conn())?;
+    let mut cals = store::calendars(graph.conn(), Some(&cfg.account))?.into_iter();
     Ok(match &cfg.default_task_calendar {
-        Some(h) => cals.into_iter().find(|c| &c.href == h),
-        None => cals.into_iter().find(|c| c.tasks),
+        Some(h) => cals.find(|c| &c.href == h && c.enabled),
+        None => cals.find(|c| c.tasks && c.enabled),
     })
 }
 
-async fn push_tasks(
-    graph: &Graph,
-    client: &DavClient,
-    cfg: &Config,
-    rep: &mut SyncReport,
-) -> Result<()> {
-    // Tracked tasks: edits and deletions.
-    for row in store::objects(graph.conn(), None, Some("VTODO"))? {
-        if row.block_id.is_none() {
-            continue;
-        }
-        push_tracked(graph, client, cfg, row, rep).await?;
-    }
-    // New tasks typed into journals.
+/// A task written in a journal that has no remote copy yet.
+struct NewTask {
+    block: BlockId,
+    content: String,
+    uid: String,
+    calendar: String,
+    ics: String,
+}
+
+fn new_tasks(graph: &Graph, cfg: &Config) -> Result<Vec<NewTask>> {
     let Some(cal) = default_task_calendar(graph, cfg)? else {
-        return Ok(());
+        return Ok(Vec::new());
     };
-    let since: i64 = store::meta_get(graph.conn(), "enabled_at")?
+    let since: i64 = store::meta_get(graph.conn(), &format!("enabled_at:{}", cfg.account))?
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     let mut st = graph.conn().prepare(
@@ -356,7 +458,7 @@ async fn push_tasks(
     let ids: Vec<String> = st
         .query_map([since], |r| r.get(0))?
         .collect::<std::result::Result<_, _>>()?;
-    drop(st);
+    let mut out = Vec::new();
     for id in ids {
         let Some(b) = Uuid::parse_str(&id)
             .ok()
@@ -374,30 +476,196 @@ async fn push_tasks(
         }
         let uid = Uuid::now_v7().to_string();
         let todo = mapping::todo_from_text(&task, &uid, None, cfg.tz, now_utc(graph));
-        let ics = ical::serialize(&todo.to_calendar(now_utc(graph)));
-        let href = format!("{}/{}.ics", cal.href.trim_end_matches('/'), uid);
-        let etag = client.put(&href, &ics, None).await?;
-        graph.set_block_properties(b.id, merge_props(&b, &uid, &cal.href))?;
-        store::put_object(
-            graph.conn(),
-            &ObjectRow {
-                href,
-                calendar: cal.href.clone(),
-                uid,
-                kind: "VTODO".into(),
-                etag,
-                ics,
-                block_id: Some(b.id.to_string()),
-                synced_content: Some(b.content.clone()),
-            },
-        )?;
+        out.push(NewTask {
+            block: b.id,
+            content: b.content,
+            ics: ical::serialize(&todo.to_calendar(now_utc(graph))),
+            uid,
+            calendar: cal.href.clone(),
+        });
+    }
+    Ok(out)
+}
+
+async fn push_tasks<A: GraphAccess + ?Sized>(
+    access: &A,
+    client: &DavClient,
+    cfg: &Config,
+    rep: &mut SyncReport,
+) -> Result<()> {
+    // Tracked tasks: edits and deletions.
+    let tracked =
+        access.with(|g| store::objects(g.conn(), Some(&cfg.account), None, Some("VTODO")))?;
+    for row in tracked {
+        if row.block_id.is_some() {
+            push_tracked(access, client, cfg, row, rep).await?;
+        }
+    }
+    if !cfg.create_tasks {
+        return Ok(());
+    }
+    for task in access.with(|g| new_tasks(g, cfg))? {
+        let href = format!("{}/{}.ics", task.calendar.trim_end_matches('/'), task.uid);
+        let etag = client.put(&href, &task.ics, None).await?;
+        access.with(|g| {
+            // The block may have changed or vanished meanwhile: the next sync sees it.
+            if let Some(b) = g.get_block(task.block)? {
+                g.set_block_properties(b.id, merge_props(&b, &task.uid, &task.calendar))?;
+            }
+            store::put_object(
+                g.conn(),
+                &ObjectRow {
+                    account: cfg.account.clone(),
+                    href,
+                    calendar: task.calendar,
+                    uid: task.uid,
+                    kind: "VTODO".into(),
+                    etag,
+                    ics: task.ics,
+                    block_id: Some(task.block.to_string()),
+                    synced_content: Some(task.content),
+                },
+            )
+        })?;
         rep.tasks_created_remote += 1;
     }
     Ok(())
 }
 
-async fn push_tracked(
-    graph: &Graph,
+/// What a tracked task needs on the server.
+enum Push {
+    Nothing,
+    Delete,
+    Put {
+        ics: String,
+        /// Block content the upload corresponds to.
+        content: String,
+        /// For a completed occurrence of a recurring task: the block's next state.
+        advanced: Option<Box<TaskText>>,
+    },
+}
+
+fn plan(graph: &Graph, cfg: &Config, row: &ObjectRow, rep: &mut SyncReport) -> Result<Push> {
+    let block = row
+        .block_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .map(|id| graph.get_block(id))
+        .transpose()?
+        .flatten();
+    let Some(block) = block else {
+        return Ok(Push::Delete);
+    };
+    if Some(&block.content) == row.synced_content.as_ref() {
+        return Ok(Push::Nothing);
+    }
+    let Some(task) = mapping::parse_task(&block.content) else {
+        return Ok(Push::Nothing); // no longer a task; leave the remote alone
+    };
+    let mut cal = parse_calendar(&row.ics)?;
+    let Some(master) = master_todo(&cal) else {
+        return Ok(Push::Nothing);
+    };
+    let existing = Todo::from_component(master);
+    let now = now_utc(graph);
+    let mut todo = mapping::todo_from_text(&task, &row.uid, existing.as_ref(), cfg.tz, now);
+    let mut content = block.content.clone();
+    let mut advanced = None;
+    let mut rule = None;
+    let completes = todo.status == TodoStatus::Completed
+        && existing
+            .as_ref()
+            .is_some_and(|e| e.has_rrule && e.status != TodoStatus::Completed);
+    if completes {
+        match recur::complete_occurrence(master, &todo) {
+            Ok(Completion::Last) => {}
+            Ok(Completion::Next { todo: next, rrule }) => {
+                let text = TaskText {
+                    marker: Marker::Todo,
+                    scheduled: next.start.clone(),
+                    deadline: next.due.clone(),
+                    ..task
+                };
+                content = mapping::render_task(&text, cfg.tz);
+                advanced = Some(Box::new(text));
+                rule = Some(rrule);
+                todo = *next;
+            }
+            Err(e) => {
+                // Completing the whole series would lose it: leave the server alone.
+                rep.warnings.push(format!("\"{}\": {e}", todo.summary));
+                return Ok(Push::Nothing);
+            }
+        }
+    }
+    if let Some(rule) = rule {
+        // The override of the occurrence just completed goes with it.
+        let done = master.prop("DTSTART").or_else(|| master.prop("DUE"));
+        let done = done.map(|p| p.value.clone());
+        cal.children.retain(|c| {
+            c.name != "VTODO" || c.prop("RECURRENCE-ID").map(|p| &p.value) != done.as_ref()
+        });
+        if let Some(comp) = master_todo_mut(&mut cal) {
+            comp.set(Prop::new("RRULE", rule));
+        }
+    }
+    let Some(comp) = master_todo_mut(&mut cal) else {
+        return Ok(Push::Nothing);
+    };
+    todo.apply_to(comp, now);
+    Ok(Push::Put {
+        ics: ical::serialize(&cal),
+        content,
+        advanced,
+    })
+}
+
+/// Moves a block whose occurrence was completed to the next one, keeping any text typed while
+/// the upload ran.
+fn advance_block(graph: &Graph, row: &ObjectRow, next: &TaskText, view: Tz) -> Result<()> {
+    let Some(id) = row
+        .block_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok())
+    else {
+        return Ok(());
+    };
+    let Some(block) = graph.get_block(id)? else {
+        return Ok(());
+    };
+    if let Some(now) = mapping::parse_task(&block.content)
+        && now.marker == Marker::Done
+    {
+        let text = TaskText {
+            marker: next.marker,
+            scheduled: next.scheduled.clone(),
+            deadline: next.deadline.clone(),
+            ..now
+        };
+        graph.update_block(id, &mapping::render_task(&text, view))?;
+    }
+    Ok(())
+}
+
+/// After a 412 (or a delete of a changed task): caches and applies the server copy.
+async fn pull_one<A: GraphAccess + ?Sized>(
+    access: &A,
+    client: &DavClient,
+    cfg: &Config,
+    row: &ObjectRow,
+    rep: &mut SyncReport,
+) -> Result<()> {
+    let obj = client.get(&row.href).await?;
+    access.with(|g| {
+        let name = store::calendar(g.conn(), &cfg.account, &row.calendar)?
+            .map(|c| c.name)
+            .unwrap_or_default();
+        apply_remote(g, cfg, &row.calendar, &name, &obj, rep)
+    })
+}
+
+async fn push_tracked<A: GraphAccess + ?Sized>(
+    access: &A,
     client: &DavClient,
     cfg: &Config,
     row: ObjectRow,
@@ -405,68 +673,51 @@ async fn push_tracked(
 ) -> Result<()> {
     let mut row = row;
     for attempt in 0..2 {
-        let block = row
-            .block_id
-            .as_deref()
-            .and_then(|s| Uuid::parse_str(s).ok())
-            .map(|id| graph.get_block(id))
-            .transpose()?
-            .flatten();
-        let Some(block) = block else {
-            // Deleted locally.
-            match client.delete(&row.href, Some(&row.etag)).await {
-                Ok(()) => {
-                    store::delete_object(graph.conn(), &row.href)?;
-                    rep.tasks_deleted_remote += 1;
+        match access.with(|g| plan(g, cfg, &row, rep))? {
+            Push::Nothing => return Ok(()),
+            Push::Delete => {
+                // Deleted locally.
+                match client.delete(&row.href, Some(&row.etag)).await {
+                    Ok(()) => {
+                        access.with(|g| store::delete_object(g.conn(), &cfg.account, &row.href))?;
+                        rep.tasks_deleted_remote += 1;
+                    }
+                    Err(Error::PreconditionFailed(_)) => {
+                        // Changed remotely meanwhile: the remote edit wins, bring it back.
+                        access.with(|g| store::delete_object(g.conn(), &cfg.account, &row.href))?;
+                        pull_one(access, client, cfg, &row, rep).await?;
+                    }
+                    Err(e) => return Err(e),
                 }
-                Err(Error::PreconditionFailed(_)) => {
-                    // Changed remotely meanwhile: the remote edit wins, bring it back.
-                    let obj = client.get(&row.href).await?;
-                    store::delete_object(graph.conn(), &row.href)?;
-                    let name = store::calendar(graph.conn(), &row.calendar)?
-                        .map(|c| c.name)
-                        .unwrap_or_default();
-                    apply_remote(graph, cfg, &row.calendar, &name, &obj, rep)?;
-                }
-                Err(e) => return Err(e),
-            }
-            return Ok(());
-        };
-        if Some(&block.content) == row.synced_content.as_ref() {
-            return Ok(());
-        }
-        let Some(task) = mapping::parse_task(&block.content) else {
-            return Ok(()); // no longer a task; leave the remote alone
-        };
-        let mut cal = parse_calendar(&row.ics)?;
-        let existing = master_todo(&cal).and_then(Todo::from_component);
-        let now = now_utc(graph);
-        let todo = mapping::todo_from_text(&task, &row.uid, existing.as_ref(), cfg.tz, now);
-        let Some(comp) = master_todo_mut(&mut cal) else {
-            return Ok(());
-        };
-        todo.apply_to(comp, now);
-        let ics = ical::serialize(&cal);
-        match client.put(&row.href, &ics, Some(&row.etag)).await {
-            Ok(etag) => {
-                row.etag = etag;
-                row.ics = ics;
-                row.synced_content = Some(block.content.clone());
-                store::put_object(graph.conn(), &row)?;
-                rep.tasks_updated_remote += 1;
                 return Ok(());
             }
-            Err(Error::PreconditionFailed(_)) if attempt == 0 => {
-                // Both sides changed: resolve by last-modified, then retry once.
-                let obj = client.get(&row.href).await?;
-                let name = store::calendar(graph.conn(), &row.calendar)?
-                    .map(|c| c.name)
-                    .unwrap_or_default();
-                apply_remote(graph, cfg, &row.calendar, &name, &obj, rep)?;
-                row = store::object(graph.conn(), &row.href)?
-                    .ok_or_else(|| Error::Other("object vanished".into()))?;
-            }
-            Err(e) => return Err(e),
+            Push::Put {
+                ics,
+                content,
+                advanced,
+            } => match client.put(&row.href, &ics, Some(&row.etag)).await {
+                Ok(etag) => {
+                    row.etag = etag;
+                    row.ics = ics;
+                    row.synced_content = Some(content);
+                    access.with(|g| {
+                        if let Some(next) = &advanced {
+                            advance_block(g, &row, next, cfg.tz)?;
+                        }
+                        store::put_object(g.conn(), &row)
+                    })?;
+                    rep.tasks_updated_remote += 1;
+                    return Ok(());
+                }
+                Err(Error::PreconditionFailed(_)) if attempt == 0 => {
+                    // Both sides changed: resolve by last-modified, then retry once.
+                    pull_one(access, client, cfg, &row, rep).await?;
+                    row = access
+                        .with(|g| store::object(g.conn(), &cfg.account, &row.href))?
+                        .ok_or_else(|| Error::Other("object vanished".into()))?;
+                }
+                Err(e) => return Err(e),
+            },
         }
     }
     Ok(())
@@ -487,18 +738,29 @@ pub fn events_between(
     tz: Tz,
 ) -> Result<Vec<calendar::Occurrence>> {
     store::ensure_schema(graph.conn())?;
-    let names: std::collections::HashMap<String, String> = store::calendars(graph.conn())?
-        .into_iter()
-        .map(|c| (c.href, c.name))
-        .collect();
+    let names: std::collections::HashMap<(String, String), String> =
+        store::calendars(graph.conn(), None)?
+            .into_iter()
+            .map(|c| ((c.account, c.href), c.name))
+            .collect();
     let (f, t) = (from.and_time(NaiveTime::MIN), to.and_time(NaiveTime::MIN));
     let mut out = Vec::new();
-    for o in store::objects(graph.conn(), None, Some("VEVENT"))? {
+    for o in store::objects(graph.conn(), None, None, Some("VEVENT"))? {
         let Ok(cal) = parse_calendar(&o.ics) else {
             continue;
         };
-        let name = names.get(&o.calendar).cloned().unwrap_or_default();
-        out.extend(event_occurrences(&cal, &name, &o.href, tz, f, t));
+        let name = names
+            .get(&(o.account.clone(), o.calendar.clone()))
+            .cloned()
+            .unwrap_or_default();
+        out.extend(
+            event_occurrences(&cal, &name, &o.href, tz, f, t)
+                .into_iter()
+                .map(|mut occ| {
+                    occ.account = o.account.clone();
+                    occ
+                }),
+        );
     }
     out.sort_by_key(|o| (o.start, o.summary.clone()));
     Ok(out)

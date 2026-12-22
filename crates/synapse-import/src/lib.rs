@@ -5,25 +5,34 @@
 //! Block ids are deterministic (`id::` when present, else UUIDv5 of page + ordinal), which
 //! makes re-imports idempotent.
 
+mod boards;
 mod config;
+mod edn;
 mod names;
+mod org;
 pub mod outline;
+mod queries;
 mod rewrite;
+mod scan;
 mod track;
 
 use chrono::{Local, NaiveDate, TimeZone};
 use config::Config;
-use outline::{PBlock, parse_markdown, parse_org_raw, split_aliases};
+use outline::{PBlock, parse_markdown, split_aliases};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 use synapse_core::parse::extract_refs;
 use synapse_core::{Block, Graph, NewPage, PageId, Properties, Result, title_key};
 use uuid::Uuid;
 
 pub use config::DateFormat;
+use scan::{BoardKind, FileEntry, scan, scan_assets};
+pub use scan::{Preview, preview};
 
 /// Namespace for deterministic block ids of blocks without a Logseq `id::`.
 /// Namespace of fallback ids (kept for id stability across versions).
@@ -46,6 +55,23 @@ pub struct ImportOptions {
     /// `hls__*`; see [`is_skipped_legacy`]) and drop the empty stubs their refs would create
     /// in this import. Other built-in names (`TODO`, `NOW`, ...) are imported normally.
     pub skip_legacy_pages: bool,
+    /// Set it (from any thread) to abandon the import: everything is rolled back and
+    /// [`import_logseq`] fails with [`CANCELLED`].
+    pub cancel: Option<Arc<AtomicBool>>,
+}
+
+/// Message of the [`synapse_core::Error::Invalid`] a cancelled import fails with.
+pub const CANCELLED: &str = "import cancelled";
+
+impl ImportOptions {
+    fn check_cancelled(&self) -> Result<()> {
+        match &self.cancel {
+            Some(c) if c.load(Ordering::Relaxed) => {
+                Err(synapse_core::Error::Invalid(CANCELLED.into()))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Default for ImportOptions {
@@ -53,6 +79,7 @@ impl Default for ImportOptions {
         Self {
             existing: ExistingPages::default(),
             skip_legacy_pages: true,
+            cancel: None,
         }
     }
 }
@@ -89,19 +116,15 @@ pub struct Report {
     pub updated: usize,
     /// Pages/journals left alone (identical content, or `ExistingPages::Skip`).
     pub unchanged: usize,
-    /// `.org` files imported as raw blocks (relative paths).
+    /// `.org` files imported (relative paths).
     pub org_files: Vec<String>,
+    /// Whiteboard and drawing pages created or updated (also counted in `pages`).
+    pub boards: usize,
+    /// Advanced queries kept as code blocks (`file: query`).
+    pub unconverted_queries: Vec<String>,
     /// Legacy organisational pages left out (relative paths), see `skip_legacy_pages`.
     pub skipped_legacy: Vec<String>,
     pub warnings: Vec<String>,
-}
-
-struct FileEntry {
-    path: PathBuf,
-    rel: String,
-    stem: String,
-    org: bool,
-    journal: bool,
 }
 
 struct Doc {
@@ -110,6 +133,7 @@ struct Doc {
     key: String,
     journal: Option<NaiveDate>,
     org: bool,
+    board: bool,
     created: i64,
     updated: i64,
     props: Properties,
@@ -118,6 +142,7 @@ struct Doc {
     /// Lower-cased page titles referenced by this doc (journals only; origin computation).
     refs: Vec<String>,
     warnings: Vec<String>,
+    unconverted_queries: Vec<String>,
 }
 
 /// Imports the Logseq graph in `src` into `graph`.
@@ -127,12 +152,7 @@ pub fn import_logseq(
     opts: &ImportOptions,
     mut progress: impl FnMut(Progress),
 ) -> Result<Report> {
-    if !src.join("pages").is_dir() && !src.join("journals").is_dir() {
-        return Err(synapse_core::Error::Invalid(format!(
-            "{} is not a Logseq graph (no pages/ or journals/)",
-            src.display()
-        )));
-    }
+    scan::check_graph(src)?;
     let mut report = Report::default();
     let cfg = Config::load(src);
 
@@ -144,74 +164,87 @@ pub fn import_logseq(
     let files = scan(src, &mut report.warnings);
     let asset_files = scan_assets(&src.join("assets"));
 
-    // ---- assets: streamed one by one (constant memory, multi-GB safe)
-    let mut asset_map: HashMap<String, String> = HashMap::new();
-    for (i, (rel, path)) in asset_files.iter().enumerate() {
-        progress(Progress {
-            phase: Phase::Assets,
-            done: i,
-            total: asset_files.len(),
-        });
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        let mime = name.as_deref().and_then(rewrite::guess_mime);
-        match graph.put_asset_file(path, mime) {
-            Ok(a) => {
-                report.assets += 1;
-                report.bytes += a.size;
-                asset_map.insert(rel.clone(), a.hash);
-            }
-            Err(e) => report.warnings.push(format!("asset {rel}: {e}")),
-        }
-    }
-
-    // ---- parse in parallel, in chunks so progress can be reported from this thread
-    let mut docs: Vec<Doc> = Vec::with_capacity(files.len());
-    for chunk in files.chunks(CHUNK) {
-        progress(Progress {
-            phase: Phase::Parsing,
-            done: docs.len(),
-            total: files.len(),
-        });
-        let parsed: Vec<Doc> = chunk
-            .par_iter()
-            .map(|f| parse_doc(f, &cfg, &asset_map))
-            .collect();
-        docs.extend(parsed);
-    }
-    let mut docs = dedupe(docs, &mut report.warnings);
-    if opts.skip_legacy_pages {
-        docs.retain(|d| {
-            let legacy = d.journal.is_none() && is_skipped_legacy(&d.title);
-            if legacy {
-                report.skipped_legacy.push(d.rel.clone());
-            }
-            !legacy
-        });
-    }
-
-    // ---- origin journals: earliest journal referencing each page (aliases resolved)
-    let mut alias_to_key: HashMap<String, String> = HashMap::new();
-    for d in &docs {
-        for a in &d.aliases {
-            alias_to_key.insert(title_key(a), d.key.clone());
-        }
-    }
-    let mut origin: HashMap<String, NaiveDate> = HashMap::new();
-    for d in &docs {
-        let Some(date) = d.journal else { continue };
-        for r in &d.refs {
-            let key = alias_to_key.get(r).unwrap_or(r);
-            origin
-                .entry(key.clone())
-                .and_modify(|o| *o = (*o).min(date))
-                .or_insert(date);
-        }
-    }
-
-    // One transaction for the whole write phase: much faster, and a failed import leaves the
-    // graph untouched.
+    // One transaction for everything written: much faster, and a failed or cancelled import
+    // leaves the graph untouched (blob files aside, which are content-addressed).
     track::init(graph)?;
     graph.transaction(|g| {
+        // ---- assets: streamed one by one (constant memory, multi-GB safe)
+        let mut assets = Assets::default();
+        for (i, (rel, path)) in asset_files.iter().enumerate() {
+            opts.check_cancelled()?;
+            progress(Progress {
+                phase: Phase::Assets,
+                done: i,
+                total: asset_files.len(),
+            });
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            let mime = name.as_deref().and_then(rewrite::guess_mime);
+            match g.transaction(|g| g.put_asset_file(path, mime)) {
+                Ok(a) => {
+                    report.assets += 1;
+                    report.bytes += a.size;
+                    assets.by_path.insert(rel.clone(), a.hash);
+                }
+                Err(e) => report.warnings.push(format!("asset {rel}: {e}")),
+            }
+        }
+        // Whiteboards and drawings keep their original file as an asset.
+        for f in files.iter().filter(|f| f.board.is_some()) {
+            opts.check_cancelled()?;
+            store_board(g, f, &mut assets, &mut report);
+        }
+
+        // ---- parse in parallel, in chunks so progress can be reported from this thread
+        let mut docs: Vec<Doc> = Vec::with_capacity(files.len());
+        for chunk in files.chunks(CHUNK) {
+            opts.check_cancelled()?;
+            progress(Progress {
+                phase: Phase::Parsing,
+                done: docs.len(),
+                total: files.len(),
+            });
+            let parsed: Vec<Doc> = chunk
+                .par_iter()
+                .map(|f| parse_doc(f, &cfg, &assets))
+                .collect();
+            docs.extend(parsed);
+        }
+        let mut docs = dedupe(docs, &mut report.warnings);
+        if opts.skip_legacy_pages {
+            docs.retain(|d| {
+                let legacy = d.journal.is_none() && is_skipped_legacy(&d.title);
+                if legacy {
+                    report.skipped_legacy.push(d.rel.clone());
+                }
+                !legacy
+            });
+        }
+        for d in &docs {
+            let queries = d.unconverted_queries.iter();
+            report
+                .unconverted_queries
+                .extend(queries.map(|q| format!("{}: {q}", d.rel)));
+        }
+
+        // ---- origin journals: earliest journal referencing each page (aliases resolved)
+        let mut alias_to_key: HashMap<String, String> = HashMap::new();
+        for d in &docs {
+            for a in &d.aliases {
+                alias_to_key.insert(title_key(a), d.key.clone());
+            }
+        }
+        let mut origin: HashMap<String, NaiveDate> = HashMap::new();
+        for d in &docs {
+            let Some(date) = d.journal else { continue };
+            for r in &d.refs {
+                let key = alias_to_key.get(r).unwrap_or(r);
+                origin
+                    .entry(key.clone())
+                    .and_modify(|o| *o = (*o).min(date))
+                    .or_insert(date);
+            }
+        }
+
         let before: HashSet<PageId> = if opts.skip_legacy_pages {
             page_ids(g)?
         } else {
@@ -221,9 +254,51 @@ pub fn import_logseq(
         if opts.skip_legacy_pages {
             drop_legacy_stubs(g, &before)?;
         }
-        Ok(())
+        opts.check_cancelled()
     })?;
     Ok(report)
+}
+
+#[derive(Default)]
+struct Assets {
+    /// Path under `assets/` → hash.
+    by_path: HashMap<String, String>,
+    /// Board file (relative to the graph) → hash of the stored original.
+    boards: HashMap<String, String>,
+    /// `(board file, Excalidraw file id)` → hash of an embedded image.
+    embedded: HashMap<(String, String), String>,
+}
+
+fn store_board(g: &Graph, f: &FileEntry, assets: &mut Assets, report: &mut Report) {
+    let mut add = |a: synapse_core::Asset| {
+        report.assets += 1;
+        report.bytes += a.size;
+        a.hash
+    };
+    match g.transaction(|g| g.put_asset_file(&f.path, None)) {
+        Ok(a) => {
+            assets.boards.insert(f.rel.clone(), add(a));
+        }
+        Err(e) => report.warnings.push(format!("asset {}: {e}", f.rel)),
+    }
+    if f.board != Some(BoardKind::Excalidraw) {
+        return;
+    }
+    let json = fs::read(&f.path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(serde_json::Value::Null);
+    for image in boards::excalidraw_images(&json) {
+        let stored =
+            g.transaction(|g| g.put_asset_reader(image.bytes.as_slice(), None, Some(&image.mime)));
+        match stored {
+            Ok(a) => {
+                let key = (f.rel.clone(), image.file_id);
+                assets.embedded.insert(key, add(a));
+            }
+            Err(e) => report.warnings.push(format!("{}: image: {e}", f.rel)),
+        }
+    }
 }
 
 /// Logseq files the importer leaves out when `skip_legacy_pages` is set: `contents`, `card`,
@@ -276,6 +351,7 @@ fn write_all(
     });
     let mut ids: HashMap<usize, (PageId, bool)> = HashMap::new();
     for (n, &i) in order.iter().enumerate() {
+        opts.check_cancelled()?;
         progress(Progress {
             phase: Phase::Pages,
             done: n,
@@ -305,6 +381,7 @@ fn write_all(
 
     // ---- blocks
     for (n, &i) in order.iter().enumerate() {
+        opts.check_cancelled()?;
         progress(Progress {
             phase: Phase::Blocks,
             done: n,
@@ -328,71 +405,6 @@ fn write_all(
     Ok(())
 }
 
-fn scan(src: &Path, warnings: &mut Vec<String>) -> Vec<FileEntry> {
-    let mut out = Vec::new();
-    for (dir, journal) in [("pages", false), ("journals", true)] {
-        let Ok(rd) = fs::read_dir(src.join(dir)) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let path = e.path();
-            let name = e.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') || !path.is_file() {
-                continue;
-            }
-            let Some((stem, ext)) = name.rsplit_once('.') else {
-                continue;
-            };
-            let org = match ext.to_ascii_lowercase().as_str() {
-                "md" | "markdown" => false,
-                "org" => true,
-                _ => {
-                    warnings.push(format!("{dir}/{name}: unsupported file type, skipped"));
-                    continue;
-                }
-            };
-            out.push(FileEntry {
-                path,
-                rel: format!("{dir}/{name}"),
-                stem: stem.to_string(),
-                org,
-                journal,
-            });
-        }
-    }
-    out.sort_by(|a, b| a.rel.cmp(&b.rel));
-    out
-}
-
-/// All files under `assets/` as `(path relative to assets with '/', absolute path)`.
-fn scan_assets(root: &Path) -> Vec<(String, PathBuf)> {
-    let mut out = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&dir) else { continue };
-        for e in rd.flatten() {
-            let p = e.path();
-            if e.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.is_file()
-                && let Ok(rel) = p.strip_prefix(root)
-            {
-                let rel = rel
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                out.push((rel, p));
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
 fn ms(t: SystemTime) -> i64 {
     t.duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
@@ -407,7 +419,7 @@ fn day_of(ms: i64) -> NaiveDate {
         .unwrap_or_default()
 }
 
-fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> Doc {
+fn parse_doc(f: &FileEntry, cfg: &Config, assets: &Assets) -> Doc {
     let mut warnings = Vec::new();
     let (mut created, mut updated) = (0, 0);
     if let Ok(m) = fs::metadata(&f.path) {
@@ -436,15 +448,45 @@ fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> D
     } else {
         None
     };
-    let (mut props, mut blocks) = if f.org {
-        (Properties::new(), parse_org_raw(&text))
-    } else {
-        let o = parse_markdown(&text);
-        (o.page_props, o.blocks)
+    let mut board_title = None;
+    let (mut props, mut blocks) = match f.board {
+        Some(kind) => {
+            let board = match kind {
+                BoardKind::Whiteboard => boards::whiteboard(&text),
+                BoardKind::Excalidraw => serde_json::from_str(&text).ok().map(|json| {
+                    boards::excalidraw(&json, |id| {
+                        assets.embedded.get(&(f.rel.clone(), id.into())).cloned()
+                    })
+                }),
+            };
+            if board.is_none() {
+                warnings.push(format!("{}: unreadable, only the file is attached", f.rel));
+            }
+            let board = board.unwrap_or_default();
+            board_title = board.title.clone();
+            let name = f.rel.rsplit('/').next().unwrap_or(&f.rel);
+            let attachment = assets
+                .boards
+                .get(&f.rel)
+                .map(|hash| format!("[{name}](asset://{hash})"));
+            (Properties::new(), board.into_blocks(attachment))
+        }
+        None => {
+            let o = if f.org {
+                org::parse_org(&text, cfg)
+            } else {
+                parse_markdown(&text)
+            };
+            (o.page_props, o.blocks)
+        }
     };
     let mut title = match journal {
         Some(d) => synapse_core::journal_title(d),
-        None => names::title_from_stem(&f.stem, cfg),
+        None => match f.board {
+            // Logseq links drawings by path (`[[draws/x.excalidraw]]`).
+            Some(BoardKind::Excalidraw) => f.rel.clone(),
+            _ => board_title.unwrap_or_else(|| names::title_from_stem(&f.stem, cfg)),
+        },
     };
     if journal.is_none()
         && let Some(t) = props
@@ -461,8 +503,11 @@ fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> D
         .unwrap_or_default();
 
     let mut missing = Vec::new();
+    let mut found = queries::Queries::default();
+    let assets = &assets.by_path;
     for b in &mut blocks {
         b.content = rewrite::rewrite_dates(&b.content, &cfg.journal_title_formats);
+        b.content = queries::convert(&b.content, &mut found);
         b.content = rewrite::rewrite_assets(&b.content, assets, &mut missing);
         for v in b.properties.values_mut() {
             if let Some(s) = v.as_str() {
@@ -470,6 +515,12 @@ fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> D
                 *v = serde_json::Value::String(rewrite::rewrite_assets(&s, assets, &mut missing));
             }
         }
+    }
+    for filter in found.unknown_filters {
+        warnings.push(format!(
+            "{}: query filter ({filter}) may not be supported",
+            f.rel
+        ));
     }
     missing.sort();
     missing.dedup();
@@ -503,6 +554,7 @@ fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> D
         title,
         journal,
         org: f.org,
+        board: f.board.is_some(),
         created,
         updated,
         props,
@@ -510,16 +562,22 @@ fn parse_doc(f: &FileEntry, cfg: &Config, assets: &HashMap<String, String>) -> D
         blocks,
         refs,
         warnings,
+        unconverted_queries: found.unconverted,
     }
 }
 
-/// Drops docs whose title (or journal date) is already taken; `.md` wins over `.org`.
+/// Drops docs whose title (or journal date) is already taken; `.md` wins over `.org`, and
+/// a whiteboard named like a page is renamed instead.
 fn dedupe(mut docs: Vec<Doc>, warnings: &mut Vec<String>) -> Vec<Doc> {
-    docs.sort_by(|a, b| (a.org, &a.rel).cmp(&(b.org, &b.rel)));
+    docs.sort_by(|a, b| (a.board, a.org, &a.rel).cmp(&(b.board, b.org, &b.rel)));
     let mut seen: HashMap<String, String> = HashMap::new();
     let mut out = Vec::with_capacity(docs.len());
     for mut d in docs {
         warnings.append(&mut d.warnings);
+        if d.board && seen.contains_key(&d.key) {
+            d.title.push_str(" (whiteboard)");
+            d.key = title_key(&d.title);
+        }
         if let Some(first) = seen.get(&d.key) {
             warnings.push(format!("{}: same page as {first}, skipped", d.rel));
             continue;
@@ -808,6 +866,9 @@ fn write_doc(
         if d.org {
             report.org_files.push(d.rel.clone());
         }
+        if d.board {
+            report.boards += 1;
+        }
     }
     Ok(())
 }
@@ -822,4 +883,64 @@ fn set_aliases(g: &Graph, d: &Doc, pid: PageId, warnings: &mut Vec<String>) -> R
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Graphs imported before `.org` was parsed hold one raw block per top-level heading.
+    #[test]
+    fn reimport_over_raw_org_blocks_keeps_native_edits() {
+        let src = tempfile::tempdir().unwrap();
+        fs::create_dir(src.path().join("pages")).unwrap();
+        fs::write(src.path().join("pages/Old.org"), "* one\n* two\n").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let g = Graph::open(dir.path()).unwrap();
+        track::init(&g).unwrap();
+        let page = g.create_page(NewPage::titled("Old")).unwrap();
+        let raw = |content: &str, position: String| Block {
+            id: Uuid::now_v7(),
+            page_id: page.id,
+            parent_id: None,
+            position,
+            content: content.into(),
+            properties: Properties::new(),
+            collapsed: false,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let first = synapse_core::position::between(None, None);
+        let second = synapse_core::position::between(Some(&first), None);
+        let one = raw("* one", first);
+        let mut two = raw("* two", second);
+        for b in [&one, &two] {
+            g.put_block(b).unwrap();
+            track::set_block(&g, b, "pages/Old.org", &track::state_hash(b)).unwrap();
+        }
+        track::set_page(
+            &g,
+            "pages/Old.org",
+            page.id,
+            &track::props_hash(&page.properties),
+        )
+        .unwrap();
+        two.content = "* two, edited here".into();
+        g.put_block(&two).unwrap();
+
+        let r = import_logseq(src.path(), &g, &ImportOptions::default(), |_| {}).unwrap();
+        let mut texts: Vec<_> = g
+            .page_tree(page.id)
+            .unwrap()
+            .into_iter()
+            .map(|(_, b)| b.content)
+            .collect();
+        texts.sort();
+        assert_eq!(texts, ["* two, edited here", "one", "two"]);
+        assert!(
+            r.warnings.iter().any(|w| w.contains("kept")),
+            "{:?}",
+            r.warnings
+        );
+    }
 }

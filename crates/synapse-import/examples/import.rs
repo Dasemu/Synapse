@@ -25,6 +25,7 @@ fn main() {
             ExistingPages::Update
         },
         skip_legacy_pages: !keep_legacy,
+        ..ImportOptions::default()
     };
     let started = std::time::Instant::now();
     let mut last = (None, 0);
@@ -54,7 +55,10 @@ fn main() {
         started.elapsed()
     );
     for f in &report.org_files {
-        println!("org (raw): {f}");
+        println!("org: {f}");
+    }
+    for q in &report.unconverted_queries {
+        println!("query not converted: {q}");
     }
     for w in &report.warnings {
         println!("warning: {w}");

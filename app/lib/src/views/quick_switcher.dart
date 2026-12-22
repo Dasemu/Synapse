@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../backend/graph_backend.dart';
+import '../backend/search_backend.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../widgets/snippet.dart';
 import '../widgets/type_icon.dart';
 
 /// Ctrl+K: jump to a page by title or alias, to a page whose blocks contain the text, or
@@ -27,7 +29,7 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
   List<TitleHit> _hits = const [];
 
   /// Blocks containing the query (pages already listed by title are not repeated).
-  List<BlockHit> _blocks = const [];
+  List<_Block> _blocks = const [];
   int _selected = 0;
   int _seq = 0;
 
@@ -49,26 +51,63 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
       _query.isNotEmpty &&
       !_hits.any((h) => h.title.toLowerCase() == _query.toLowerCase());
 
-  // Rows: title hits, then block hits, then "Create page".
-  int get _count => _hits.length + _blocks.length + (_offerCreate ? 1 : 0);
+  bool get _offerSearch =>
+      _query.isNotEmpty && AppScope.read(context).search.backend != null;
+
+  // Rows: title hits, then block hits, then "Create page", then "Search all".
+  int get _count =>
+      _hits.length +
+      _blocks.length +
+      (_offerCreate ? 1 : 0) +
+      (_offerSearch ? 1 : 0);
+
+  int get _createRow => _hits.length + _blocks.length;
 
   Future<void> _search(String q) async {
     final seq = ++_seq;
-    final backend = AppScope.read(context).backend;
-    final results = await Future.wait([
-      backend.searchTitles(q, limit: 12),
-      // Content search starts at two characters: one matches nearly every block.
-      q.trim().length < 2
-          ? Future.value(const <BlockHit>[])
-          : backend.searchBlocks(q, limit: 30),
-    ]);
+    final app = AppScope.read(context);
+    final backend = app.backend;
+    // Content search starts at two characters: one matches nearly every block.
+    final wantBlocks = q.trim().length >= 2;
+
+    // The index first; scanning the graph when it cannot answer.
+    QuickResults? indexed;
+    if (q.trim().isNotEmpty) {
+      try {
+        indexed = await app.search.backend?.quickSearch(
+          q,
+          blocks: wantBlocks ? 30 : 0,
+        );
+      } catch (e) {
+        debugPrint('search index unavailable: $e');
+      }
+      if (!mounted || seq != _seq) return;
+    }
+    var hits = indexed?.titles ?? const <TitleHit>[];
+    // Also when the index finds no title: the scan matches inside words.
+    if (hits.isEmpty) hits = await backend.searchTitles(q, limit: 12);
+    final found = !wantBlocks
+        ? const <_Block>[]
+        : indexed != null
+        ? [
+            for (final b in indexed.blocks)
+              _Block(b.id, b.pageId, b.pageTitle, SnippetText(b.snippet)),
+          ]
+        : [
+            for (final b in await backend.searchBlocks(q, limit: 30))
+              _Block(
+                b.id,
+                b.pageId,
+                b.pageTitle,
+                _Snippet(b.content, q.trim()),
+              ),
+          ];
     if (!mounted || seq != _seq) return;
-    final hits = results[0] as List<TitleHit>;
     final titled = {for (final h in hits) h.pageId};
     final seen = <String>{};
     final blocks = [
-      for (final b in results[1] as List<BlockHit>)
-        // One row per page, the first (most recent) matching block.
+      for (final b in found)
+        // One row per page, the first matching block.
         if (!titled.contains(b.pageId) && seen.add(b.pageId)) b,
     ].take(12).toList();
     setState(() {
@@ -82,12 +121,15 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
   void _open(int i, {bool newTab = false}) {
     final app = AppScope.read(context);
     final query = _query;
+    final searchRow = _offerSearch ? _count - 1 : -1;
     Navigator.of(context).pop();
     final AppRoute route;
     if (i < _hits.length) {
       route = PageTarget(id: _hits[i].pageId);
     } else if (i < _hits.length + _blocks.length) {
       route = PageTarget(id: _blocks[i - _hits.length].pageId);
+    } else if (i == searchRow) {
+      route = SearchRoute(query: query);
     } else if (query.isNotEmpty) {
       route = PageTarget(title: query);
     } else {
@@ -188,15 +230,24 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
                         onMiddle: () => _open(_hits.length + j, newTab: true),
                         icon: Icons.notes_rounded,
                         title: _blocks[j].pageTitle,
-                        snippet: _Snippet(_blocks[j].content, _query),
+                        snippet: _blocks[j].snippet,
                       ),
                     if (_offerCreate)
                       _Item(
+                        selected: _createRow == _selected,
+                        onTap: () => _open(_createRow),
+                        onMiddle: () => _open(_createRow, newTab: true),
+                        icon: Icons.add_rounded,
+                        title: 'Create page “$_query”',
+                      ),
+                    if (_offerSearch)
+                      _Item(
+                        key: const ValueKey('search-all'),
                         selected: _count - 1 == _selected,
                         onTap: () => _open(_count - 1),
                         onMiddle: () => _open(_count - 1, newTab: true),
-                        icon: Icons.add_rounded,
-                        title: 'Create page “$_query”',
+                        icon: Icons.manage_search_rounded,
+                        title: 'Search all for “$_query”',
                       ),
                   ],
                 ),
@@ -207,6 +258,14 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
       ),
     );
   }
+}
+
+class _Block {
+  const _Block(this.id, this.pageId, this.pageTitle, this.snippet);
+  final String id;
+  final String pageId;
+  final String pageTitle;
+  final Widget snippet;
 }
 
 class _Item extends StatelessWidget {
