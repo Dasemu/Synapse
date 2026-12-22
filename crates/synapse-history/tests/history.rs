@@ -494,3 +494,24 @@ fn old_types_list_restores_its_first_entry() {
     let parsed = synapse_history::parse::parse_page("synapse-type:: lugar\n\n- x\n");
     assert_eq!(parsed.types, ["lugar"]);
 }
+
+#[test]
+fn a_lock_left_by_a_killed_process_does_not_stop_snapshots() {
+    let (_d, g, mut h) = setup();
+    add(&g, "A", &["a1"]);
+    h.snapshot(&g, T0).unwrap().unwrap();
+    let lock = h.dir().join("refs/heads/main.lock");
+    std::fs::write(&lock, "").unwrap();
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    std::fs::File::options()
+        .write(true)
+        .open(&lock)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    at(&g, T0 + 60_000);
+    add(&g, "B", &["b1"]);
+    h.snapshot(&g, T0 + 60_000).unwrap().unwrap();
+    assert_eq!(h.snapshots(10).unwrap().len(), 2);
+    assert!(!lock.exists());
+}

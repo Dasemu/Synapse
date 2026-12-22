@@ -5,6 +5,7 @@ use crate::hlc::HlcClock;
 use crate::model::*;
 use crate::parse::{self, extract_refs};
 use crate::position::between;
+use crate::undo::{Key, UndoState};
 use crate::{Error, Result, schema, synapse};
 use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -22,7 +23,7 @@ pub fn journal_id(date: NaiveDate) -> PageId {
 }
 
 const PAGE_COLS: &str = "id, title, journal_date, origin_journal, properties, created_at, updated_at, kind, description, hubs, tags, types";
-const BLOCK_COLS: &str =
+pub(crate) const BLOCK_COLS: &str =
     "id, page_id, parent_id, position, content, properties, collapsed, created_at, updated_at";
 
 pub struct Graph {
@@ -31,6 +32,7 @@ pub struct Graph {
     clock: HlcClock,
     dir: PathBuf,
     now_override: Cell<Option<i64>>,
+    pub(crate) undo: UndoState,
 }
 
 impl Graph {
@@ -73,6 +75,7 @@ impl Graph {
             clock,
             dir,
             now_override: Cell::new(None),
+            undo: UndoState::default(),
         };
         graph.refresh_clock()?;
         Ok(graph)
@@ -138,12 +141,13 @@ impl Graph {
             "SAVEPOINT graph"
         })?;
         let tx = Tx {
-            conn: &self.conn,
+            graph: self,
             scope: if outer {
                 Scope::Transaction
             } else {
                 Scope::Savepoint
             },
+            undo_mark: self.undo_begin(outer),
             done: false,
         };
         if outer {
@@ -159,8 +163,9 @@ impl Graph {
             return self.savepoint();
         }
         Ok(Tx {
-            conn: &self.conn,
+            graph: self,
             scope: Scope::Nested,
+            undo_mark: 0,
             done: false,
         })
     }
@@ -450,6 +455,12 @@ impl Graph {
     /// Points `alias` at `page` (or removes it with `None`).
     pub fn set_alias(&self, alias: &str, page: Option<PageId>) -> Result<()> {
         let tx = self.tx()?;
+        self.put_alias(alias, page)?;
+        tx.commit()
+    }
+
+    pub(crate) fn put_alias(&self, alias: &str, page: Option<PageId>) -> Result<()> {
+        self.undo_capture(Key::Alias(title_key(alias)))?;
         let hlc = self.tick();
         self.write_alias(alias, page, &hlc)?;
         self.log(
@@ -458,8 +469,7 @@ impl Graph {
                 alias: alias.to_string(),
                 page,
             },
-        )?;
-        tx.commit()
+        )
     }
 
     pub fn aliases_of(&self, page: PageId) -> Result<Vec<String>> {
@@ -480,8 +490,9 @@ impl Graph {
         Ok(p)
     }
 
+    /// Today's journal, started from the journal template (see [`Graph::open_journal`]).
     pub fn today_journal(&self) -> Result<Page> {
-        self.journal(self.today())
+        self.open_journal(self.today())
     }
 
     fn ensure_journal_tx(&self, date: NaiveDate) -> Result<Page> {
@@ -702,6 +713,9 @@ impl Graph {
             b.content = content.to_string();
             b.updated_at = self.now_ms();
             self.local_block_write(&b)?;
+            if matches!(tx.scope, Scope::Transaction) {
+                self.undo_typing(id);
+            }
         }
         tx.commit()?;
         Ok(b)
@@ -939,23 +953,26 @@ impl Graph {
     }
 
     /// Creates pages referenced by `block` that do not exist yet. Returns how many.
-    fn ensure_ref_pages(&self, block: &Block) -> Result<usize> {
+    pub(crate) fn ensure_ref_pages(&self, block: &Block) -> Result<usize> {
         let origin = match self.get_page(block.page_id)? {
             Some(p) if p.is_journal() => p.journal_date,
             _ => Some(day_of(block.created_at)),
         };
         let mut n = 0;
         for (title, _) in extract_refs(&block.content).pages {
-            if self.page_by_title(&title)?.is_none() {
+            // `[[{{date}}]]` in a template names a page only once it is inserted.
+            if !title.contains("{{") && self.page_by_title(&title)?.is_none() {
                 if let Some(date) = parse_day(&title) {
                     self.ensure_journal_tx(date)?;
                 } else {
-                    self.create_page_tx(NewPage {
-                        title,
-                        origin_journal: origin,
-                        created_at: Some(block.created_at),
-                        updated_at: Some(block.created_at),
-                        ..Default::default()
+                    self.undo_side_effect(|| {
+                        self.create_page_tx(NewPage {
+                            title,
+                            origin_journal: origin,
+                            created_at: Some(block.created_at),
+                            updated_at: Some(block.created_at),
+                            ..Default::default()
+                        })
                     })?;
                 }
                 n += 1;
@@ -1099,8 +1116,13 @@ impl Graph {
     }
 
     /// Applies an op from another replica with last-writer-wins per entity.
-    /// Returns whether it changed local state. Applied ops are re-logged locally.
+    /// Returns whether it changed local state. Applied ops are re-logged locally, and are never
+    /// part of this device's undo history.
     pub fn apply_remote(&self, hlc: &str, op: &Op) -> Result<bool> {
+        self.without_undo(|g| g.apply_remote_tx(hlc, op))
+    }
+
+    fn apply_remote_tx(&self, hlc: &str, op: &Op) -> Result<bool> {
         self.clock.observe(hlc);
         let tx = self.tx()?;
         let newer = |table: &str, id: &str| -> Result<bool> {
@@ -1233,6 +1255,7 @@ impl Graph {
     }
 
     pub(crate) fn write_page(&self, page: &Page, hlc: &str) -> Result<()> {
+        self.undo_capture(Key::Page(page.id))?;
         self.write_page_row(page, hlc)?;
         self.log(hlc, &Op::UpsertPage { page: page.clone() })
     }
@@ -1293,7 +1316,8 @@ impl Graph {
         Ok(())
     }
 
-    fn remove_page_row(&self, id: PageId, hlc: &str) -> Result<()> {
+    pub(crate) fn remove_page_row(&self, id: PageId, hlc: &str) -> Result<()> {
+        self.undo_capture_page_removal(id)?;
         self.remove_page_row_raw(id, hlc)?;
         self.log(hlc, &Op::DeletePage { id })
     }
@@ -1335,7 +1359,8 @@ impl Graph {
         Ok(())
     }
 
-    fn write_block(&self, block: &Block, hlc: &str) -> Result<()> {
+    pub(crate) fn write_block(&self, block: &Block, hlc: &str) -> Result<()> {
+        self.undo_capture(Key::Block(block.id))?;
         self.write_block_row(block, hlc)?;
         self.log(
             hlc,
@@ -1401,7 +1426,8 @@ impl Graph {
         Ok(())
     }
 
-    fn remove_block_row(&self, id: BlockId, hlc: &str) -> Result<()> {
+    pub(crate) fn remove_block_row(&self, id: BlockId, hlc: &str) -> Result<()> {
+        self.undo_capture(Key::Block(id))?;
         self.remove_block_row_raw(id, hlc)?;
         self.log(hlc, &Op::DeleteBlock { id })
     }
@@ -1470,7 +1496,7 @@ impl Graph {
     }
 
     /// Page whose own title (not alias) matches, case-insensitively.
-    fn page_by_exact_title(&self, title: &str) -> Result<Option<Page>> {
+    pub(crate) fn page_by_exact_title(&self, title: &str) -> Result<Option<Page>> {
         Ok(self
             .row(
                 &format!("SELECT {PAGE_COLS} FROM pages WHERE title_key=?1"),
@@ -1506,20 +1532,30 @@ enum Scope {
 
 /// Transaction guard: rolled back on drop unless committed.
 pub(crate) struct Tx<'a> {
-    conn: &'a Connection,
+    graph: &'a Graph,
     scope: Scope,
+    undo_mark: usize,
     done: bool,
 }
 
 impl Tx<'_> {
     pub(crate) fn commit(mut self) -> Result<()> {
+        let conn = &self.graph.conn;
+        // The outermost commit ends an undo step.
+        let undo = match self.scope {
+            Scope::Transaction => self.graph.undo_collect()?,
+            _ => None,
+        };
         match self.scope {
-            Scope::Transaction => self.conn.execute_batch("COMMIT")?,
-            Scope::Savepoint => self.conn.execute_batch("RELEASE graph")?,
+            Scope::Transaction => conn.execute_batch("COMMIT")?,
+            Scope::Savepoint => conn.execute_batch("RELEASE graph")?,
             Scope::Nested => {}
         }
         self.done = true;
-        Ok(())
+        match undo {
+            Some(step) => self.graph.undo_commit(step),
+            None => Ok(()),
+        }
     }
 }
 
@@ -1528,11 +1564,13 @@ impl Drop for Tx<'_> {
         if self.done {
             return;
         }
+        let conn = &self.graph.conn;
         let _ = match self.scope {
-            Scope::Transaction => self.conn.execute_batch("ROLLBACK"),
-            Scope::Savepoint => self.conn.execute_batch("ROLLBACK TO graph; RELEASE graph"),
-            Scope::Nested => Ok(()),
+            Scope::Transaction => conn.execute_batch("ROLLBACK"),
+            Scope::Savepoint => conn.execute_batch("ROLLBACK TO graph; RELEASE graph"),
+            Scope::Nested => return,
         };
+        self.graph.undo_rollback(self.undo_mark);
     }
 }
 
@@ -1587,7 +1625,7 @@ fn page_row(r: &Row) -> rusqlite::Result<Page> {
     })
 }
 
-fn block_row(r: &Row) -> rusqlite::Result<Block> {
+pub(crate) fn block_row(r: &Row) -> rusqlite::Result<Block> {
     let id = |s: String| Uuid::parse_str(&s).unwrap_or_default();
     Ok(Block {
         id: id(r.get(0)?),

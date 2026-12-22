@@ -54,14 +54,29 @@ class _ShellState extends State<Shell> {
         );
       });
     }
+    final notice = app.notice;
+    if (notice != null) {
+      app.notice = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notice)));
+      });
+    }
     final actions = <AppAction, VoidCallback>{
       AppAction.quickSwitcher: () => showQuickSwitcher(context),
+      AppAction.search: () {
+        if (app.search.backend != null && app.route is! SearchRoute) {
+          app.go(const SearchRoute());
+        }
+      },
       AppAction.journals: () => app.go(const JournalsRoute()),
       AppAction.graph: () => app.go(const GraphRoute(GraphMode.network)),
       AppAction.timeline: () => app.go(const TimelineRoute()),
       AppAction.sidebar: () => setState(() => _sidebar = !_sidebar),
       AppAction.pageSidebar: app.togglePageSidebar,
       AppAction.settings: () => app.go(const SettingsRoute()),
+      AppAction.capture: app.capture.openDialog,
       AppAction.back: app.back,
       AppAction.forward: app.forward,
       AppAction.newTab: app.newTab,
@@ -82,83 +97,89 @@ class _ShellState extends State<Shell> {
         },
         child: Focus(
           autofocus: true,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final narrow = box.maxWidth < 760;
-              final sidebar = _Sidebar(
-                onNavigate: () {
-                  if (narrow) _scaffold.currentState?.closeDrawer();
-                },
-              );
-              return Scaffold(
-                key: _scaffold,
-                drawer: narrow
-                    ? Drawer(backgroundColor: colors.surface, child: sidebar)
-                    : null,
-                body: Row(
-                  children: [
-                    if (!narrow)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        width: _sidebar ? 248 : 0,
-                        child: ClipRect(
-                          child: OverflowBox(
-                            alignment: Alignment.topLeft,
-                            minWidth: 248,
-                            maxWidth: 248,
-                            child: sidebar,
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          _TopBar(
-                            narrow: narrow,
-                            onMenu: () => narrow
-                                ? _scaffold.currentState?.openDrawer()
-                                : setState(() => _sidebar = !_sidebar),
-                          ),
-                          if (!narrow) const TabStrip(),
-                          Expanded(
-                            child: KeyedSubtree(
-                              key: ValueKey((
-                                app.tab.uid,
-                                route,
-                                app.generation,
-                              )),
-                              child: switch (route) {
-                                JournalsRoute() => const JournalsView(),
-                                TimelineRoute() => const GraphView(
-                                  mode: GraphMode.timeline,
-                                ),
-                                GraphRoute() => GraphView(
-                                  mode: route.mode,
-                                  focusId: route.focusId,
-                                ),
-                                AllPagesRoute() => const AllPagesView(),
-                                SettingsRoute() => const SettingsView(),
-                                TagsTypesRoute() => const TagsTypesView(),
-                                SearchRoute() => SearchView(query: route.query),
-                                AskRoute() => const AskView(),
-                                ReviewRoute() => const ReviewView(),
-                                ModuleRoute() => ModuleView(
-                                  moduleId: route.moduleId,
-                                  viewId: route.viewId,
-                                ),
-                                TagRoute() => TagView(name: route.name),
-                                PageTarget() => PageScreen(target: route),
-                              },
+          onKeyEvent: (_, e) => app.undo.onKey(e),
+          // Its own scope: the focus held above would make fields inside ignore `autofocus`.
+          child: FocusScope(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final narrow = box.maxWidth < 760;
+                final sidebar = _Sidebar(
+                  onNavigate: () {
+                    if (narrow) _scaffold.currentState?.closeDrawer();
+                  },
+                );
+                return Scaffold(
+                  key: _scaffold,
+                  drawer: narrow
+                      ? Drawer(backgroundColor: colors.surface, child: sidebar)
+                      : null,
+                  body: Row(
+                    children: [
+                      if (!narrow)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          width: _sidebar ? 248 : 0,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: 248,
+                              maxWidth: 248,
+                              child: sidebar,
                             ),
                           ),
-                        ],
+                        ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _TopBar(
+                              narrow: narrow,
+                              onMenu: () => narrow
+                                  ? _scaffold.currentState?.openDrawer()
+                                  : setState(() => _sidebar = !_sidebar),
+                            ),
+                            if (!narrow) const TabStrip(),
+                            Expanded(
+                              child: KeyedSubtree(
+                                key: ValueKey((
+                                  app.tab.uid,
+                                  route,
+                                  app.generation,
+                                )),
+                                child: switch (route) {
+                                  JournalsRoute() => const JournalsView(),
+                                  TimelineRoute() => const GraphView(
+                                    mode: GraphMode.timeline,
+                                  ),
+                                  GraphRoute() => GraphView(
+                                    mode: route.mode,
+                                    focusId: route.focusId,
+                                  ),
+                                  AllPagesRoute() => const AllPagesView(),
+                                  SettingsRoute() => const SettingsView(),
+                                  TagsTypesRoute() => const TagsTypesView(),
+                                  SearchRoute() => SearchView(
+                                    query: route.query,
+                                  ),
+                                  AskRoute() => const AskView(),
+                                  ReviewRoute() => const ReviewView(),
+                                  ModuleRoute() => ModuleView(
+                                    moduleId: route.moduleId,
+                                    viewId: route.viewId,
+                                  ),
+                                  TagRoute() => TagView(name: route.name),
+                                  PageTarget() => PageScreen(target: route),
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -420,6 +441,61 @@ class _Sidebar extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+            if (app.undo.backend != null) _UndoBar(onUsed: onNavigate),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Undo and redo buttons (the only way in on phones).
+class _UndoBar extends StatelessWidget {
+  const _UndoBar({required this.onUsed});
+  final VoidCallback onUsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final colors = context.colors;
+    Widget button(
+      AppAction a,
+      IconData icon,
+      bool enabled,
+      Future<void> Function() run,
+    ) => Tooltip(
+      message: '${a.label} (${app.keymap.of(a).label})',
+      child: TextButton.icon(
+        key: ValueKey('${a.name}-button'),
+        style: TextButton.styleFrom(foregroundColor: colors.muted),
+        onPressed: enabled
+            ? () {
+                run().ignore();
+                onUsed();
+              }
+            : null,
+        icon: Icon(icon, size: 16),
+        label: Text(a.label),
+      ),
+    );
+    return ListenableBuilder(
+      listenable: app.undo,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Row(
+          children: [
+            button(
+              AppAction.undo,
+              Icons.undo_rounded,
+              app.undo.canUndo,
+              app.undo.undo,
+            ),
+            button(
+              AppAction.redo,
+              Icons.redo_rounded,
+              app.undo.canRedo,
+              app.undo.redo,
             ),
           ],
         ),

@@ -66,13 +66,17 @@ class Combo {
 /// Everything that can be bound to a key. `editor` actions apply inside a focused block;
 /// the others anywhere in the app.
 enum AppAction {
+  undo('Undo', false),
+  redo('Redo', false),
   quickSwitcher('Quick switcher', false),
+  search('Search notes', false),
   journals('Journals', false),
   graph('Graph view', false),
   timeline('Timeline', false),
   sidebar('Toggle sidebar', false),
   pageSidebar('Toggle graph sidebar', false),
   settings('Settings', false),
+  capture('Quick capture', false),
   back('Back', false),
   forward('Forward', false),
   newTab('New tab', false),
@@ -91,13 +95,17 @@ enum AppAction {
   final bool editor;
 
   Combo get defaultCombo => switch (this) {
+    undo => Combo(LogicalKeyboardKey.keyZ, ctrl: true),
+    redo => Combo(LogicalKeyboardKey.keyZ, ctrl: true, shift: true),
     quickSwitcher => Combo(LogicalKeyboardKey.keyK, ctrl: true),
+    search => Combo(LogicalKeyboardKey.keyF, ctrl: true, shift: true),
     journals => Combo(LogicalKeyboardKey.keyJ, ctrl: true, shift: true),
     graph => Combo(LogicalKeyboardKey.keyG, ctrl: true, shift: true),
     timeline => Combo(LogicalKeyboardKey.keyT, ctrl: true, shift: true),
     sidebar => Combo(LogicalKeyboardKey.backslash, ctrl: true),
     pageSidebar => Combo(LogicalKeyboardKey.backslash, ctrl: true, shift: true),
     settings => Combo(LogicalKeyboardKey.comma, ctrl: true),
+    capture => Combo(LogicalKeyboardKey.keyN, ctrl: true, shift: true),
     back => Combo(LogicalKeyboardKey.arrowLeft, alt: true),
     forward => Combo(LogicalKeyboardKey.arrowRight, alt: true),
     newTab => Combo(LogicalKeyboardKey.keyT, ctrl: true),

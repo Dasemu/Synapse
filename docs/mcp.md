@@ -101,9 +101,9 @@ Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline with
   ops: logged, pushed to SSE subscribers, pulled by every client. Stateless JSON responses (no
   MCP sessions to keep).
 - **Search** is a scan of the core `pages`/`blocks`/`aliases` tables, not the tantivy index of
-  `synapse-search`: the app does not maintain that index yet, and a second process owning its
-  writer lock would block the app once it does. Fine for personal graphs (tens of thousands
-  of blocks); switch to a read-only tantivy reader when the app indexes.
+  `synapse-search`: the app owns that index, and a second process holding its writer lock would
+  block it. Fine for personal graphs (tens of thousands of blocks); a read-only tantivy reader
+  is the way out if it gets slow.
 - **Writes** use only the `Graph` API (`create_page`, `insert_block`, `set_page_type`, ...).
   Side effects inherited from the core: a page born today, or edited today, ensures today's
   journal page exists (empty if new; on the server "today" is the server's local date), and

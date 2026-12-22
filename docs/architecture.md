@@ -96,7 +96,7 @@ Two orthogonal ways to organise pages.
     `hub_template` returns it (creating one for older hubs). Templates are hidden from
     `hub_members`, `list_pages` and `structure`, cannot be deleted alone and go with their hub
     (`convert_to_note` deletes it). `create_page_from_template(hub, title)` makes a note in the
-    hub with a copy of the template's blocks.
+    hub with a copy of the template's blocks. Page, block and journal templates: `editing.md`.
   - API: `set_page_hubs`, `add_to_hub`, `remove_from_hub`, `hub_members` (sub-hubs first, then
     by title), `hubs_of`. Rules: the target must be a hub, no self-membership, no journals, no
     cycles (checked locally); duplicates dropped. Readers ignore ids that dangle or point at a

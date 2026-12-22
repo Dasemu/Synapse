@@ -13,6 +13,11 @@ use synapse_core::{BlockId, Graph, Op, Page, PageId};
 const STATE_FILE: &str = "synapse-history.json";
 const OPS_BATCH: u32 = 2000;
 const TITLES_IN_MESSAGE: usize = 5;
+/// Pages updated this long before the previous snapshot started are re-checked too: a write
+/// stamped then may only have been committed after the snapshot had read the graph.
+const SCAN_MARGIN_MS: i64 = 10_000;
+/// A ref lock this old was left by a process that died mid-commit.
+const STALE_LOCK: Duration = Duration::from_secs(60);
 
 /// When [`History::maybe_snapshot`] actually commits.
 #[derive(Debug, Clone, Copy)]
@@ -67,7 +72,7 @@ impl From<CommitInfo> for SnapshotInfo {
 struct State {
     /// Last op seq covered by the newest snapshot.
     last_seq: i64,
-    /// Graph clock (ms) when the newest snapshot was taken.
+    /// Graph clock (ms) when the newest snapshot started reading the graph.
     snapshot_ms: i64,
     /// Blocks that carried an `id::` property in the newest snapshot.
     referenced: BTreeSet<BlockId>,
@@ -98,6 +103,16 @@ impl History {
             observed: None,
             fault: Default::default(),
         })
+    }
+
+    /// What [`History::maybe_snapshot`] has seen so far, for idle detection. A caller that
+    /// cannot keep the `History` alive (it is not `Send`) carries this over to the next one.
+    pub fn observed(&self) -> Option<(i64, i64)> {
+        self.observed
+    }
+
+    pub fn set_observed(&mut self, observed: Option<(i64, i64)>) {
+        self.observed = observed;
     }
 
     /// Test hook: make the next restore fail after `n` block writes/deletes.
@@ -148,6 +163,8 @@ impl History {
             (Some(_), Some(head)) => now_ms - self.repo.commit_info(head)?.time * 1000,
             _ => i64::MAX, // first snapshot: take it as soon as there is something
         };
+        // A clock that went backwards must not stop snapshots until it catches up.
+        let since_last = if since_last < 0 { i64::MAX } else { since_last };
         if since_last < ms(p.min_interval) {
             return Ok(None);
         }
@@ -160,6 +177,8 @@ impl History {
 
     /// Takes a snapshot now. Returns `None` when nothing changed.
     pub fn snapshot(&mut self, graph: &Graph, now_ms: i64) -> Result<Option<SnapshotInfo>> {
+        self.repo.remove_stale_locks(STALE_LOCK);
+        let started_ms = graph.now_ms();
         let state = self.load_state();
         let head = self.repo.head()?;
         let seq_now = graph.last_seq()?;
@@ -221,7 +240,7 @@ impl History {
             }
             offset += batch.len() as u32;
             for p in batch {
-                if p.updated_at >= old_state.snapshot_ms {
+                if p.updated_at >= old_state.snapshot_ms - SCAN_MARGIN_MS {
                     touched.insert(p.id);
                 }
                 current.insert(export::page_path(&p), p);
@@ -296,7 +315,7 @@ impl History {
         // 4. Commit.
         let new_state = State {
             last_seq: seq_now,
-            snapshot_ms: graph.now_ms(),
+            snapshot_ms: started_ms,
             referenced: referenced.into_iter().collect(),
         };
         if files == old_files && head.is_some() {
@@ -342,6 +361,13 @@ impl History {
                 .head()?
                 .ok_or_else(|| Self::not_found("empty history"));
         }
+        if rev.len() == 40 {
+            let id = Repo::parse_id(rev)?;
+            return match self.repo.commit_info(id) {
+                Ok(_) => Ok(id),
+                Err(_) => Err(Self::not_found(&format!("snapshot {rev}"))),
+            };
+        }
         if rev.len() >= 4 {
             let hits: Vec<_> = self
                 .repo
@@ -375,10 +401,8 @@ impl History {
     }
 
     pub(crate) fn file_at(&self, commit: gix::ObjectId, path: &str) -> Result<Option<String>> {
-        match self.repo.files(commit)?.get(path) {
-            Some(oid) => Ok(Some(
-                String::from_utf8_lossy(&self.repo.read_blob(*oid)?).into_owned(),
-            )),
+        match self.repo.entry(commit, path, &mut HashMap::new())? {
+            Some(oid) => Ok(Some(self.read_blob(oid)?)),
             None => Ok(None),
         }
     }
@@ -388,10 +412,11 @@ impl History {
     pub fn page_history(&self, title: &str) -> Result<Vec<PageVersion>> {
         let path = Self::path_for_title(title);
         let mut commits = Vec::new();
+        // Most snapshots share the page's directory tree: look each tree up once.
+        let mut seen = HashMap::new();
         let mut cur = self.repo.head()?;
         while let Some(id) = cur {
-            let files = self.repo.files(id)?;
-            commits.push((id, files.get(&path).copied()));
+            commits.push((id, self.repo.entry(id, &path, &mut seen)?));
             cur = self.repo.parent(id)?;
         }
         let mut out = Vec::new();
@@ -411,15 +436,25 @@ impl History {
     pub fn diff_page(&self, title: &str, from: &str, to: &str) -> Result<String> {
         let a = self.page_at(from, title)?.unwrap_or_default();
         let b = self.page_at(to, title)?.unwrap_or_default();
-        let diff = similar::TextDiff::from_lines(&a, &b);
-        Ok(diff
-            .unified_diff()
-            .context_radius(3)
-            .header(
-                &format!("{title}@{}", short(from)),
-                &format!("{title}@{}", short(to)),
-            )
-            .to_string())
+        Ok(unified(
+            &a,
+            &b,
+            &format!("{title}@{}", short(from)),
+            &format!("{title}@{}", short(to)),
+        ))
+    }
+
+    /// Unified diff of what the snapshot `rev` changed in a page, against the snapshot before
+    /// it (empty when the page did not exist on one side).
+    pub fn diff_version(&self, title: &str, rev: &str) -> Result<String> {
+        let to = self.resolve(rev)?;
+        let path = Self::path_for_title(title);
+        let after = self.file_at(to, &path)?.unwrap_or_default();
+        let before = match self.repo.parent(to)? {
+            Some(from) => self.file_at(from, &path)?.unwrap_or_default(),
+            None => String::new(),
+        };
+        Ok(unified(&before, &after, "before", "after"))
     }
 
     pub(crate) fn snapshot_files(&self, rev: &str) -> Result<Files> {
@@ -439,6 +474,14 @@ impl History {
 pub struct PageVersion {
     pub snapshot: SnapshotInfo,
     pub exists: bool,
+}
+
+fn unified(a: &str, b: &str, from: &str, to: &str) -> String {
+    similar::TextDiff::from_lines(a, b)
+        .unified_diff()
+        .context_radius(3)
+        .header(from, to)
+        .to_string()
 }
 
 fn short(rev: &str) -> &str {

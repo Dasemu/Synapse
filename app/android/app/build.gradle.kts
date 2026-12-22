@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing: environment variables first (CI), then android/key.properties (never
+// committed). See docs/release.md.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(variable: String, property: String): String? =
+    System.getenv(variable)?.takeIf { it.isNotEmpty() } ?: keyProperties.getProperty(property)
+
+val releaseStoreFile = signingValue("SYNAPSE_ANDROID_KEYSTORE", "storeFile")
 
 android {
     namespace = "dev.dasemu.synapse"
@@ -29,11 +43,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("SYNAPSE_ANDROID_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("SYNAPSE_ANDROID_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("SYNAPSE_ANDROID_KEY_PASSWORD", "keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without a keystore, the debug key, so `flutter run --release` works. The
+            // release workflow never publishes such an APK.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }

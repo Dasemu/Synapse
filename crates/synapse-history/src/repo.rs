@@ -4,8 +4,9 @@ use crate::Result;
 use crate::error::git;
 use gix::ObjectId;
 use gix::objs::{Tree, tree};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::time::Duration;
 
 pub const BRANCH: &str = "refs/heads/main";
 
@@ -71,6 +72,63 @@ impl Repo {
             }
         }
         Ok(())
+    }
+
+    /// Blob of one file of a commit, without listing the rest of the tree. `seen` caches the
+    /// answer per directory tree (only reuse it for the same `path`).
+    pub fn entry(
+        &self,
+        commit: ObjectId,
+        path: &str,
+        seen: &mut HashMap<ObjectId, Option<ObjectId>>,
+    ) -> Result<Option<ObjectId>> {
+        let c = self
+            .repo
+            .find_object(commit)
+            .map_err(git)?
+            .try_into_commit()
+            .map_err(git)?;
+        let root = c.tree_id().map_err(git)?.detach();
+        let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
+        let mut tree = root;
+        for part in dir.split('/').filter(|p| !p.is_empty()) {
+            match self.child(tree, part)? {
+                Some(next) => tree = next,
+                None => return Ok(None),
+            }
+        }
+        if let Some(hit) = seen.get(&tree) {
+            return Ok(*hit);
+        }
+        let found = self.child(tree, name)?;
+        seen.insert(tree, found);
+        Ok(found)
+    }
+
+    fn child(&self, tree: ObjectId, name: &str) -> Result<Option<ObjectId>> {
+        let obj = self.repo.find_object(tree).map_err(git)?;
+        let t = obj.try_into_tree().map_err(git)?;
+        let decoded = t.decode().map_err(git)?;
+        Ok(decoded
+            .entries
+            .iter()
+            .find(|e| e.filename == name)
+            .map(|e| e.oid.to_owned()))
+    }
+
+    /// Removes lock files left by a killed process; they would fail every later commit.
+    pub fn remove_stale_locks(&self, older_than: Duration) {
+        let dir = self.repo.git_dir();
+        for name in ["HEAD.lock".to_string(), format!("{BRANCH}.lock")] {
+            let path = dir.join(name);
+            let age = std::fs::metadata(&path)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok());
+            if age.is_some_and(|a| a >= older_than) {
+                let _ = std::fs::remove_file(path);
+            }
+        }
     }
 
     pub fn write_blob(&self, bytes: &[u8]) -> Result<ObjectId> {

@@ -3,6 +3,30 @@
 Search and auto-link suggestions over a `synapse_core::Graph`. All entry points are on
 `Search` (one per open graph, not `Sync`), taking `&Graph` per call.
 
+## In the app
+- **Search view** (Ctrl+Shift+F, or "Search all for …" in the quick switcher): results as you
+  type, filtered by pages or blocks, journals (only or excluded) and date range.
+- **Semantic** chip in the search view (shown once notes are embedded, off by default): each
+  query is sent to the embeddings provider and results are fused with full-text; if that fails
+  the view says so and shows full-text results. See `ai.md`.
+- **Link related pages…** in a block's menu: semantic link suggestions from stored vectors.
+- **Unlinked references**: collapsed section of each page (hubs have none), searched when
+  opened; "Link" turns one mention into `[[Title]]`, unless the block changed meanwhile.
+- **Settings → Search**: stemming (none, English, Spanish), index status, rebuild.
+- `synapse-ffi` (`api/search_service.rs`): one `SearchService` per graph, shared by whoever
+  opens it (tantivy allows a single writer). The index is built 500 ops at a time, releasing
+  the graph in between, at startup, a second after writes and on resume. A query indexes a
+  small backlog first; with a larger one it answers from what is indexed (the quick switcher
+  scans the graph instead). A damaged index is deleted and rebuilt.
+
+Known limits:
+- Matching is by word (prefix on the last one, one typo from 5 characters on), not by
+  substring.
+- Semantic results and related pages need an embeddings provider and an index built from
+  Settings → AI; the quick switcher stays full-text only.
+- Lexical link suggestions for a single block are in the FFI but have no UI.
+- Search results open the page, not the matching block.
+
 ## Full-text
 - tantivy index in `<graph_dir>/index/`: one doc per block and one per page (title + aliases).
   Page titles shown in results are resolved from SQLite, so renames need no block reindex.
@@ -12,7 +36,8 @@ Search and auto-link suggestions over a `synapse_core::Graph`. All entry points 
   prefix; terms ≥ 5 chars tolerate one typo. `quick_switch` searches page titles/aliases only.
 - Incremental: `Search::sync(&graph)` replays `Graph::ops_since(last_seq)`; the last indexed
   seq lives in table `search_state` of the graph DB. Documents are re-read from the DB, so
-  replaying is idempotent. `rebuild` re-indexes from scratch; a missing index dir recovers
+  replaying is idempotent. `sync_batch` does one committed step of it. `rebuild`
+  re-indexes from scratch (`clear` only empties); `open_or_rebuild` replaces a damaged index; a missing index dir recovers
   automatically on open.
 
 ## Vectors

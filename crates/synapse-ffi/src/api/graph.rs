@@ -9,6 +9,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use synapse_core::{Graph, NewPage, Page, PageId, journal_title};
 use uuid::Uuid;
 
+/// Steps kept for undo (in memory, per open graph).
+const UNDO_STEPS: usize = 200;
+
 /// An open graph. Opaque to Dart; every call locks the graph for its duration, so calls are
 /// short and coarse-grained. The app serialises writes on its side to keep their order.
 ///
@@ -16,6 +19,9 @@ use uuid::Uuid;
 /// same shape `synapse-sync`'s `SyncClient` takes, so a sync client can share it.
 pub struct SynapseGraph {
     graph: Arc<Mutex<Graph>>,
+    /// Kept outside the lock: the synchronous getters below run on the UI thread, which must
+    /// not wait for a long transaction such as an import.
+    dir: std::path::PathBuf,
     /// Page-level graph for the graph views, keyed by what invalidates it.
     pub(crate) graph_cache: Mutex<Option<(super::graph_view::CacheKey, Arc<GraphData>)>>,
     /// Hubs and home hubs, keyed by op-log sequence.
@@ -28,9 +34,12 @@ impl SynapseGraph {
     /// Opens (or creates) the graph stored in `dir`.
     pub fn open(dir: String) -> Result<SynapseGraph> {
         let graph = Graph::open(&dir).with_context(|| format!("opening graph at {dir}"))?;
+        let graph_dir = graph.dir().to_path_buf();
+        graph.enable_undo(UNDO_STEPS);
         let graph = Arc::new(Mutex::new(graph));
         let modules = synapse_modules::Registry::open(std::path::Path::new(&dir), graph.clone());
         Ok(SynapseGraph {
+            dir: graph_dir,
             graph,
             graph_cache: Mutex::new(None),
             structure_cache: Mutex::new(None),
@@ -51,13 +60,17 @@ impl SynapseGraph {
     /// Graph directory.
     #[frb(sync)]
     pub fn dir(&self) -> String {
-        self.lock().dir().to_string_lossy().into_owned()
+        self.dir.to_string_lossy().into_owned()
     }
 
     /// Today's date (graph clock) as `YYYY-MM-DD`.
     #[frb(sync)]
     pub fn today(&self) -> String {
-        journal_title(self.lock().today())
+        // The graph clock is the local clock; fall back to it while the graph is busy.
+        journal_title(match self.graph.try_lock() {
+            Ok(g) => g.today(),
+            Err(_) => chrono::Local::now().date_naive(),
+        })
     }
 
     // ------------------------------------------------------------- pages
@@ -86,7 +99,7 @@ impl SynapseGraph {
         let page = match g.page_by_title(&title)? {
             Some(p) => p,
             None => match parse_day(&title) {
-                Some(d) => g.journal(d)?,
+                Some(d) => g.open_journal(d)?,
                 None => g.create_page(NewPage::titled(title))?,
             },
         };
@@ -137,7 +150,7 @@ impl SynapseGraph {
     /// The journal of `date` (created if missing).
     pub fn journal(&self, date: String) -> Result<PageData> {
         let g = self.lock();
-        let p = g.journal(parse_date(&date)?)?;
+        let p = g.open_journal(parse_date(&date)?)?;
         page_view(&g, &p)
     }
 
@@ -301,10 +314,9 @@ impl SynapseGraph {
         if hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
             return None;
         }
-        let g = self.lock();
-        g.blobs()
-            .contains(&hash)
-            .then(|| g.blobs().path_of(&hash).to_string_lossy().into_owned())
+        // The blob store layout, without the lock (see `dir`).
+        let path = self.dir.join("blobs").join(&hash[..2]).join(&hash[2..]);
+        path.exists().then(|| path.to_string_lossy().into_owned())
     }
 }
 
