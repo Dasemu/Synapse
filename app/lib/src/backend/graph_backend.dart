@@ -5,6 +5,7 @@ import '../graph/graph_model.dart';
 import '../rust/api/dto.dart';
 import '../rust/api/graph.dart';
 import '../rust/api/layout.dart';
+import 'services.dart';
 
 export '../rust/api/dto.dart';
 
@@ -14,6 +15,9 @@ export '../rust/api/dto.dart';
 abstract class GraphBackend {
   /// Name of the notes store (shown at the centre of the tree view).
   String get graphName;
+
+  /// Optional features (history, sync, AI, ...).
+  GraphServices get services;
 
   /// Today's date in the graph clock, `YYYY-MM-DD`.
   String today();
@@ -189,6 +193,9 @@ class FfiGraphBackend implements GraphBackend {
 
   @override
   final String graphName;
+
+  @override
+  late final GraphServices services = GraphServices.ffi(_g);
 
   static Future<FfiGraphBackend> open(String dir) async {
     final parts = dir.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);

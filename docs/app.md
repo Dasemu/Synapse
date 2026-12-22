@@ -275,3 +275,16 @@ Measured (profile, Linux, Impeller GL): 5 000 pages / 19 000 links settle in ~7 
 build p50 6 ms / raster p50 4 ms per frame; a 360-page graph settles in ~1 s at ~2 ms/frame.
 Edges are drawn as one triangle mesh (`drawVertices`): stroking 10k+ lines made Impeller
 tessellate every frame (raster ~40 ms).
+
+## Optional features
+History, sync, search, AI, calendars, import and review each have the same four pieces, so
+they can be built and tested apart from the rest:
+- `backend/<feature>_backend.dart`: interface plus FFI implementation, exposed through
+  `GraphServices` (null hides the UI). The Rust side is an opaque handle in
+  `synapse-ffi/src/api/<feature>.rs` built from `SynapseGraph::shared()`.
+- `state/<feature>_controller.dart`: an `AppService` with `start` / `onHide` / `onResume`.
+- `views/<feature>_settings.dart`: its section of the settings view.
+- `test/support/<feature>_fake.dart`: the fake used by widget tests.
+
+Preferences go through `AppState.pref` / `setPref` (`<feature>.<name>` keys, plain JSON in
+`app-settings.json`). Tokens, passwords and keys go through `AppState.secrets` only.
