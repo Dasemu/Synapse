@@ -10,6 +10,7 @@ rust-version = "1.85"
 # Only deps shared by several crates go here. Crate-specific deps live in each crate.
 [workspace.dependencies]
 synapse-core = { path = "crates/synapse-core" }
+synapse-crypto = { path = "crates/synapse-crypto" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
