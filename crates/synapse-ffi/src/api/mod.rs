@@ -9,6 +9,9 @@
 //! - `structure`: hubs (folder-like pages), namespaces and the legacy page purge.
 //! - `sync`: replication with a self-hosted server (`synapse-sync` client).
 //! - `tags`: free-form tags on pages (names, not pages) and their vocabulary.
+//! - `undo`: undo and redo of this device's edits.
+//! - `templates`: page, block and journal templates.
+//! - `annotations`: notes on regions of an image (child blocks of the image's block).
 //! - `modules`: installed WebAssembly modules (synapse-modules) and requests to them.
 //! - `layout`: Barnes-Hut force-directed layout, stepped from Dart off the UI thread.
 //!
@@ -17,6 +20,7 @@
 //! `pub mod <name>;` here, implement it, and regenerate the bindings.
 
 pub mod ai;
+pub mod annotations;
 pub mod calendar;
 pub mod dto;
 pub mod graph;
@@ -32,3 +36,5 @@ pub mod search_service;
 pub mod structure;
 pub mod sync;
 pub mod tags;
+pub mod templates;
+pub mod undo;

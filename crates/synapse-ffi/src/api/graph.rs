@@ -9,6 +9,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use synapse_core::{Graph, NewPage, Page, PageId, journal_title};
 use uuid::Uuid;
 
+/// Steps kept for undo (in memory, per open graph).
+const UNDO_STEPS: usize = 200;
+
 /// An open graph. Opaque to Dart; every call locks the graph for its duration, so calls are
 /// short and coarse-grained. The app serialises writes on its side to keep their order.
 ///
@@ -32,6 +35,7 @@ impl SynapseGraph {
     pub fn open(dir: String) -> Result<SynapseGraph> {
         let graph = Graph::open(&dir).with_context(|| format!("opening graph at {dir}"))?;
         let graph_dir = graph.dir().to_path_buf();
+        graph.enable_undo(UNDO_STEPS);
         let graph = Arc::new(Mutex::new(graph));
         let modules = synapse_modules::Registry::open(std::path::Path::new(&dir), graph.clone());
         Ok(SynapseGraph {
@@ -95,7 +99,7 @@ impl SynapseGraph {
         let page = match g.page_by_title(&title)? {
             Some(p) => p,
             None => match parse_day(&title) {
-                Some(d) => g.journal(d)?,
+                Some(d) => g.open_journal(d)?,
                 None => g.create_page(NewPage::titled(title))?,
             },
         };
@@ -146,7 +150,7 @@ impl SynapseGraph {
     /// The journal of `date` (created if missing).
     pub fn journal(&self, date: String) -> Result<PageData> {
         let g = self.lock();
-        let p = g.journal(parse_date(&date)?)?;
+        let p = g.open_journal(parse_date(&date)?)?;
         page_view(&g, &p)
     }
 

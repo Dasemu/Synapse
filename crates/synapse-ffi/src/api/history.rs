@@ -195,7 +195,8 @@ impl HistoryService {
         // only has to pick up what was written since.
         consistent(&w.reader, || history.snapshot(&w.reader, now_ms()))?;
         let graph = self.graph.lock().unwrap_or_else(|e| e.into_inner());
-        let report = f(&mut history, &graph)?;
+        // Reverted by restoring the safety snapshot, not with Ctrl+Z.
+        let report = graph.without_undo(|g| f(&mut history, g))?;
         Ok(HistoryRestore {
             restored: report.restored as u32,
             removed: report.removed as u32,

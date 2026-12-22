@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/dates.dart';
 import '../widgets/pickers.dart';
 import '../widgets/tags.dart';
+import '../widgets/template_menu.dart';
 import '../widgets/unlinked_references.dart';
 import 'all_pages_view.dart' show DeletePagesDialog;
 import 'ai_dialogs.dart';
@@ -47,7 +48,7 @@ class _PageScreenState extends State<PageScreen> {
     _load();
   }
 
-  void _refresh() => _outline?.refresh();
+  void _refresh() => _outline?.refresh().ignore();
 
   @override
   void dispose() {
@@ -803,11 +804,15 @@ class PageMenu extends StatelessWidget {
       'hub' => _toHub(context),
       'note' => _toNote(context),
       'delete' => _delete(context),
+      'undo' => AppScope.read(context).undo.undo(),
+      'redo' => AppScope.read(context).undo.redo(),
       'ai' => suggestForPage(context, page.id),
       'history' => showPageHistory(context, page.title),
       _ => _addToHub(context),
     },
     itemBuilder: (_) => [
+      ...undoMenuItems(AppScope.read(context)),
+      if (!page.isHub) TemplateMenuItem(page: page),
       if (!page.isHub)
         const PopupMenuItem(value: 'hub', child: Text('Convert to hub…')),
       if (page.isHub)

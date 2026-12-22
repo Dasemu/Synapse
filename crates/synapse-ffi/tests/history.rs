@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use synapse_core::Placement;
 use synapse_ffi::api::graph::SynapseGraph;
 use synapse_ffi::api::history::HistoryService;
+use synapse_ffi::api::undo::UndoStatus;
 
 fn setup() -> (tempfile::TempDir, SynapseGraph, HistoryService) {
     let dir = tempfile::tempdir().unwrap();
@@ -168,4 +169,23 @@ fn bench_large_graph() {
     typing("restore graph", &|| {
         h.restore_graph(first.id.clone()).unwrap();
     });
+}
+
+#[test]
+fn undo_skips_a_restore() {
+    let (_d, g, h) = setup();
+    add(&g, "Notes", "first");
+    let s1 = h.snapshot().unwrap().unwrap();
+    add(&g, "Notes", "second");
+    add(&g, "Other", "typed later");
+    h.restore_page("Notes".into(), s1.id).unwrap();
+
+    // Undoes the last edit, not the restore.
+    assert!(matches!(g.undo().unwrap().status, UndoStatus::Done));
+    let blocks = |title: &str| {
+        let p = g.page_by_title(title.into()).unwrap().unwrap();
+        p.blocks.into_iter().map(|b| b.content).collect::<Vec<_>>()
+    };
+    assert!(blocks("Other").is_empty());
+    assert_eq!(blocks("Notes"), ["first"]);
 }

@@ -43,7 +43,7 @@ class _JournalsViewState extends State<JournalsView> {
 
   void _refresh() {
     for (final d in _days) {
-      d.controller.refresh();
+      d.controller.refresh().ignore();
     }
   }
 

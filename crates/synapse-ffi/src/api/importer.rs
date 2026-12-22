@@ -167,7 +167,7 @@ fn run_import(
     let mut last = (Phase::Scanning, usize::MAX);
     let result = {
         let g = graph.lock().unwrap_or_else(|e| e.into_inner());
-        import_logseq(dir, &g, opts, |p| {
+        let progress = |p: synapse_import::Progress| {
             // At most one event per percent of each phase.
             let step = (p.done * 100).checked_div(p.total).unwrap_or(0);
             if last == (p.phase, step) {
@@ -182,7 +182,9 @@ fn run_import(
                 Phase::Blocks => "blocks",
             };
             emit(event(phase, p.done, p.total));
-        })
+        };
+        // Not an edit Ctrl+Z should revert.
+        g.without_undo(|g| import_logseq(dir, g, opts, progress))
     };
     let mut done = event("", 0, 0);
     match result {
@@ -204,6 +206,7 @@ mod tests {
         std::fs::write(src.path().join("pages/A.md"), "- hello\n").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let graph = Mutex::new(Graph::open(dir.path()).unwrap());
+        graph.lock().unwrap().enable_undo(10);
         assert_eq!(preview_dir(src.path()).unwrap().pages, 1);
         assert!(preview_dir(dir.path()).is_err());
 
@@ -221,6 +224,7 @@ mod tests {
         run_import(&graph, src.path(), &opts, |e| events.push(e));
         assert_eq!(events.last().unwrap().report.as_ref().unwrap().pages, 1);
         assert!(events.iter().any(|e| e.phase == "blocks"));
+        assert!(!graph.lock().unwrap().can_undo());
 
         events.clear();
         run_import(&graph, dir.path(), &opts, |e| events.push(e));

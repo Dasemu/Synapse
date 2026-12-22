@@ -66,6 +66,8 @@ class Combo {
 /// Everything that can be bound to a key. `editor` actions apply inside a focused block;
 /// the others anywhere in the app.
 enum AppAction {
+  undo('Undo', false),
+  redo('Redo', false),
   quickSwitcher('Quick switcher', false),
   search('Search notes', false),
   journals('Journals', false),
@@ -93,6 +95,8 @@ enum AppAction {
   final bool editor;
 
   Combo get defaultCombo => switch (this) {
+    undo => Combo(LogicalKeyboardKey.keyZ, ctrl: true),
+    redo => Combo(LogicalKeyboardKey.keyZ, ctrl: true, shift: true),
     quickSwitcher => Combo(LogicalKeyboardKey.keyK, ctrl: true),
     search => Combo(LogicalKeyboardKey.keyF, ctrl: true, shift: true),
     journals => Combo(LogicalKeyboardKey.keyJ, ctrl: true, shift: true),

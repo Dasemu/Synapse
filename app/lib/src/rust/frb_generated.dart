@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/ai.dart';
+import 'api/annotations.dart';
 import 'api/calendar.dart';
 import 'api/dto.dart';
 import 'api/graph.dart';
@@ -13,6 +14,8 @@ import 'api/layout.dart';
 import 'api/review.dart';
 import 'api/search_service.dart';
 import 'api/sync.dart';
+import 'api/templates.dart';
+import 'api/undo.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -76,7 +79,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1456946453;
+  int get rustContentHash => 671929383;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -451,6 +454,14 @@ abstract class RustLibApi extends BaseApi {
     required String alias,
   });
 
+  Future<ImageAnnotation> crateApiGraphSynapseGraphAddAnnotation({
+    required SynapseGraph that,
+    required String blockId,
+    required String image,
+    required ImageRegion region,
+    required String note,
+  });
+
   Future<PageDto> crateApiGraphSynapseGraphAddPageTag({
     required SynapseGraph that,
     required String pageId,
@@ -554,6 +565,12 @@ abstract class RustLibApi extends BaseApi {
     required String content,
   });
 
+  Future<String?> crateApiGraphSynapseGraphInsertTemplate({
+    required SynapseGraph that,
+    required String templateId,
+    required String blockId,
+  });
+
   Future<ModuleDto> crateApiGraphSynapseGraphInspectModule({
     required SynapseGraph that,
     required List<int> wasm,
@@ -563,6 +580,11 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
     required List<int> wasm,
     required List<String> granted,
+  });
+
+  Future<bool> crateApiGraphSynapseGraphIsTemplate({
+    required SynapseGraph that,
+    required String pageId,
   });
 
   Future<PageData> crateApiGraphSynapseGraphJournal({
@@ -642,6 +664,11 @@ abstract class RustLibApi extends BaseApi {
     required String id,
   });
 
+  Future<List<ImageAnnotation>> crateApiGraphSynapseGraphPageAnnotations({
+    required SynapseGraph that,
+    required String pageId,
+  });
+
   Future<PageData?> crateApiGraphSynapseGraphPageByTitle({
     required SynapseGraph that,
     required String title,
@@ -679,6 +706,10 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
     String? from,
     required String to,
+  });
+
+  Future<UndoReport> crateApiGraphSynapseGraphRedo({
+    required SynapseGraph that,
   });
 
   Future<List<RelatedDto>> crateApiGraphSynapseGraphRelated({
@@ -756,6 +787,11 @@ abstract class RustLibApi extends BaseApi {
     required String description,
   });
 
+  Future<void> crateApiGraphSynapseGraphSetJournalTemplate({
+    required SynapseGraph that,
+    String? pageId,
+  });
+
   Future<void> crateApiGraphSynapseGraphSetModuleEnabled({
     required SynapseGraph that,
     required String id,
@@ -766,6 +802,12 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
     required String pageId,
     required List<String> tags,
+  });
+
+  Future<void> crateApiGraphSynapseGraphSetPageTemplate({
+    required SynapseGraph that,
+    required String pageId,
+    required bool on_,
   });
 
   Future<PageDto> crateApiGraphSynapseGraphSetPageType({
@@ -789,6 +831,10 @@ abstract class RustLibApi extends BaseApi {
     required SynapseGraph that,
   });
 
+  Future<List<TemplateDto>> crateApiGraphSynapseGraphTemplates({
+    required SynapseGraph that,
+  });
+
   Future<TimelineDto> crateApiGraphSynapseGraphTimeline({
     required SynapseGraph that,
     required String from,
@@ -798,6 +844,18 @@ abstract class RustLibApi extends BaseApi {
   String crateApiGraphSynapseGraphToday({required SynapseGraph that});
 
   Future<List<TagDto>> crateApiGraphSynapseGraphTypeCatalog({
+    required SynapseGraph that,
+  });
+
+  Future<UndoReport> crateApiGraphSynapseGraphUndo({
+    required SynapseGraph that,
+  });
+
+  Future<void> crateApiGraphSynapseGraphUndoGroupBegin({
+    required SynapseGraph that,
+  });
+
+  Future<UndoAvailable> crateApiGraphSynapseGraphUndoGroupEnd({
     required SynapseGraph that,
   });
 
@@ -3498,6 +3556,50 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<ImageAnnotation> crateApiGraphSynapseGraphAddAnnotation({
+    required SynapseGraph that,
+    required String blockId,
+    required String image,
+    required ImageRegion region,
+    required String note,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(blockId, serializer);
+          sse_encode_String(image, serializer);
+          sse_encode_box_autoadd_image_region(region, serializer);
+          sse_encode_String(note, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 67,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_image_annotation,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphAddAnnotationConstMeta,
+        argValues: [that, blockId, image, region, note],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphAddAnnotationConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_add_annotation",
+        argNames: ["that", "blockId", "image", "region", "note"],
+      );
+
+  @override
   Future<PageDto> crateApiGraphSynapseGraphAddPageTag({
     required SynapseGraph that,
     required String pageId,
@@ -3516,7 +3618,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 67,
+            funcId: 68,
             port: port_,
           );
         },
@@ -3556,7 +3658,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 68,
+            funcId: 69,
             port: port_,
           );
         },
@@ -3594,7 +3696,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 69,
+            funcId: 70,
             port: port_,
           );
         },
@@ -3629,7 +3731,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_String(hash, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -3665,7 +3767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 71,
+            funcId: 72,
             port: port_,
           );
         },
@@ -3703,7 +3805,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 72,
+            funcId: 73,
             port: port_,
           );
         },
@@ -3749,7 +3851,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 73,
+            funcId: 74,
             port: port_,
           );
         },
@@ -3794,7 +3896,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 74,
+            funcId: 75,
             port: port_,
           );
         },
@@ -3834,7 +3936,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 75,
+            funcId: 76,
             port: port_,
           );
         },
@@ -3874,7 +3976,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 76,
+            funcId: 77,
             port: port_,
           );
         },
@@ -3912,7 +4014,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 77,
+            funcId: 78,
             port: port_,
           );
         },
@@ -3950,7 +4052,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 78,
+            funcId: 79,
             port: port_,
           );
         },
@@ -3988,7 +4090,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 79,
+            funcId: 80,
             port: port_,
           );
         },
@@ -4019,7 +4121,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 80)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 81)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -4050,7 +4152,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 81,
+            funcId: 82,
             port: port_,
           );
         },
@@ -4088,7 +4190,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 82,
+            funcId: 83,
             port: port_,
           );
         },
@@ -4126,7 +4228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 83,
+            funcId: 84,
             port: port_,
           );
         },
@@ -4160,7 +4262,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 84,
+            funcId: 85,
             port: port_,
           );
         },
@@ -4195,7 +4297,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 85,
+            funcId: 86,
             port: port_,
           );
         },
@@ -4237,7 +4339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 86,
+            funcId: 87,
             port: port_,
           );
         },
@@ -4259,6 +4361,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<String?> crateApiGraphSynapseGraphInsertTemplate({
+    required SynapseGraph that,
+    required String templateId,
+    required String blockId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(templateId, serializer);
+          sse_encode_String(blockId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 88,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphInsertTemplateConstMeta,
+        argValues: [that, templateId, blockId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphInsertTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_insert_template",
+        argNames: ["that", "templateId", "blockId"],
+      );
+
+  @override
   Future<ModuleDto> crateApiGraphSynapseGraphInspectModule({
     required SynapseGraph that,
     required List<int> wasm,
@@ -4275,7 +4417,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 87,
+            funcId: 89,
             port: port_,
           );
         },
@@ -4315,7 +4457,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 88,
+            funcId: 90,
             port: port_,
           );
         },
@@ -4337,6 +4479,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<bool> crateApiGraphSynapseGraphIsTemplate({
+    required SynapseGraph that,
+    required String pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 91,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphIsTemplateConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphIsTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_is_template",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
   Future<PageData> crateApiGraphSynapseGraphJournal({
     required SynapseGraph that,
     required String date,
@@ -4353,7 +4533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 89,
+            funcId: 92,
             port: port_,
           );
         },
@@ -4391,7 +4571,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 90,
+            funcId: 93,
             port: port_,
           );
         },
@@ -4431,7 +4611,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 91,
+            funcId: 94,
             port: port_,
           );
         },
@@ -4467,7 +4647,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 92,
+            funcId: 95,
             port: port_,
           );
         },
@@ -4509,7 +4689,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 93,
+            funcId: 96,
             port: port_,
           );
         },
@@ -4549,7 +4729,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 94,
+            funcId: 97,
             port: port_,
           );
         },
@@ -4589,7 +4769,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 95,
+            funcId: 98,
             port: port_,
           );
         },
@@ -4627,7 +4807,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 96,
+            funcId: 99,
             port: port_,
           );
         },
@@ -4663,7 +4843,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 97,
+            funcId: 100,
             port: port_,
           );
         },
@@ -4705,7 +4885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 98,
+            funcId: 101,
             port: port_,
           );
         },
@@ -4736,7 +4916,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 99,
+            funcId: 102,
             port: port_,
           );
         },
@@ -4772,7 +4952,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 100,
+            funcId: 103,
             port: port_,
           );
         },
@@ -4810,7 +4990,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 101,
+            funcId: 104,
             port: port_,
           );
         },
@@ -4848,7 +5028,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 102,
+            funcId: 105,
             port: port_,
           );
         },
@@ -4886,7 +5066,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 103,
+            funcId: 106,
             port: port_,
           );
         },
@@ -4908,6 +5088,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<ImageAnnotation>> crateApiGraphSynapseGraphPageAnnotations({
+    required SynapseGraph that,
+    required String pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 107,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_image_annotation,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphPageAnnotationsConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphPageAnnotationsConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_page_annotations",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
   Future<PageData?> crateApiGraphSynapseGraphPageByTitle({
     required SynapseGraph that,
     required String title,
@@ -4924,7 +5142,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 104,
+            funcId: 108,
             port: port_,
           );
         },
@@ -4962,7 +5180,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 105,
+            funcId: 109,
             port: port_,
           );
         },
@@ -5000,7 +5218,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 106,
+            funcId: 110,
             port: port_,
           );
         },
@@ -5038,7 +5256,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 107,
+            funcId: 111,
             port: port_,
           );
         },
@@ -5080,7 +5298,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 108,
+            funcId: 112,
             port: port_,
           );
         },
@@ -5120,7 +5338,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 109,
+            funcId: 113,
             port: port_,
           );
         },
@@ -5160,7 +5378,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 110,
+            funcId: 114,
             port: port_,
           );
         },
@@ -5182,6 +5400,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<UndoReport> crateApiGraphSynapseGraphRedo({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 115,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_undo_report,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphRedoConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphRedoConstMeta =>
+      const TaskConstMeta(debugName: "SynapseGraph_redo", argNames: ["that"]);
+
+  @override
   Future<List<RelatedDto>> crateApiGraphSynapseGraphRelated({
     required SynapseGraph that,
     required String pageId,
@@ -5200,7 +5451,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 111,
+            funcId: 116,
             port: port_,
           );
         },
@@ -5238,7 +5489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 112,
+            funcId: 117,
             port: port_,
           );
         },
@@ -5278,7 +5529,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 113,
+            funcId: 118,
             port: port_,
           );
         },
@@ -5318,7 +5569,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 114,
+            funcId: 119,
             port: port_,
           );
         },
@@ -5356,7 +5607,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 115,
+            funcId: 120,
             port: port_,
           );
         },
@@ -5394,7 +5645,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 116,
+            funcId: 121,
             port: port_,
           );
         },
@@ -5434,7 +5685,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 117,
+            funcId: 122,
             port: port_,
           );
         },
@@ -5474,7 +5725,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 118,
+            funcId: 123,
             port: port_,
           );
         },
@@ -5514,7 +5765,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 119,
+            funcId: 124,
             port: port_,
           );
         },
@@ -5554,7 +5805,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 120,
+            funcId: 125,
             port: port_,
           );
         },
@@ -5594,7 +5845,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 121,
+            funcId: 126,
             port: port_,
           );
         },
@@ -5634,7 +5885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 122,
+            funcId: 127,
             port: port_,
           );
         },
@@ -5674,7 +5925,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 123,
+            funcId: 128,
             port: port_,
           );
         },
@@ -5696,6 +5947,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiGraphSynapseGraphSetJournalTemplate({
+    required SynapseGraph that,
+    String? pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_opt_String(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 129,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetJournalTemplateConstMeta,
+        argValues: [that, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetJournalTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_journal_template",
+        argNames: ["that", "pageId"],
+      );
+
+  @override
   Future<void> crateApiGraphSynapseGraphSetModuleEnabled({
     required SynapseGraph that,
     required String id,
@@ -5714,7 +6003,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 124,
+            funcId: 130,
             port: port_,
           );
         },
@@ -5754,7 +6043,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 125,
+            funcId: 131,
             port: port_,
           );
         },
@@ -5776,6 +6065,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiGraphSynapseGraphSetPageTemplate({
+    required SynapseGraph that,
+    required String pageId,
+    required bool on_,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          sse_encode_String(pageId, serializer);
+          sse_encode_bool(on_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 132,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphSetPageTemplateConstMeta,
+        argValues: [that, pageId, on_],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphSetPageTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_set_page_template",
+        argNames: ["that", "pageId", "on_"],
+      );
+
+  @override
   Future<PageDto> crateApiGraphSynapseGraphSetPageType({
     required SynapseGraph that,
     required String pageId,
@@ -5794,7 +6123,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 126,
+            funcId: 133,
             port: port_,
           );
         },
@@ -5834,7 +6163,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 127,
+            funcId: 134,
             port: port_,
           );
         },
@@ -5872,7 +6201,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 128,
+            funcId: 135,
             port: port_,
           );
         },
@@ -5908,7 +6237,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 129,
+            funcId: 136,
             port: port_,
           );
         },
@@ -5926,6 +6255,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiGraphSynapseGraphTagCatalogConstMeta =>
       const TaskConstMeta(
         debugName: "SynapseGraph_tag_catalog",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<List<TemplateDto>> crateApiGraphSynapseGraphTemplates({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 137,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_template_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphTemplatesConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphTemplatesConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_templates",
         argNames: ["that"],
       );
 
@@ -5948,7 +6313,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 130,
+            funcId: 138,
             port: port_,
           );
         },
@@ -5982,7 +6347,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 131,
+            funcId: 139,
           )!;
         },
         codec: SseCodec(
@@ -6014,7 +6379,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 132,
+            funcId: 140,
             port: port_,
           );
         },
@@ -6032,6 +6397,111 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiGraphSynapseGraphTypeCatalogConstMeta =>
       const TaskConstMeta(
         debugName: "SynapseGraph_type_catalog",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<UndoReport> crateApiGraphSynapseGraphUndo({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 141,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_undo_report,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphUndoConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphUndoConstMeta =>
+      const TaskConstMeta(debugName: "SynapseGraph_undo", argNames: ["that"]);
+
+  @override
+  Future<void> crateApiGraphSynapseGraphUndoGroupBegin({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 142,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphUndoGroupBeginConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphUndoGroupBeginConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_undo_group_begin",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<UndoAvailable> crateApiGraphSynapseGraphUndoGroupEnd({
+    required SynapseGraph that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSynapseGraph(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 143,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_undo_available,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGraphSynapseGraphUndoGroupEndConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGraphSynapseGraphUndoGroupEndConstMeta =>
+      const TaskConstMeta(
+        debugName: "SynapseGraph_undo_group_end",
         argNames: ["that"],
       );
 
@@ -6054,7 +6524,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 133,
+            funcId: 144,
             port: port_,
           );
         },
@@ -6094,7 +6564,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 134,
+            funcId: 145,
             port: port_,
           );
         },
@@ -6136,7 +6606,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 135,
+            funcId: 146,
             port: port_,
           );
         },
@@ -6170,7 +6640,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 136,
+            funcId: 147,
             port: port_,
           );
         },
@@ -6204,7 +6674,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 137,
+            funcId: 148,
           )!;
         },
         codec: SseCodec(
@@ -6235,7 +6705,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 138,
+            funcId: 149,
           )!;
         },
         codec: SseCodec(
@@ -6265,7 +6735,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 139,
+            funcId: 150,
             port: port_,
           );
         },
@@ -6307,7 +6777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 140,
+            funcId: 151,
             port: port_,
           );
         },
@@ -6341,7 +6811,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 141,
+            funcId: 152,
           )!;
         },
         codec: SseCodec(
@@ -6367,7 +6837,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 142,
+            funcId: 153,
             port: port_,
           );
         },
@@ -6394,7 +6864,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 143,
+            funcId: 154,
             port: port_,
           );
         },
@@ -7074,6 +7544,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ImageRegion dco_decode_box_autoadd_image_region(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_image_region(raw);
+  }
+
+  @protected
   ImportReportData dco_decode_box_autoadd_import_report_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_import_report_data(raw);
@@ -7236,6 +7712,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   ForgottenDto dco_decode_forgotten_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -7392,6 +7874,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlatformInt64 dco_decode_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  ImageAnnotation dco_decode_image_annotation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ImageAnnotation(
+      blockId: dco_decode_String(arr[0]),
+      imageBlockId: dco_decode_String(arr[1]),
+      image: dco_decode_String(arr[2]),
+      region: dco_decode_image_region(arr[3]),
+      note: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  ImageRegion dco_decode_image_region(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ImageRegion(
+      x: dco_decode_f_64(arr[0]),
+      y: dco_decode_f_64(arr[1]),
+      width: dco_decode_f_64(arr[2]),
+      height: dco_decode_f_64(arr[3]),
+    );
   }
 
   @protected
@@ -7628,6 +8139,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ImageAnnotation> dco_decode_list_image_annotation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_image_annotation).toList();
+  }
+
+  @protected
   List<LegacyCandidate> dco_decode_list_legacy_candidate(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_legacy_candidate).toList();
@@ -7751,6 +8268,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<TagDto> dco_decode_list_tag_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_tag_dto).toList();
+  }
+
+  @protected
+  List<TemplateDto> dco_decode_list_template_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_template_dto).toList();
   }
 
   @protected
@@ -8195,6 +8718,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TemplateDto dco_decode_template_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return TemplateDto(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      source: dco_decode_template_source(arr[2]),
+      pageId: dco_decode_String(arr[3]),
+      pageTitle: dco_decode_String(arr[4]),
+      journal: dco_decode_bool(arr[5]),
+    );
+  }
+
+  @protected
+  TemplateSource dco_decode_template_source(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TemplateSource.values[raw as int];
+  }
+
+  @protected
   TimelineDayDto dco_decode_timeline_day_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -8250,6 +8795,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_u_8(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  UndoAvailable dco_decode_undo_available(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return UndoAvailable(
+      undo: dco_decode_bool(arr[0]),
+      redo: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
+  UndoReport dco_decode_undo_report(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return UndoReport(
+      status: dco_decode_undo_status(arr[0]),
+      pageId: dco_decode_opt_String(arr[1]),
+      blockId: dco_decode_opt_String(arr[2]),
+      deleted: dco_decode_list_String(arr[3]),
+      blocksOnly: dco_decode_bool(arr[4]),
+      available: dco_decode_undo_available(arr[5]),
+    );
+  }
+
+  @protected
+  UndoStatus dco_decode_undo_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return UndoStatus.values[raw as int];
   }
 
   @protected
@@ -8933,6 +9512,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ImageRegion sse_decode_box_autoadd_image_region(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_image_region(deserializer));
+  }
+
+  @protected
   ImportReportData sse_decode_box_autoadd_import_report_data(
     SseDeserializer deserializer,
   ) {
@@ -9120,6 +9707,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
   ForgottenDto sse_decode_forgotten_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_pageId = sse_decode_String(deserializer);
@@ -9279,6 +9872,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  ImageAnnotation sse_decode_image_annotation(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_blockId = sse_decode_String(deserializer);
+    var var_imageBlockId = sse_decode_String(deserializer);
+    var var_image = sse_decode_String(deserializer);
+    var var_region = sse_decode_image_region(deserializer);
+    var var_note = sse_decode_String(deserializer);
+    return ImageAnnotation(
+      blockId: var_blockId,
+      imageBlockId: var_imageBlockId,
+      image: var_image,
+      region: var_region,
+      note: var_note,
+    );
+  }
+
+  @protected
+  ImageRegion sse_decode_image_region(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_x = sse_decode_f_64(deserializer);
+    var var_y = sse_decode_f_64(deserializer);
+    var var_width = sse_decode_f_64(deserializer);
+    var var_height = sse_decode_f_64(deserializer);
+    return ImageRegion(
+      x: var_x,
+      y: var_y,
+      width: var_width,
+      height: var_height,
+    );
   }
 
   @protected
@@ -9656,6 +10281,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ImageAnnotation> sse_decode_list_image_annotation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ImageAnnotation>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_image_annotation(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<LegacyCandidate> sse_decode_list_legacy_candidate(
     SseDeserializer deserializer,
   ) {
@@ -9883,6 +10522,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <TagDto>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_tag_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TemplateDto> sse_decode_list_template_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TemplateDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_template_dto(deserializer));
     }
     return ans_;
   }
@@ -10430,6 +11081,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TemplateDto sse_decode_template_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_source = sse_decode_template_source(deserializer);
+    var var_pageId = sse_decode_String(deserializer);
+    var var_pageTitle = sse_decode_String(deserializer);
+    var var_journal = sse_decode_bool(deserializer);
+    return TemplateDto(
+      id: var_id,
+      name: var_name,
+      source: var_source,
+      pageId: var_pageId,
+      pageTitle: var_pageTitle,
+      journal: var_journal,
+    );
+  }
+
+  @protected
+  TemplateSource sse_decode_template_source(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TemplateSource.values[inner];
+  }
+
+  @protected
   TimelineDayDto sse_decode_timeline_day_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_date = sse_decode_String(deserializer);
@@ -10483,6 +11160,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_u_8(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8();
+  }
+
+  @protected
+  UndoAvailable sse_decode_undo_available(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_undo = sse_decode_bool(deserializer);
+    var var_redo = sse_decode_bool(deserializer);
+    return UndoAvailable(undo: var_undo, redo: var_redo);
+  }
+
+  @protected
+  UndoReport sse_decode_undo_report(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_status = sse_decode_undo_status(deserializer);
+    var var_pageId = sse_decode_opt_String(deserializer);
+    var var_blockId = sse_decode_opt_String(deserializer);
+    var var_deleted = sse_decode_list_String(deserializer);
+    var var_blocksOnly = sse_decode_bool(deserializer);
+    var var_available = sse_decode_undo_available(deserializer);
+    return UndoReport(
+      status: var_status,
+      pageId: var_pageId,
+      blockId: var_blockId,
+      deleted: var_deleted,
+      blocksOnly: var_blocksOnly,
+      available: var_available,
+    );
+  }
+
+  @protected
+  UndoStatus sse_decode_undo_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return UndoStatus.values[inner];
   }
 
   @protected
@@ -11146,6 +11857,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_image_region(
+    ImageRegion self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_image_region(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_import_report_data(
     ImportReportData self,
     SseSerializer serializer,
@@ -11306,6 +12026,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
   void sse_encode_forgotten_dto(ForgottenDto self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.pageId, serializer);
@@ -11424,6 +12150,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_image_annotation(
+    ImageAnnotation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.blockId, serializer);
+    sse_encode_String(self.imageBlockId, serializer);
+    sse_encode_String(self.image, serializer);
+    sse_encode_image_region(self.region, serializer);
+    sse_encode_String(self.note, serializer);
+  }
+
+  @protected
+  void sse_encode_image_region(ImageRegion self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self.x, serializer);
+    sse_encode_f_64(self.y, serializer);
+    sse_encode_f_64(self.width, serializer);
+    sse_encode_f_64(self.height, serializer);
   }
 
   @protected
@@ -11713,6 +12461,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_image_annotation(
+    List<ImageAnnotation> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_image_annotation(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_legacy_candidate(
     List<LegacyCandidate> self,
     SseSerializer serializer,
@@ -11946,6 +12706,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_tag_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_template_dto(
+    List<TemplateDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_template_dto(item, serializer);
     }
   }
 
@@ -12391,6 +13163,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_template_dto(TemplateDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_template_source(self.source, serializer);
+    sse_encode_String(self.pageId, serializer);
+    sse_encode_String(self.pageTitle, serializer);
+    sse_encode_bool(self.journal, serializer);
+  }
+
+  @protected
+  void sse_encode_template_source(
+    TemplateSource self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_timeline_day_dto(
     TimelineDayDto self,
     SseSerializer serializer,
@@ -12434,6 +13226,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_8(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self);
+  }
+
+  @protected
+  void sse_encode_undo_available(UndoAvailable self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.undo, serializer);
+    sse_encode_bool(self.redo, serializer);
+  }
+
+  @protected
+  void sse_encode_undo_report(UndoReport self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_undo_status(self.status, serializer);
+    sse_encode_opt_String(self.pageId, serializer);
+    sse_encode_opt_String(self.blockId, serializer);
+    sse_encode_list_String(self.deleted, serializer);
+    sse_encode_bool(self.blocksOnly, serializer);
+    sse_encode_undo_available(self.available, serializer);
+  }
+
+  @protected
+  void sse_encode_undo_status(UndoStatus self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -13085,6 +13901,20 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
         alias: alias,
       );
 
+  /// Adds a note on `region` of `image`, shown by block `block_id`.
+  Future<ImageAnnotation> addAnnotation({
+    required String blockId,
+    required String image,
+    required ImageRegion region,
+    required String note,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphAddAnnotation(
+    that: this,
+    blockId: blockId,
+    image: image,
+    region: region,
+    note: note,
+  );
+
   Future<PageDto> addPageTag({required String pageId, required String tag}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphAddPageTag(
         that: this,
@@ -13216,6 +14046,17 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     content: content,
   );
 
+  /// Copies a template after `block_id`, or in its place when that block is empty. Returns
+  /// the first new block (`None` for an empty template, which changes nothing).
+  Future<String?> insertTemplate({
+    required String templateId,
+    required String blockId,
+  }) => RustLib.instance.api.crateApiGraphSynapseGraphInsertTemplate(
+    that: this,
+    templateId: templateId,
+    blockId: blockId,
+  );
+
   /// Reads and validates a module file without installing it (for the consent dialog).
   Future<ModuleDto> inspectModule({required List<int> wasm}) => RustLib
       .instance
@@ -13231,6 +14072,9 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     wasm: wasm,
     granted: granted,
   );
+
+  Future<bool> isTemplate({required String pageId}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphIsTemplate(that: this, pageId: pageId);
 
   /// The journal of `date` (created if missing).
   Future<PageData> journal({required String date}) => RustLib.instance.api
@@ -13332,6 +14176,13 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   Future<PageData?> page({required String id}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphPage(that: this, id: id);
 
+  /// Annotations of every image on a page, in outline order.
+  Future<List<ImageAnnotation>> pageAnnotations({required String pageId}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphPageAnnotations(
+        that: this,
+        pageId: pageId,
+      );
+
   /// Page by title or alias, without creating it.
   Future<PageData?> pageByTitle({required String title}) => RustLib.instance.api
       .crateApiGraphSynapseGraphPageByTitle(that: this, title: title);
@@ -13377,6 +14228,9 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
       .instance
       .api
       .crateApiGraphSynapseGraphRecordVisit(that: this, from: from, to: to);
+
+  Future<UndoReport> redo() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphRedo(that: this);
 
   /// Notes related to `page_id` by spreading activation.
   Future<List<RelatedDto>> related({
@@ -13474,6 +14328,10 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     description: description,
   );
 
+  /// Chooses the page every new journal starts from (`None`: journals start empty).
+  Future<void> setJournalTemplate({String? pageId}) => RustLib.instance.api
+      .crateApiGraphSynapseGraphSetJournalTemplate(that: this, pageId: pageId);
+
   Future<void> setModuleEnabled({required String id, required bool enabled}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphSetModuleEnabled(
         that: this,
@@ -13491,6 +14349,13 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
     pageId: pageId,
     tags: tags,
   );
+
+  Future<void> setPageTemplate({required String pageId, required bool on_}) =>
+      RustLib.instance.api.crateApiGraphSynapseGraphSetPageTemplate(
+        that: this,
+        pageId: pageId,
+        on_: on_,
+      );
 
   /// Sets (or with `None` clears) the single type of a page. Journals and templates cannot be
   /// typed.
@@ -13515,6 +14380,10 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   Future<List<TagDto>> tagCatalog() =>
       RustLib.instance.api.crateApiGraphSynapseGraphTagCatalog(that: this);
 
+  /// Every template: pages, then blocks, then hubs, each by name.
+  Future<List<TemplateDto>> templates() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphTemplates(that: this);
+
   /// Timeline data for `[from, to]` (oldest first) with titles of every page it mentions.
   Future<TimelineDto> timeline({required String from, required String to}) =>
       RustLib.instance.api.crateApiGraphSynapseGraphTimeline(
@@ -13531,6 +14400,16 @@ class SynapseGraphImpl extends RustOpaque implements SynapseGraph {
   /// not used yet; each with its icon.
   Future<List<TagDto>> typeCatalog() =>
       RustLib.instance.api.crateApiGraphSynapseGraphTypeCatalog(that: this);
+
+  Future<UndoReport> undo() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphUndo(that: this);
+
+  /// Everything written until [`Self::undo_group_end`] is one undo step.
+  Future<void> undoGroupBegin() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphUndoGroupBegin(that: this);
+
+  Future<UndoAvailable> undoGroupEnd() =>
+      RustLib.instance.api.crateApiGraphSynapseGraphUndoGroupEnd(that: this);
 
   /// Removes a module from this device; `delete_data` also deletes its synced data on every
   /// device.

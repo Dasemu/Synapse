@@ -49,20 +49,23 @@ impl Config {
 }
 
 /// Short, exclusive access to the graph. Implemented by `Graph` itself and by `Mutex<Graph>`,
-/// which is locked for one step at a time.
+/// which is locked for one step at a time. What is written through it is not recorded for undo:
+/// it mirrors the server, and undoing it would upload the old state on the next sync.
 pub trait GraphAccess {
     fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T;
 }
 
 impl GraphAccess for Graph {
     fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T {
-        f(self)
+        self.without_undo(f)
     }
 }
 
 impl GraphAccess for Mutex<Graph> {
     fn with<T>(&self, f: impl FnOnce(&Graph) -> T) -> T {
-        f(&self.lock().unwrap_or_else(|e| e.into_inner()))
+        self.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .without_undo(f)
     }
 }
 

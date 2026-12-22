@@ -66,8 +66,8 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - `[[`, `((` auto-pair; `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - `/` at the start of a word opens the command menu: `/link` (page link, then the page picker),
   `/ref`, `/url`, `/image`, `/bold`, `/italic`, `/strike`, `/highlight`, `/code`, `/codeblock`,
-  `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`
-  (`SlashCommand` in `editor/completion.dart`).
+  `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`,
+  `/template` (`SlashCommand` in `editor/completion.dart`).
 - `{{query …}}` renders live results ([queries.md](queries.md)); `#card` and `{{cloze …}}`
   make flashcards ([review.md](review.md)).
 - Rich text is Markdown: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` ``,
@@ -83,7 +83,9 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - App shortcuts (defaults, all rebindable in Settings): Ctrl+K quick switcher, Ctrl+Shift+F
   search, Ctrl+Shift+J journals, Ctrl+Shift+G graph, Ctrl+Shift+T timeline, Ctrl+\ sidebar,
   Ctrl+Shift+\ graph sidebar, Ctrl+, settings, Alt+←/→ back/forward, Ctrl+T new tab, Ctrl+W close tab,
-  Ctrl+Tab / Ctrl+Shift+Tab next/previous tab, Ctrl+Shift+N [quick capture](capture.md).
+  Ctrl+Tab / Ctrl+Shift+Tab next/previous tab, Ctrl+Shift+N [quick capture](capture.md),
+  Ctrl+Z / Ctrl+Shift+Z undo/redo (Ctrl+Y too).
+- Undo, templates and notes on image regions: [editing.md](editing.md).
 - Quick switcher (Ctrl+K): page titles and aliases first, then "In notes": pages whose blocks
   contain the text (from two characters; one row per page with the first matching block as
   a highlighted snippet), then "Create page". The last row, "Search all for …", opens the search
