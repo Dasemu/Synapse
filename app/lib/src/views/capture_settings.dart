@@ -20,7 +20,7 @@ class CaptureSettings extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([app, capture]),
       builder: (context, _) => Padding(
-        padding: const EdgeInsets.only(top: 36),
+        padding: const EdgeInsets.only(bottom: 36),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -98,83 +98,88 @@ class _ShellState extends State<Shell> {
         child: Focus(
           autofocus: true,
           onKeyEvent: (_, e) => app.undo.onKey(e),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final narrow = box.maxWidth < 760;
-              final sidebar = _Sidebar(
-                onNavigate: () {
-                  if (narrow) _scaffold.currentState?.closeDrawer();
-                },
-              );
-              return Scaffold(
-                key: _scaffold,
-                drawer: narrow
-                    ? Drawer(backgroundColor: colors.surface, child: sidebar)
-                    : null,
-                body: Row(
-                  children: [
-                    if (!narrow)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        width: _sidebar ? 248 : 0,
-                        child: ClipRect(
-                          child: OverflowBox(
-                            alignment: Alignment.topLeft,
-                            minWidth: 248,
-                            maxWidth: 248,
-                            child: sidebar,
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          _TopBar(
-                            narrow: narrow,
-                            onMenu: () => narrow
-                                ? _scaffold.currentState?.openDrawer()
-                                : setState(() => _sidebar = !_sidebar),
-                          ),
-                          if (!narrow) const TabStrip(),
-                          Expanded(
-                            child: KeyedSubtree(
-                              key: ValueKey((
-                                app.tab.uid,
-                                route,
-                                app.generation,
-                              )),
-                              child: switch (route) {
-                                JournalsRoute() => const JournalsView(),
-                                TimelineRoute() => const GraphView(
-                                  mode: GraphMode.timeline,
-                                ),
-                                GraphRoute() => GraphView(
-                                  mode: route.mode,
-                                  focusId: route.focusId,
-                                ),
-                                AllPagesRoute() => const AllPagesView(),
-                                SettingsRoute() => const SettingsView(),
-                                TagsTypesRoute() => const TagsTypesView(),
-                                SearchRoute() => SearchView(query: route.query),
-                                AskRoute() => const AskView(),
-                                ReviewRoute() => const ReviewView(),
-                                ModuleRoute() => ModuleView(
-                                  moduleId: route.moduleId,
-                                  viewId: route.viewId,
-                                ),
-                                TagRoute() => TagView(name: route.name),
-                                PageTarget() => PageScreen(target: route),
-                              },
+          // Its own scope: the focus held above would make fields inside ignore `autofocus`.
+          child: FocusScope(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final narrow = box.maxWidth < 760;
+                final sidebar = _Sidebar(
+                  onNavigate: () {
+                    if (narrow) _scaffold.currentState?.closeDrawer();
+                  },
+                );
+                return Scaffold(
+                  key: _scaffold,
+                  drawer: narrow
+                      ? Drawer(backgroundColor: colors.surface, child: sidebar)
+                      : null,
+                  body: Row(
+                    children: [
+                      if (!narrow)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          width: _sidebar ? 248 : 0,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: 248,
+                              maxWidth: 248,
+                              child: sidebar,
                             ),
                           ),
-                        ],
+                        ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _TopBar(
+                              narrow: narrow,
+                              onMenu: () => narrow
+                                  ? _scaffold.currentState?.openDrawer()
+                                  : setState(() => _sidebar = !_sidebar),
+                            ),
+                            if (!narrow) const TabStrip(),
+                            Expanded(
+                              child: KeyedSubtree(
+                                key: ValueKey((
+                                  app.tab.uid,
+                                  route,
+                                  app.generation,
+                                )),
+                                child: switch (route) {
+                                  JournalsRoute() => const JournalsView(),
+                                  TimelineRoute() => const GraphView(
+                                    mode: GraphMode.timeline,
+                                  ),
+                                  GraphRoute() => GraphView(
+                                    mode: route.mode,
+                                    focusId: route.focusId,
+                                  ),
+                                  AllPagesRoute() => const AllPagesView(),
+                                  SettingsRoute() => const SettingsView(),
+                                  TagsTypesRoute() => const TagsTypesView(),
+                                  SearchRoute() => SearchView(
+                                    query: route.query,
+                                  ),
+                                  AskRoute() => const AskView(),
+                                  ReviewRoute() => const ReviewView(),
+                                  ModuleRoute() => ModuleView(
+                                    moduleId: route.moduleId,
+                                    viewId: route.viewId,
+                                  ),
+                                  TagRoute() => TagView(name: route.name),
+                                  PageTarget() => PageScreen(target: route),
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
