@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../backend/graph_backend.dart';
 import '../state/app_state.dart';
+import '../state/held_key.dart';
 import '../state/keymap.dart';
 import '../state/outline_controller.dart';
 import '../state/outline_ops.dart';
@@ -417,6 +418,16 @@ class _BlockEditorState extends State<BlockEditor> {
   List<CompletionItem> _items = const [];
   int _selected = 0;
   int _searchSeq = 0;
+  bool _searching = false;
+
+  bool _replaying = false;
+  bool _unlaid = false;
+  bool _syncing = false;
+  int _syncSeq = 0;
+  Timer? _syncTimer;
+
+  /// GTK value of the key being handled: [KeyEvent] does not tell which accent a dead key has.
+  int _keyval = 0;
 
   OutlineController get c => widget.controller;
   OutlineNode get n => widget.node;
@@ -438,6 +449,8 @@ class _BlockEditorState extends State<BlockEditor> {
     _last = _text.value;
     _focus = FocusNode(debugLabel: 'block', onKeyEvent: _onKeyEvent);
     _focus.addListener(_focusChanged);
+    // ignore: deprecated_member_use
+    RawKeyboard.instance.addListener(_rawKey);
     c.addListener(_controllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
@@ -448,13 +461,19 @@ class _BlockEditorState extends State<BlockEditor> {
   void dispose() {
     c.removeListener(_controllerChanged);
     _focus.removeListener(_focusChanged);
+    // ignore: deprecated_member_use
+    RawKeyboard.instance.removeListener(_rawKey);
     _focus.dispose();
     _text.dispose();
+    _syncTimer?.cancel();
     super.dispose();
   }
 
   void _focusChanged() {
-    if (!_focus.hasFocus) {
+    if (_focus.hasFocus) {
+      // Keys typed while this row was taking over.
+      _replaySoon();
+    } else {
       _closeCompletion();
       // Defer: focus may be moving to another block of the same outline.
       scheduleMicrotask(() {
@@ -485,10 +504,15 @@ class _BlockEditorState extends State<BlockEditor> {
         if (mounted && c.focusedId == n.id) _focus.requestFocus();
       });
     }
+    _replaySoon();
   }
 
   void _onChanged(String _) {
     var v = _text.value;
+    if (_handedOver) {
+      _handOver(v);
+      return;
+    }
     // A newline that did not come from Shift+Enter (soft keyboards send Enter as text):
     // split the block instead.
     if (!_allowNewline &&
@@ -498,6 +522,7 @@ class _BlockEditorState extends State<BlockEditor> {
         v.text[v.selection.baseOffset - 1] == '\n') {
       final at = v.selection.baseOffset - 1;
       final restored = v.text.substring(0, at) + v.text.substring(at + 1);
+      _last = v;
       c.setText(n, restored);
       c.split(n, at);
       return;
@@ -509,8 +534,13 @@ class _BlockEditorState extends State<BlockEditor> {
       v = edited;
     }
     _last = v;
+    _textChanged();
     c.setText(n, v.text);
     _updateCompletion();
+    if (!_pairer.behind) {
+      _stopSync();
+      _replaySoon();
+    }
   }
 
   // -------------------------------------------------------- completion
@@ -527,6 +557,7 @@ class _BlockEditorState extends State<BlockEditor> {
     if (q == _query) return;
     _query = q;
     final seq = ++_searchSeq;
+    _searching = true;
     final backend = c.backend;
     Future<List<CompletionItem>> search() async {
       if (q.kind == CompletionKind.command) {
@@ -560,22 +591,32 @@ class _BlockEditorState extends State<BlockEditor> {
       return items;
     }
 
-    search().then((items) {
-      if (!mounted || seq != _searchSeq) return;
-      setState(() {
-        _items = items;
-        _selected = 0;
-      });
-      if (items.isEmpty) {
-        _portal.hide();
-      } else {
-        _portal.show();
-      }
-    }, onError: (Object _) {});
+    search().then(
+      (items) {
+        if (!mounted || seq != _searchSeq) return;
+        _searching = false;
+        _replaySoon();
+        setState(() {
+          _items = items;
+          _selected = 0;
+        });
+        if (items.isEmpty) {
+          _portal.hide();
+        } else {
+          _portal.show();
+        }
+      },
+      onError: (Object _) {
+        if (!mounted || seq != _searchSeq) return;
+        _closeCompletion();
+        _replaySoon();
+      },
+    );
   }
 
   void _closeCompletion() {
     _searchSeq++;
+    _searching = false;
     _query = null;
     if (_items.isNotEmpty && mounted) setState(() => _items = const []);
     if (_portal.isShowing) _portal.hide();
@@ -655,13 +696,233 @@ class _BlockEditorState extends State<BlockEditor> {
     return caret - lineStart;
   }
 
-  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent e) {
-    final result = _onKey(node, e);
-    if (result == KeyEventResult.ignored && e is! KeyUpEvent) {
-      final typed = _typedBy(e);
-      if (typed != null) _pairer.keyDeclined(typed);
+  // The platform inserts text on its own time, only after the framework has declined the key,
+  // and a row that takes over the editing gets the text input a frame later. So:
+  // - keys that edit or move wait until the text typed before them has arrived;
+  // - once a key waits, or another row is taking over, everything typed after it waits too and
+  //   is inserted from here.
+
+  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = _describe(e);
+    if (k == null) return KeyEventResult.ignored;
+    final text = k.accent != null || (k.typed != null && k.typed != '\n');
+    if (c.heldKeys.isNotEmpty ||
+        _handedOver ||
+        (!text && (_pairer.behind || _itemsPending || _needsLayout(k)))) {
+      c.heldKeys.add(k);
+      if (_pairer.behind) _sync();
+      _replay();
+      return KeyEventResult.handled;
+    }
+    final result = _onKey(k);
+    // Input methods show the accent while they wait for its letter.
+    final typed = k.typed ?? k.accent;
+    if (result == KeyEventResult.ignored && typed != null) {
+      _pairer.keyDeclined(typed);
     }
     return result;
+  }
+
+  /// Runs right before [_onKeyEvent] for the same key.
+  // ignore: deprecated_member_use
+  void _rawKey(RawKeyEvent e) {
+    final data = e.data;
+    // ignore: deprecated_member_use
+    _keyval = data is RawKeyEventDataLinux ? data.keyCode : 0;
+  }
+
+  /// `e` as a [HeldKey], or null if it means nothing to the editor (modifiers, app shortcuts).
+  HeldKey? _describe(KeyEvent e) {
+    final kb = HardwareKeyboard.instance;
+    final typed = _typedBy(e);
+    final k = HeldKey(
+      e.logicalKey,
+      shift: kb.isShiftPressed,
+      ctrl: kb.isControlPressed || kb.isMetaPressed,
+      alt: kb.isAltPressed,
+      typed: typed,
+      accent: typed == null ? deadKeyAccents[_keyval] : null,
+      intent: typed == null ? _intentFor(e) : null,
+    );
+    final ours =
+        typed != null ||
+        k.intent != null ||
+        k.accent != null ||
+        _formatAction(k) != null ||
+        (k.key == LogicalKeyboardKey.tab && !k.ctrl) ||
+        k.key == LogicalKeyboardKey.escape ||
+        k.key == LogicalKeyboardKey.arrowUp ||
+        k.key == LogicalKeyboardKey.arrowDown;
+    return ours ? k : null;
+  }
+
+  /// What the shortcuts around the field do with `e`, unless the app takes it first.
+  Intent? _intentFor(KeyEvent e) {
+    final kb = HardwareKeyboard.instance;
+    Intent? found;
+    _focus.context?.visitAncestorElements((el) {
+      final w = el.widget;
+      if (w is CallbackShortcuts) {
+        return !w.bindings.keys.any((s) => s.accepts(e, kb));
+      }
+      if (w is! Shortcuts) return true;
+      for (final MapEntry(:key, :value) in w.shortcuts.entries) {
+        if (key.accepts(e, kb)) {
+          found = value;
+          return false;
+        }
+      }
+      return true;
+    });
+    return found;
+  }
+
+  /// The popup shows the results of an older query.
+  bool get _itemsPending => _searching && _items.isNotEmpty;
+
+  void _replaySoon() {
+    if (c.heldKeys.isNotEmpty) scheduleMicrotask(_replay);
+  }
+
+  /// Runs the held keys, up to one that has to wait or hands over to another row.
+  void _replay() {
+    if (_replaying) return;
+    _replaying = true;
+    try {
+      while (_canReplay) {
+        _replayFirst();
+      }
+    } finally {
+      _replaying = false;
+    }
+  }
+
+  bool get _canReplay {
+    final held = c.heldKeys;
+    if (held.isEmpty ||
+        !mounted ||
+        !_focus.hasFocus ||
+        c.focusedId != n.id ||
+        _pairer.behind ||
+        _itemsPending) {
+      return false;
+    }
+    final k = held.first;
+    // The platform never saw a held dead key: it waits here for its letter.
+    if (k.accent != null) return held.length > 1;
+    return !_needsLayout(k);
+  }
+
+  /// Whether `k` measures text that has not been laid out since it changed.
+  bool _needsLayout(HeldKey k) =>
+      _unlaid &&
+      (k.intent is DirectionalCaretMovementIntent ||
+          k.intent is DeleteToLineBreakIntent ||
+          k.key == LogicalKeyboardKey.arrowUp ||
+          k.key == LogicalKeyboardKey.arrowDown);
+
+  void _textChanged() {
+    if (_unlaid) return;
+    _unlaid = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _unlaid = false;
+      _replay();
+    });
+  }
+
+  void _replayFirst() {
+    final held = c.heldKeys;
+    final k = held.removeAt(0);
+    final accent = k.accent;
+    if (accent != null) {
+      final typed = held.first.typed;
+      if (typed != null && typed != '\n') {
+        held.removeAt(0);
+        _insert(withAccent(accent, typed));
+      }
+      return;
+    }
+    if (_onKey(k) == KeyEventResult.handled) return;
+    final (typed, intent) = (k.typed, k.intent);
+    if (typed != null) {
+      _insert(typed);
+    } else if (intent != null) {
+      Actions.maybeInvoke(_focus.context!, intent);
+    }
+  }
+
+  /// Whether another row is taking over the editing.
+  bool get _handedOver => c.focusedId != null && c.focusedId != n.id;
+
+  /// Text that input methods and soft keyboards insert here meanwhile belongs to that row.
+  void _handOver(TextEditingValue v) {
+    // The other row gets the whole composition once it has the text input.
+    if (v.composing.isValid) return;
+    final caret = v.selection.extentOffset;
+    final length = v.text.length - _last.text.length;
+    if (length > 0 &&
+        caret >= length &&
+        v.text.replaceRange(caret - length, caret, '') == _last.text) {
+      final typed = v.text.substring(caret - length, caret);
+      c.heldKeys.add(
+        HeldKey(
+          typed == '\n'
+              ? LogicalKeyboardKey.enter
+              : LogicalKeyboardKey.unidentified,
+          typed: typed,
+        ),
+      );
+    }
+    _last = v;
+  }
+
+  /// Types `s` as the platform would.
+  void _insert(String s) {
+    final v = _text.value;
+    final sel = v.selection;
+    final (start, end) = sel.isValid
+        ? (sel.start, sel.end)
+        : (v.text.length, v.text.length);
+    _text.value = TextEditingValue(
+      text: v.text.replaceRange(start, end, s),
+      selection: TextSelection.collapsed(offset: start + s.length),
+    );
+    _allowNewline = s == '\n';
+    _onChanged(_text.text);
+  }
+
+  /// Keys taken by an input method may never come back as text. The platform answers messages
+  /// in order, so after a reply (plus a margin for input methods in another process) it has
+  /// nothing left to insert.
+  void _sync() {
+    if (_syncing) return;
+    _syncing = true;
+    final seq = ++_syncSeq;
+    void replied() {
+      if (!mounted || seq != _syncSeq) return;
+      _syncTimer = Timer(const Duration(milliseconds: 100), () {
+        _syncing = false;
+        final edited = _pairer.giveUp(_text.value);
+        if (edited != null) {
+          _text.value = edited;
+          _last = edited;
+          c.setText(n, edited.text);
+        }
+        _replay();
+      });
+    }
+
+    // No one listens on this channel: every platform replies with nothing.
+    ServicesBinding.instance.defaultBinaryMessenger
+        .send('synapse/sync', null)
+        ?.then((_) => replied(), onError: (Object _) => replied());
+  }
+
+  void _stopSync() {
+    _syncing = false;
+    _syncSeq++;
+    _syncTimer?.cancel();
   }
 
   /// The text the platform inserts for a key event, if any.
@@ -679,27 +940,22 @@ class _BlockEditorState extends State<BlockEditor> {
         : ch;
   }
 
-  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    final kb = HardwareKeyboard.instance;
-    final shift = kb.isShiftPressed;
-    final ctrl = kb.isControlPressed || kb.isMetaPressed;
-    final alt = kb.isAltPressed;
-    final key = e.logicalKey;
+  AppAction? _formatAction(HeldKey k) => k.ctrl || k.alt
+      ? AppScope.read(context).keymap.actionFor(
+          Combo(k.key, ctrl: k.ctrl, shift: k.shift, alt: k.alt),
+          editor: true,
+        )
+      : null;
+
+  KeyEventResult _onKey(HeldKey k) {
+    final HeldKey(:key, :shift, :ctrl, :alt) = k;
     final sel = _text.selection;
     final collapsed = sel.isValid && sel.isCollapsed;
     final caret = sel.isValid ? sel.extentOffset : _text.text.length;
     final len = _text.text.length;
 
-    if (ctrl || alt) {
-      final bound = AppScope.read(context).keymap.actionFor(
-        Combo(key, ctrl: ctrl, shift: shift, alt: alt),
-        editor: true,
-      );
-      if (bound != null && _format(bound)) return KeyEventResult.handled;
-    }
+    final format = _formatAction(k);
+    if (format != null && _format(format)) return KeyEventResult.handled;
 
     if (_completing) {
       if (key == LogicalKeyboardKey.arrowDown) {
@@ -818,6 +1074,7 @@ class _BlockEditorState extends State<BlockEditor> {
       }
     }
     if (key == LogicalKeyboardKey.escape) {
+      c.heldKeys.clear();
       _focus.unfocus();
       return KeyEventResult.handled;
     }
