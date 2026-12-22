@@ -28,7 +28,7 @@ pub struct GraphHandle {
 }
 
 enum Store {
-    Plain(Mutex<Graph>),
+    Plain(Box<Mutex<Graph>>),
     /// End-to-end encrypted: only the endpoints of [`crate::sealed`] and the blobs work.
     Sealed(Mutex<SealedLog>),
 }
@@ -191,7 +191,7 @@ impl Graphs {
                     (
                         graph.actor().to_string(),
                         graph.last_seq()?,
-                        Store::Plain(Mutex::new(graph)),
+                        Store::Plain(Box::new(Mutex::new(graph))),
                     )
                 }
             };
