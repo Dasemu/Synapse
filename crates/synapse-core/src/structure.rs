@@ -9,7 +9,7 @@
 //! ([`Graph::convert_to_hub`]).
 
 use crate::error::{Error, Result};
-use crate::model::{BlockId, NewPage, Page, PageId, PageKind, Placement, RefKind, title_key};
+use crate::model::{NewPage, Page, PageId, PageKind, Placement, RefKind, title_key};
 use crate::parse::{extract_refs, find_close, property_split};
 use crate::store::{Graph, parse_id};
 use serde_json::Value;
@@ -327,33 +327,25 @@ impl Graph {
 
     /// The template of `hub`: the page whose outline new notes of the hub start from. Every hub
     /// has exactly one (possibly empty); hubs created before templates existed, or whose
-    /// template was lost to a concurrent edit, get a new one here.
+    /// template was lost to a concurrent edit, get a new one here (not an undoable edit).
     pub fn hub_template(&self, hub: PageId) -> Result<PageId> {
-        let tx = self.tx()?;
-        let page = self.hub_page(hub)?;
-        let id = self.ensure_hub_template(&page)?;
-        tx.commit()?;
-        Ok(id)
+        self.without_undo(|g| {
+            let tx = g.tx()?;
+            let page = g.hub_page(hub)?;
+            let id = g.ensure_hub_template(&page)?;
+            tx.commit()?;
+            Ok(id)
+        })
     }
 
-    /// Creates a note in `hub` titled `title`, with a copy of the hub's template outline.
+    /// Creates a note in `hub` titled `title`, with a copy of the hub's template outline
+    /// (variables replaced, see `templates`).
     pub fn create_page_from_template(&self, hub: PageId, title: &str) -> Result<Page> {
         self.transaction(|g| {
             let hub_page = g.hub_page(hub)?;
             let template = g.ensure_hub_template(&hub_page)?;
             let page = g.create_page_tx(NewPage::titled(title))?;
-            let mut copies: HashMap<BlockId, BlockId> = HashMap::new();
-            for (_, b) in g.page_tree(template)? {
-                let at = Placement::LastChildOf(b.parent_id.and_then(|p| copies.get(&p).copied()));
-                let copy = g.insert_block(page.id, at, &b.content)?;
-                if !b.properties.is_empty() {
-                    g.set_block_properties(copy.id, b.properties.clone())?;
-                }
-                if b.collapsed {
-                    g.set_collapsed(copy.id, true)?;
-                }
-                copies.insert(b.id, copy.id);
-            }
+            g.insert_template(template, page.id, Placement::LastChildOf(None))?;
             g.add_to_hub(page.id, hub)?;
             g.get_page(page.id)?
                 .ok_or_else(|| Error::NotFound(page.id.to_string()))
