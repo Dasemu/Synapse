@@ -1,5 +1,6 @@
 //! Persistent sync cursors (table `sync_state`) and the UI-facing state.
 
+use crate::encryption::GraphKey;
 use crate::error::{Error, Result};
 use crate::protocol::WireOp;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -72,22 +73,49 @@ pub struct Cursors {
     pub pushed_seq: i64,
     /// Highest server op seq already pulled.
     pub pull_cursor: i64,
-    /// Local ops up to this seq are pushed whoever made them (encrypted graphs only, see
-    /// [`load_encrypted`]).
+    /// Local ops up to this seq are pushed whoever made them, see [`restart`].
     pub seed_until: i64,
-    /// The latest op known to be on the server (encrypted graphs only).
-    pub anchor: Option<Anchor>,
+    /// The server's log at `pull_cursor`.
+    pub pulled: Anchor,
+    /// The server's log after the last push, if that is further than `pull_cursor`.
+    pub pushed: Option<Anchor>,
     /// Whose cursors these are, see [`save_pushed`].
     remote_key: String,
 }
 
-/// Identifies an op of the server's log by its place and content. If it is no longer there, the
-/// server went back to an older state, even if its log has grown since.
-#[derive(Debug, Clone, PartialEq)]
+impl Cursors {
+    pub(crate) fn remote_key(&self) -> &str {
+        &self.remote_key
+    }
+}
+
+/// Identifies the server's log up to `seq`. If the server says something else later, it went back
+/// to an older state, even if its log has grown since.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Anchor {
     pub seq: i64,
+    /// The [`chain`](crate::protocol::chain) at `seq`, in hex. With a server that does not send
+    /// it (up to v1.1), `hlc:` and the HLC of the op at `seq`. Empty at seq 0.
     pub digest: String,
 }
+
+impl Anchor {
+    fn parse(value: &str) -> Option<Self> {
+        let (seq, digest) = value.split_once(' ')?;
+        Some(Self {
+            seq: seq.parse().ok()?,
+            digest: digest.to_string(),
+        })
+    }
+
+    fn save(&self, c: &Connection, key: &str) -> rusqlite::Result<()> {
+        set(c, key, &format!("{} {}", self.seq, self.digest))
+    }
+}
+
+/// [`Cursors::pulled`] and [`Cursors::pushed`] in `sync_state`.
+const PULLED: &str = "pull_mark";
+const PUSHED: &str = "push_mark";
 
 /// Data that no device with the key made: kept as a digest, and only the latest rows, or a
 /// server could fill the disk.
@@ -204,70 +232,42 @@ fn set(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Loads the cursors for `(remote_key, server_id)`. If the graph is now synced with another
-/// server/graph, or the server graph was recreated, cursors restart from zero (re-pushing is
-/// safe: the server merges with last-writer-wins and ignores what it already has).
-pub(crate) fn load(g: &Graph, remote_key: &str, server_id: &str) -> rusqlite::Result<Cursors> {
-    let c = g.conn();
-    init(c)?;
-    let same = get(c, "remote_key")?.as_deref() == Some(remote_key)
-        && get(c, "server_id")?.as_deref() == Some(server_id);
-    if !same {
-        return restart(g, remote_key, server_id, 0);
-    }
-    read_cursors(c)
-}
-
-/// Like [`load`], for an encrypted graph. Differences:
-/// - a restart also pushes the ops of other devices known here: the graph may be replacing an
-///   unencrypted one whose other writers never come back, and the server cannot fill the gaps.
-///   It drops the ops it already has;
-/// - it also restarts when the server lost ops that were already pulled (a restored backup).
-///   The caller checks [`Cursors::anchor`] too, and calls [`restart_encrypted`] if it is gone.
-pub(crate) fn load_encrypted(
-    g: &Graph,
-    remote_key: &str,
-    server_id: &str,
-    last_seq: i64,
-) -> synapse_core::Result<Cursors> {
+/// Loads the cursors for `(remote_key, server_id)`, or starts from zero:
+/// - if the graph is now synced with another server/graph, or the server graph was recreated;
+/// - if the cursors are from v1.1, which did not notice when a server went back to a backup:
+///   there may be a hole behind them.
+///
+/// The caller checks that the server still has what the cursors stand for, and calls [`restart`]
+/// if not.
+pub(crate) fn load(g: &Graph, remote_key: &str, server_id: &str) -> synapse_core::Result<Cursors> {
     let c = g.conn();
     init(c)?;
     if get(c, "remote_key")?.as_deref() == Some(remote_key)
         && get(c, "server_id")?.as_deref() == Some(server_id)
+        && let Some(cur) = read_cursors(c)?
     {
-        let cur = read_cursors(c)?;
-        if cur.pull_cursor <= last_seq {
-            return Ok(cur);
-        }
-        tracing::warn!(
-            last_seq,
-            seen = cur.pull_cursor,
-            "the server went back in time: syncing the encrypted graph from the start"
-        );
+        return Ok(cur);
     }
-    restart_encrypted(g, remote_key, server_id)
+    restart(g, remote_key, server_id)
 }
 
-pub(crate) fn restart_encrypted(
+/// Starts from zero. Also pushes the ops of other devices known here: the server may lack them
+/// (it went back to a backup, or the graph replaces another one) and their authors may never come
+/// back. Safe to repeat: the server ignores what it has, and both sides merge with
+/// last-writer-wins.
+pub(crate) fn restart(
     g: &Graph,
     remote_key: &str,
     server_id: &str,
 ) -> synapse_core::Result<Cursors> {
-    Ok(restart(g, remote_key, server_id, g.last_seq()?)?)
-}
-
-fn restart(
-    g: &Graph,
-    remote_key: &str,
-    server_id: &str,
-    seed_until: i64,
-) -> rusqlite::Result<Cursors> {
+    let seed_until = g.last_seq()?;
     let tx = g.conn().unchecked_transaction()?;
     let c: &Connection = &tx;
     set(c, "pushed_seq", "0")?;
     set(c, "pull_cursor", "0")?;
     set(c, "seed_until", &seed_until.to_string())?;
-    c.execute("DELETE FROM sync_state WHERE key='anchor'", [])?;
+    Anchor::default().save(c, PULLED)?;
+    c.execute("DELETE FROM sync_state WHERE key=?1", [PUSHED])?;
     // The whole log is pushed again, refused assets included.
     c.execute("DELETE FROM sync_refused_assets", [])?;
     set(c, "remote_key", remote_key)?;
@@ -280,22 +280,25 @@ fn restart(
     })
 }
 
-fn read_cursors(c: &Connection) -> rusqlite::Result<Cursors> {
-    let num =
-        |k| -> rusqlite::Result<i64> { Ok(get(c, k)?.and_then(|v| v.parse().ok()).unwrap_or(0)) };
-    Ok(Cursors {
-        pushed_seq: num("pushed_seq")?,
-        pull_cursor: num("pull_cursor")?,
-        seed_until: num("seed_until")?,
-        anchor: get(c, "anchor")?.and_then(|v| {
-            let (seq, digest) = v.split_once(' ')?;
-            Some(Anchor {
-                seq: seq.parse().ok()?,
-                digest: digest.to_string(),
-            })
-        }),
+fn number(c: &Connection, key: &str) -> rusqlite::Result<i64> {
+    Ok(get(c, key)?.and_then(|v| v.parse().ok()).unwrap_or(0))
+}
+
+/// `None` if v1.1 was the last to move them.
+fn read_cursors(c: &Connection) -> rusqlite::Result<Option<Cursors>> {
+    let pull_cursor = number(c, "pull_cursor")?;
+    let pulled = get(c, PULLED)?.and_then(|v| Anchor::parse(&v));
+    let Some(pulled) = pulled.filter(|a| a.seq == pull_cursor) else {
+        return Ok(None);
+    };
+    Ok(Some(Cursors {
+        pushed_seq: number(c, "pushed_seq")?,
+        pull_cursor,
+        seed_until: number(c, "seed_until")?,
+        pulled,
+        pushed: get(c, PUSHED)?.and_then(|v| Anchor::parse(&v)),
         remote_key: get(c, "remote_key")?.unwrap_or_default(),
-    })
+    }))
 }
 
 fn encrypted_marker(graph_id: &str) -> String {
@@ -305,21 +308,56 @@ fn encrypted_marker(graph_id: &str) -> String {
 /// Set while the local graph only syncs encrypted; holds the id of its encrypted graph.
 const ENCRYPTED_ONLY: &str = "encrypted_only";
 
-/// Remembers that the local graph only syncs encrypted from now on (until
-/// [`allow_unencrypted`]), and for good that this graph id is encrypted, whatever a server or
-/// the app's settings say later.
-pub(crate) fn mark_encrypted(g: &Graph, graph_id: &str, key_id: &str) -> rusqlite::Result<()> {
+/// Binds the local graph to an encrypted one: from now on it only syncs encrypted, and only
+/// with that graph and key (until [`allow_unencrypted`] or another call). Also remembers for
+/// good that this graph id is encrypted, whatever a server or the app's settings say later.
+///
+/// Only when the user sets up encryption: any other instance of the app that still has the
+/// settings from before must stop, not take the graph back.
+pub fn bind_encrypted(g: &Graph, key: &GraphKey) -> Result<()> {
+    bind(g, key, true)
+}
+
+/// Like [`bind_encrypted`] if the graph is not bound to any encrypted one; otherwise
+/// [`check_bound`].
+pub(crate) fn bind_if_free(g: &Graph, key: &GraphKey) -> Result<()> {
+    bind(g, key, false)?;
+    check_bound(g, key)
+}
+
+fn bind(g: &Graph, key: &GraphKey, replace: bool) -> Result<()> {
     init(g.conn())?;
-    for (key, value) in [
-        (ENCRYPTED_ONLY, graph_id),
-        (&encrypted_marker(graph_id), key_id),
-    ] {
-        // Called in every cycle: no write if nothing changes.
-        if get(g.conn(), key)?.as_deref() != Some(value) {
-            set(g.conn(), key, value)?;
-        }
+    let tx = immediate(g)?;
+    if replace || get(&tx, ENCRYPTED_ONLY)?.is_none() {
+        set(&tx, ENCRYPTED_ONLY, key.graph_id())?;
+        set(&tx, &encrypted_marker(key.graph_id()), key.key_id())?;
     }
+    tx.commit()?;
     Ok(())
+}
+
+/// A transaction that reads what it is about to change: no other process may write meanwhile.
+fn immediate(g: &Graph) -> rusqlite::Result<rusqlite::Transaction<'_>> {
+    rusqlite::Transaction::new_unchecked(g.conn(), rusqlite::TransactionBehavior::Immediate)
+}
+
+/// Fails unless `g` is bound to this encrypted graph and key.
+pub(crate) fn check_bound(g: &Graph, key: &GraphKey) -> Result<()> {
+    let id = key.graph_id();
+    let problem = match encrypted_only(g)? {
+        None => "encryption was turned off for this graph".to_string(),
+        Some(other) if other != id => {
+            format!("this graph was moved to the encrypted graph \"{other}\"")
+        }
+        Some(_) if get(g.conn(), &encrypted_marker(id))?.as_deref() != Some(key.key_id()) => {
+            format!("the encrypted graph \"{id}\" has a new key")
+        }
+        Some(_) => return Ok(()),
+    };
+    Err(Error::Encryption(format!(
+        "{problem}, and this is still using the old settings: nothing was sent. Close Synapse \
+         and open it again"
+    )))
 }
 
 /// The id of the encrypted graph that `g` syncs with, if it must not be synced unencrypted.
@@ -362,41 +400,42 @@ pub fn check_unencrypted(g: &Graph, graph_id: &str) -> Result<()> {
 
 /// Several processes may sync one graph (two instances of the app). If another one switched it
 /// to another remote, `cur` says nothing about the new one and must not be saved.
-fn save(g: &Graph, cur: &Cursors, key: &str, seq: i64, anchor: Option<&Anchor>) -> Result<()> {
-    let tx = g.conn().unchecked_transaction()?;
-    let saved = tx.execute(
-        "UPDATE sync_state SET value=?1 WHERE key=?2 AND EXISTS
-             (SELECT 1 FROM sync_state WHERE key='remote_key' AND value=?3)",
-        params![seq.to_string(), key, cur.remote_key],
-    )?;
-    if saved == 0 {
+fn save(
+    g: &Graph,
+    cur: &Cursors,
+    write: impl FnOnce(&Connection) -> rusqlite::Result<()>,
+) -> Result<()> {
+    let tx = immediate(g)?;
+    if get(&tx, "remote_key")?.as_ref() != Some(&cur.remote_key) {
         return Err(Error::Protocol(
             "the sync settings of this graph were changed meanwhile".into(),
         ));
     }
-    if let Some(a) = anchor {
-        set(&tx, "anchor", &format!("{} {}", a.seq, a.digest))?;
-    }
+    write(&tx)?;
     tx.commit()?;
     Ok(())
 }
 
-pub(crate) fn save_pushed(
-    g: &Graph,
-    cur: &Cursors,
-    seq: i64,
-    anchor: Option<&Anchor>,
-) -> Result<()> {
-    save(g, cur, "pushed_seq", seq, anchor)
+/// Saves `pushed_seq` and `pushed`, together: a push that is not known to be in the log is done
+/// again.
+pub(crate) fn save_pushed(g: &Graph, cur: &Cursors) -> Result<()> {
+    save(g, cur, |c| {
+        if let Some(a) = &cur.pushed {
+            a.save(c, PUSHED)?;
+        }
+        set(c, "pushed_seq", &cur.pushed_seq.to_string())
+    })
 }
 
-pub(crate) fn save_pulled(
-    g: &Graph,
-    cur: &Cursors,
-    cursor: i64,
-    anchor: Option<&Anchor>,
-) -> Result<()> {
-    save(g, cur, "pull_cursor", cursor, anchor)
+/// Saves `pull_cursor`, `pulled` and `pushed`.
+pub(crate) fn save_pulled(g: &Graph, cur: &Cursors) -> Result<()> {
+    save(g, cur, |c| {
+        cur.pulled.save(c, PULLED)?;
+        if cur.pushed.is_none() {
+            c.execute("DELETE FROM sync_state WHERE key=?1", [PUSHED])?;
+        }
+        set(c, "pull_cursor", &cur.pull_cursor.to_string())
+    })
 }
 
 /// Number of ops to push after `pushed_seq`: those made here and those up to `seed_until`.
@@ -412,8 +451,14 @@ pub(crate) fn pending(g: &Graph, pushed_seq: i64, seed_until: i64) -> rusqlite::
 }
 
 /// Pending count using the persisted cursor (works before the first successful sync too).
-pub(crate) fn pending_now(g: &Graph) -> rusqlite::Result<u64> {
-    init(g.conn())?;
-    let cur = read_cursors(g.conn())?;
-    pending(g, cur.pushed_seq, cur.seed_until)
+pub(crate) fn pending_now(g: &Graph, read_only: bool) -> rusqlite::Result<u64> {
+    let c = g.conn();
+    init(c)?;
+    // What others made is not waiting for this device if it may not send anything.
+    let seed_until = if read_only {
+        0
+    } else {
+        number(c, "seed_until")?
+    };
+    pending(g, number(c, "pushed_seq")?, seed_until)
 }

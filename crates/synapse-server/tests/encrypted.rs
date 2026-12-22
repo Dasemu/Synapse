@@ -11,7 +11,7 @@ use synapse_server::config::McpConfig;
 use synapse_server::{Collected, Config, RunningServer};
 use synapse_sync::{
     Error, GraphKey, Remote, RemoteConfig, SyncClient, SyncConfig, SyncStatus,
-    create_encrypted_graph, set_passphrase, unlock_graph,
+    create_encrypted_graph, protocol, set_passphrase, unlock_graph,
 };
 
 const TOKEN: &str = "test-token-0123456789abcdef";
@@ -67,6 +67,22 @@ impl Server {
     }
 }
 
+/// Adds an op to the log as a hostile server could: nothing about the log itself gives it away.
+fn inject(db: &rusqlite::Connection, hlc: &str, data: &[u8]) {
+    let prev: protocol::Chain = db
+        .query_row("SELECT chain FROM ops ORDER BY seq DESC LIMIT 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    let digest = blake3::hash(data);
+    let chain = protocol::chain(&prev, hlc, digest.as_bytes());
+    db.execute(
+        "INSERT INTO ops(hlc, digest, data, chain) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![hlc, digest.as_bytes(), data, chain],
+    )
+    .unwrap();
+}
+
 struct Device {
     graph: Arc<Mutex<Graph>>,
     client: SyncClient,
@@ -87,6 +103,9 @@ impl Device {
     ) -> Self {
         let mut cfg = SyncConfig::new(remote);
         cfg.encryption = key.cloned();
+        if let Some(key) = key {
+            synapse_sync::bind_encrypted(&graph.lock().unwrap(), key).unwrap();
+        }
         let client = SyncClient::new(graph.clone(), cfg).unwrap();
         Self { graph, client, dir }
     }
@@ -109,6 +128,9 @@ impl Device {
         let page = g.page_by_title(title).unwrap()?;
         let tree = g.page_tree(page.id).unwrap();
         Some(tree.into_iter().map(|(_, b)| b.content).collect())
+    }
+    fn page(&self, title: &str) -> synapse_core::PageId {
+        self.g().page_by_title(title).unwrap().unwrap().id
     }
     async fn sync(&self) {
         self.client.sync_once().await.unwrap();
@@ -420,17 +442,12 @@ async fn tampered_swapped_and_relabelled_data_is_not_applied() {
     // Replay an old op as if it were the newest; put one's content under another's HLC; flip a
     // bit; add plaintext.
     let ms = chrono::Utc::now().timestamp_millis();
-    db.execute(
-        "INSERT INTO ops(hlc, digest, data) SELECT ?1, x'00', data FROM ops WHERE seq = 4",
-        [format!("{ms:013}-00000-evil")],
-    )
-    .unwrap();
+    let old: Vec<u8> = db
+        .query_row("SELECT data FROM ops WHERE seq = 4", [], |r| r.get(0))
+        .unwrap();
+    inject(&db, &format!("{ms:013}-00000-evil"), &old);
     let plain = json!({"type": "set_alias", "alias": "evil", "page": null}).to_string();
-    db.execute(
-        "INSERT INTO ops(hlc, digest, data) VALUES (?1, x'01', ?2)",
-        rusqlite::params![format!("{ms:013}-00001-evil"), plain.as_bytes()],
-    )
-    .unwrap();
+    inject(&db, &format!("{ms:013}-00001-evil"), plain.as_bytes());
     // Swap the two files.
     let path = |h: &str| {
         let id = key.blob_id(h);
@@ -599,14 +616,6 @@ async fn a_lost_or_restored_server_graph_is_filled_again() {
     a.sync().await;
     db.execute("DELETE FROM ops WHERE seq > 1", []).unwrap();
     db.execute("UPDATE sqlite_sequence SET seq = 1", [])
-        .unwrap();
-    // The device only notices once it had pulled further than the server is now.
-    a.g()
-        .conn()
-        .execute(
-            "UPDATE sync_state SET value='4' WHERE key='pull_cursor'",
-            [],
-        )
         .unwrap();
     a.sync().await;
     let b = Device::new(srv.cfg("main"), Some(&key));
@@ -914,11 +923,7 @@ async fn junk_from_the_server_takes_no_space() {
     let ms = chrono::Utc::now().timestamp_millis();
     for i in 0..300 {
         let hlc = format!("{ms:013}-{i:05}-evil{}", "x".repeat(5_000));
-        db.execute(
-            "INSERT INTO ops(hlc, digest, data) VALUES (?1, x'00', zeroblob(20000))",
-            [hlc],
-        )
-        .unwrap();
+        inject(&db, &hlc, &vec![0; 20_000]);
     }
     let id = key.blob_id(&hash);
     let stored = srv
@@ -945,4 +950,134 @@ async fn junk_from_the_server_takes_no_space() {
     assert_eq!(b.client.state().failed_blobs, 1);
     let err = b.client.ensure_blob(&hash).await.unwrap_err();
     assert!(err.to_string().contains("larger than"), "{err}");
+}
+
+/// A backup is restored and an op that is sent again gets its old place in the log, behind a
+/// different one: the op at the cursor is the same, what comes before it is not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restored_log_that_looks_the_same_at_the_cursor_is_noticed() {
+    let srv = Server::start().await;
+    let key = srv.create("main").await;
+    let device = || Device::new(srv.cfg("main"), Some(&key));
+    let (gone, b, c, d) = (device(), device(), device(), device());
+    let page = |d: &Device, title: &str| {
+        d.g().create_page(NewPage::titled(title)).unwrap();
+    };
+    page(&b, "Before"); // two ops
+    for d in [&b, &c, &gone] {
+        d.sync().await;
+    }
+    let db = srv.db("main");
+    let last = || -> (i64, String) {
+        db.query_row(
+            "SELECT seq, hlc FROM ops ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    };
+    let backup = last().0;
+    page(&b, "From B"); // before B knows of the next one
+    for title in ["Lost", "Lost too", "Lost as well"] {
+        page(&gone, title);
+    }
+    gone.sync().await;
+    b.sync().await;
+    d.sync().await;
+    let at_cursor = last();
+    assert_eq!(at_cursor.0, backup + 4);
+
+    db.execute("DELETE FROM ops WHERE seq > ?1", [backup])
+        .unwrap();
+    db.execute("UPDATE sqlite_sequence SET seq = ?1", [backup])
+        .unwrap();
+    page(&c, "From C");
+    c.sync().await;
+    // It sends its first ops again: the server ignores them, but uses up their seqs.
+    b.sync().await;
+    let hlc: String = db
+        .query_row("SELECT hlc FROM ops WHERE seq = ?1", [at_cursor.0], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(hlc, at_cursor.1, "the coincidence this test is about");
+
+    d.sync().await;
+    c.sync().await;
+    for (name, d) in [("b", &b), ("c", &c), ("d", &d)] {
+        for title in [
+            "Before",
+            "Lost",
+            "Lost too",
+            "Lost as well",
+            "From B",
+            "From C",
+        ] {
+            assert!(d.texts(title).is_some(), "{name} lacks {title}");
+        }
+    }
+}
+
+/// The graph moves to a new key while another instance of the app still has the old one.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_instance_with_the_old_key_does_not_undo_a_move_to_a_new_one() {
+    let srv = Server::start().await;
+    let old_key = srv.create("n1").await;
+    let a = Device::new(srv.cfg("n1"), Some(&old_key));
+    a.note("Before", "1");
+    a.sync().await;
+    let open = || Arc::new(Mutex::new(Graph::open(a.dir.path()).unwrap()));
+    let second = Device::on(open(), a.dir.clone(), srv.cfg("n1"), Some(&old_key));
+    second.sync().await;
+
+    let new_key = srv.create("n2").await;
+    let moved = a.with(srv.cfg("n2"), Some(&new_key));
+    let sent = srv.remote("n1").encrypted_info().await.unwrap().unwrap();
+    let mark = || synapse_sync::encrypted_only(&a.g()).unwrap();
+    for _ in 0..2 {
+        second.note("Written after the move", "hunter2");
+        let hash = {
+            let g = second.g();
+            g.put_asset_reader(&b"file"[..], None, None).unwrap().hash
+        };
+        let err = second.refused().await;
+        assert!(err.contains("n2"), "{err}");
+        assert_eq!(mark().as_deref(), Some("n2"));
+        assert_eq!(
+            srv.remote("n1").encrypted_info().await.unwrap().unwrap(),
+            sent
+        );
+        let id = old_key.blob_id(&hash);
+        assert!(!srv.graph_dir("n1").join("blobs").join(&id[..2]).exists());
+        moved.sync().await;
+        let page = second.page("Written after the move");
+        second.g().delete_page(page).unwrap();
+    }
+    // Started again with settings from before the move.
+    let mut cfg = SyncConfig::new(srv.cfg("n1"));
+    cfg.encryption = Some(old_key.clone());
+    let err = SyncClient::new(open(), cfg).err().expect("refused");
+    assert!(err.to_string().contains("n2"), "{err}");
+    assert_eq!(mark().as_deref(), Some("n2"));
+    moved.sync().await;
+}
+
+/// A log that lost an op without being cut short, or with one replaced: the devices stop instead
+/// of going on with a hole.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_log_is_not_taken_for_a_good_one() {
+    let srv = Server::start().await;
+    let key = srv.create("main").await;
+    let a = Device::new(srv.cfg("main"), Some(&key));
+    a.note("One", "1");
+    a.note("Two", "2");
+    a.sync().await;
+    let db = srv.db("main");
+    db.execute("UPDATE ops SET data = zeroblob(100) WHERE seq = 2", [])
+        .unwrap();
+    let b = Device::new(srv.cfg("main"), Some(&key));
+    assert!(b.refused().await.contains("damaged"));
+    db.execute("DELETE FROM ops WHERE seq = 2", []).unwrap();
+    assert!(b.refused().await.contains("damaged"));
+    assert!(b.g().list_pages(true, 100, 0).unwrap().is_empty());
 }

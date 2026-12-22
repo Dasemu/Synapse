@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use synapse_core::Graph;
 use synapse_core::blob::BlobStore;
 use synapse_sync::Keyset;
-use synapse_sync::protocol::is_valid_graph_id;
+use synapse_sync::protocol::{CHAIN_START, Chain, chain, chain_hex, is_valid_graph_id};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
 const PLAIN_FILE: &str = "synapse.db";
@@ -28,7 +28,7 @@ pub struct GraphHandle {
 }
 
 enum Store {
-    Plain(Box<Mutex<Graph>>),
+    Plain(Box<Mutex<Graph>>, Mutex<ChainIndex>),
     /// End-to-end encrypted: only the endpoints of [`crate::sealed`] and the blobs work.
     Sealed(Mutex<SealedLog>),
 }
@@ -64,7 +64,7 @@ impl GraphHandle {
         let me = self.clone();
         tokio::task::spawn_blocking(move || match &me.store {
             Store::Sealed(log) => f(&mut log.lock().unwrap_or_else(PoisonError::into_inner)),
-            Store::Plain(_) => Err(synapse_core::Error::Conflict(NOT_ENCRYPTED.into())),
+            Store::Plain(..) => Err(synapse_core::Error::Conflict(NOT_ENCRYPTED.into())),
         })
         .await
         .map_err(ApiError::internal)?
@@ -75,8 +75,19 @@ impl GraphHandle {
     /// [`GraphHandle::run`]).
     pub fn lock(&self) -> synapse_core::Result<MutexGuard<'_, Graph>> {
         match &self.store {
-            Store::Plain(g) => Ok(g.lock().unwrap_or_else(PoisonError::into_inner)),
+            Store::Plain(g, _) => Ok(g.lock().unwrap_or_else(PoisonError::into_inner)),
             Store::Sealed(_) => Err(synapse_core::Error::Conflict(ENCRYPTED.into())),
+        }
+    }
+
+    /// The chain at the last op of `g`, the graph of this handle, up to `seq`, in hex.
+    pub fn chain_at(&self, g: &Graph, seq: i64) -> synapse_core::Result<Option<String>> {
+        match &self.store {
+            Store::Plain(_, index) => {
+                let mut index = index.lock().unwrap_or_else(PoisonError::into_inner);
+                Ok(Some(chain_hex(&index.at(g, seq)?)))
+            }
+            Store::Sealed(_) => Ok(None),
         }
     }
 
@@ -89,6 +100,40 @@ impl GraphHandle {
                 false
             }
         });
+    }
+}
+
+/// The [`Chain`] of a plaintext graph. Not in its database, which is that of any other graph:
+/// it is worked out from the log, which only grows, keeping some values in memory.
+#[derive(Default)]
+struct ChainIndex {
+    /// Seq and value of every [`CHAIN_STEP`]th op so far.
+    known: Vec<(i64, Chain)>,
+}
+
+const CHAIN_STEP: usize = 1000;
+
+impl ChainIndex {
+    fn at(&mut self, g: &Graph, seq: i64) -> synapse_core::Result<Chain> {
+        let n = self.known.partition_point(|(s, _)| *s <= seq);
+        let (start, mut link) = match n.checked_sub(1) {
+            Some(i) => self.known[i],
+            None => (0, CHAIN_START),
+        };
+        let mut st = g
+            .conn()
+            .prepare_cached("SELECT seq, hlc FROM ops WHERE seq > ?1 AND seq <= ?2 ORDER BY seq")?;
+        let mut rows = st.query([start, seq])?;
+        let mut count = 0;
+        while let Some(row) = rows.next()? {
+            link = chain(&link, &row.get::<_, String>(1)?, &[]);
+            count += 1;
+            // Only past the last one: what follows an earlier one is less than a step away.
+            if count % CHAIN_STEP == 0 {
+                self.known.push((row.get(0)?, link));
+            }
+        }
+        Ok(link)
     }
 }
 
@@ -191,7 +236,7 @@ impl Graphs {
                     (
                         graph.actor().to_string(),
                         graph.last_seq()?,
-                        Store::Plain(Box::new(Mutex::new(graph))),
+                        Store::Plain(Box::new(Mutex::new(graph)), Mutex::default()),
                     )
                 }
             };

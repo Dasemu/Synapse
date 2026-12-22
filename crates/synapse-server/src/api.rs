@@ -99,7 +99,8 @@ pub async fn push_ops(
     }
     let h = graph_for(&s, &who, &id, Access::Write).await?;
     let max_future_ms = s.max_clock_skew.as_millis() as i64;
-    let (applied, last_seq, rejected) = h
+    let me = h.clone();
+    let (applied, last_seq, rejected, chain) = h
         .run(move |g| {
             let (mut applied, mut rejected) = (0u32, Vec::new());
             let now = g.now_ms();
@@ -120,7 +121,9 @@ pub async fn push_ops(
                     Err(e) => return Err(e),
                 }
             }
-            Ok((applied, g.last_seq()?, rejected))
+            let last_seq = g.last_seq()?;
+            let chain = me.chain_at(g, last_seq)?;
+            Ok((applied, last_seq, rejected, chain))
         })
         .await?;
     if applied > 0 {
@@ -134,6 +137,7 @@ pub async fn push_ops(
         applied,
         last_seq,
         rejected,
+        chain,
     }))
 }
 
@@ -165,6 +169,7 @@ pub async fn pull_ops(
     let h = graph_for(&s, &who, &id, Access::Read).await?;
     let limit = q.limit();
     let server_id = h.server_id.clone();
+    let me = h.clone();
     let resp = h
         .run(move |g| {
             let recs = g.ops_since(q.since, limit)?;
@@ -173,6 +178,8 @@ pub async fn pull_ops(
             let ops = recs.into_iter().filter(|r| q.wants(&r.hlc)).collect();
             let last_seq = g.last_seq()?;
             Ok(PullResponse {
+                since_chain: me.chain_at(g, q.since)?,
+                chain: me.chain_at(g, next_cursor)?,
                 server_id,
                 ops,
                 next_cursor,

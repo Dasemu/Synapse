@@ -35,14 +35,13 @@ directory: the graph ID is part of the encryption.
 
 ## Restoring a backup
 Stop the service, put the whole directory of the graph back (the database without `-wal` and
-`-shm` files of the newer one, `blobs/`), and start it again. Then, depending on the graph:
-- **Encrypted**: open Synapse on every device and let it sync. Each one notices that the server
-  went back and uploads what the backup lacks. What only existed on a device that never syncs again
-  is lost.
-- **Plaintext**: devices do not notice. What was pushed after the backup stays on the devices that
-  have it but does not go up again, and they may miss ops written after the restore. Give the
-  restored graph a new ID (rename its directory) and set that ID on every device: with a new ID
-  each one starts from zero and uploads its own edits again.
+`-shm` files of the newer one, `blobs/`), and start it again. Then open Synapse on every device and
+let it sync. Each one notices that the server went back, also if others have written since, and
+uploads what the backup lacks (`docs/sync.md`, "Restored backups"). What only existed on a device that
+never syncs again is lost.
+
+Devices with Synapse 1.1 or older do not notice: update them, before or after the restore. The first
+sync after the update uploads everything the server lacks.
 
 ## Deleting a graph
 There is no endpoint for it, on purpose. Do it by hand, for example after moving to an encrypted

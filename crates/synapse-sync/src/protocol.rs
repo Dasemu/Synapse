@@ -1,7 +1,10 @@
 //! Wire types shared by `synapse-sync` (client) and `synapse-server`. See `docs/sync.md`.
 
 use crate::encryption::Keyset;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use synapse_core::{Backlink, Block, Op, OpRecord, Page};
 
 /// Bumped on incompatible changes. Sent as `X-Synapse-Protocol` by clients.
@@ -50,6 +53,9 @@ pub struct PushResponse {
     /// the batch is processed normally so one bad op cannot wedge a device.
     #[serde(default)]
     pub rejected: Vec<Rejection>,
+    /// [`Chain`] at `last_seq`, in hex. Servers up to v1.1 do not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,6 +75,34 @@ pub struct PullResponse {
     pub next_cursor: i64,
     pub last_seq: i64,
     pub has_more: bool,
+    /// [`Chain`] at `since` and at `next_cursor`, in hex. Servers up to v1.1 do not send them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since_chain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
+}
+
+/// Stands for an op and all those before it in a server's log: two logs with the same value at a
+/// seq are the same up to there. A client keeps the one at its cursor to notice that the server
+/// went back to an older state (a restored backup).
+pub type Chain = [u8; 32];
+
+/// The value before the first op.
+pub const CHAIN_START: Chain = [0; 32];
+
+/// The value at the op that follows `prev`. `digest` is the blake3 of the data of an encrypted
+/// op; empty in plaintext graphs, where the HLC alone tells ops apart.
+pub fn chain(prev: &Chain, hlc: &str, digest: &[u8]) -> Chain {
+    let mut h = blake3::Hasher::new();
+    h.update(prev);
+    h.update(&(hlc.len() as u64).to_be_bytes());
+    h.update(hlc.as_bytes());
+    h.update(digest);
+    h.finalize().into()
+}
+
+pub fn chain_hex(chain: &Chain) -> String {
+    blake3::Hash::from(*chain).to_hex().to_string()
 }
 
 /// Payload of each `data:` line of the SSE stream `GET /v1/graphs/{id}/events`.
@@ -135,9 +169,48 @@ pub struct SealedRecord {
 pub struct PullSealed {
     pub server_id: String,
     pub ops: Vec<SealedRecord>,
+    /// The ops left out because of `exclude_actor`, so that the client can check the chain.
+    pub skipped: Vec<SkippedOp>,
     pub next_cursor: i64,
     pub last_seq: i64,
     pub has_more: bool,
+    /// As in [`PullResponse`].
+    pub since_chain: String,
+    pub chain: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedOp {
+    pub seq: i64,
+    pub hlc: String,
+    /// blake3 of its data, in hex.
+    pub digest: String,
+}
+
+impl PullSealed {
+    /// Whether the chain follows from the ops of this answer.
+    pub fn is_consistent(&self) -> bool {
+        let mut links = BTreeMap::new();
+        for r in &self.ops {
+            let Ok(data) = BASE64.decode(&r.op.data) else {
+                return false;
+            };
+            links.insert(r.seq, (&r.op.hlc, blake3::hash(&data)));
+        }
+        for r in &self.skipped {
+            let Ok(digest) = blake3::Hash::from_hex(&r.digest) else {
+                return false;
+            };
+            links.insert(r.seq, (&r.hlc, digest));
+        }
+        let Ok(start) = blake3::Hash::from_hex(&self.since_chain) else {
+            return false;
+        };
+        let end = links.values().fold(start.into(), |prev, (hlc, digest)| {
+            chain(&prev, hlc, digest.as_bytes())
+        });
+        chain_hex(&end) == self.chain
+    }
 }
 
 // ---- read API (thin clients) ----

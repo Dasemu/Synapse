@@ -1,8 +1,6 @@
 use crate::encryption::{GraphKey, encrypted_size};
 use crate::error::{Error, Result};
-use crate::protocol::{
-    PushResponse, Rejection, SealedOp, SealedRecord, SyncEvent, WireOp, hlc_actor, is_poison,
-};
+use crate::protocol::{PushResponse, Rejection, SealedOp, SyncEvent, WireOp, hlc_actor, is_poison};
 use crate::remote::{Remote, RemoteConfig, blocking};
 use crate::state::{self, Anchor, Cursors, SyncState, SyncStatus};
 use base64::Engine;
@@ -101,18 +99,40 @@ struct Pulled {
     ops: Vec<Incoming>,
     next_cursor: i64,
     has_more: bool,
-    /// The last op of `ops` (encrypted graphs only).
-    last: Option<Anchor>,
+    since_chain: Option<String>,
+    chain: Option<String>,
 }
 
-fn anchor(r: &SealedRecord) -> Anchor {
-    let mut h = blake3::Hasher::new();
-    h.update(&(r.op.hlc.len() as u64).to_be_bytes());
-    h.update(r.op.hlc.as_bytes());
-    h.update(r.op.data.as_bytes());
+const HLC: &str = "hlc:";
+
+fn hlc_anchor(seq: i64, hlc: &str) -> Anchor {
     Anchor {
-        seq: r.seq,
-        digest: h.finalize().to_hex().to_string(),
+        seq,
+        digest: format!("{HLC}{hlc}"),
+    }
+}
+
+/// Whether the log is the one of `known`, given its chain there. True if that cannot be told
+/// (servers up to v1.1 send no chain).
+fn same_log(known: &Anchor, chain: Option<&str>) -> bool {
+    known.seq == 0
+        || known.digest.starts_with(HLC)
+        || chain.is_none_or(|chain| chain == known.digest)
+}
+
+/// An op of the server's log.
+struct Found {
+    hlc: String,
+    chain: Option<String>,
+}
+
+impl Found {
+    fn is(&self, known: &Anchor) -> bool {
+        match known.digest.strip_prefix(HLC) {
+            Some(hlc) => hlc == self.hlc,
+            // Without a chain (the server went back to v1.1) nothing says that it is the same.
+            None => self.chain.as_ref() == Some(&known.digest),
+        }
     }
 }
 
@@ -139,8 +159,9 @@ pub struct SyncClient {
 }
 
 impl SyncClient {
-    /// With a key it also marks the graph, before anything is sent, so that no client syncs it
-    /// unencrypted (see [`crate::allow_unencrypted`]).
+    /// With a key it also binds the graph to the encrypted one, before anything is sent, so that
+    /// no client syncs it unencrypted (see [`crate::allow_unencrypted`]). Fails if it is already
+    /// bound to another one: moving it takes [`crate::bind_encrypted`].
     pub fn new(graph: Arc<Mutex<Graph>>, cfg: SyncConfig) -> Result<Self> {
         let remote = Remote::new(cfg.remote.clone())?;
         if let Some(key) = &cfg.encryption {
@@ -148,7 +169,7 @@ impl SyncClient {
                 return Err(Error::Encryption("the key belongs to another graph".into()));
             }
             let g = graph.lock().unwrap_or_else(PoisonError::into_inner);
-            state::mark_encrypted(&g, key.graph_id(), key.key_id())?;
+            state::bind_if_free(&g, key)?;
         }
         let (state, _) = watch::channel(SyncState::default());
         let inner = Arc::new(Inner {
@@ -182,7 +203,10 @@ impl SyncClient {
 
     /// Recomputes the pending-ops count (call after local edits to update the UI badge).
     pub async fn refresh_pending(&self) -> Result<u64> {
-        let n = self.with_graph(|g| Ok(state::pending_now(g)?)).await?;
+        let read_only = self.inner.state.borrow().read_only;
+        let n = self
+            .with_graph(move |g| Ok(state::pending_now(g, read_only)?))
+            .await?;
         self.inner.state.send_modify(|s| s.pending_ops = n);
         Ok(n)
     }
@@ -215,8 +239,9 @@ impl SyncClient {
             s.message = None;
         });
         let res = self.run_cycle().await;
+        let read_only = self.inner.state.borrow().read_only;
         let pending = self
-            .with_graph(|g| Ok(state::pending_now(g)?))
+            .with_graph(move |g| Ok(state::pending_now(g, read_only)?))
             .await
             .unwrap_or(0);
         match &res {
@@ -300,7 +325,7 @@ impl SyncClient {
         let remote = &self.inner.remote;
         let graph_id = remote.config().graph_id.clone();
         // Before any request: not even the server saying otherwise makes it plaintext again.
-        self.check_unencrypted().await?;
+        self.check_binding().await?;
         let info = remote.ensure_graph().await?;
         self.inner
             .state
@@ -313,58 +338,89 @@ impl SyncClient {
                 Ok(state::load(g, &key, &server_id)?)
             })
             .await?;
+        let cur = self.verify(cur, &info.server_id).await?;
         Ok((info.server_id, info.read_only, cur))
     }
 
-    /// Fails if this client has no key but the graph only syncs encrypted. Another process may
-    /// move the graph at any time, so this runs before every upload, *after* reading what goes
-    /// up: whatever is sent was written before the move.
-    async fn check_unencrypted(&self) -> Result<()> {
-        if self.inner.cfg.encryption.is_some() {
+    /// Fails if the graph was moved: this client has no key but the graph only syncs encrypted,
+    /// or it is bound to another encrypted graph. Another process may do that at any time, so
+    /// this runs before every upload, *after* reading what goes up: whatever is sent was written
+    /// before the move.
+    async fn check_binding(&self) -> Result<()> {
+        let key = self.inner.cfg.encryption.clone();
+        let graph_id = self.inner.cfg.remote.graph_id.clone();
+        self.with_graph(move |g| match key {
+            Some(key) => state::check_bound(g, &key),
+            None => state::check_unencrypted(g, &graph_id),
+        })
+        .await
+    }
+
+    /// The op at `seq` of the server's log.
+    async fn op_at(&self, seq: i64) -> Result<Option<Found>> {
+        let remote = &self.inner.remote;
+        let (found, chain) = if self.inner.cfg.encryption.is_some() {
+            let resp = remote.pull_sealed(seq - 1, 1, None).await?;
+            let found = resp.ops.into_iter().next().map(|r| (r.seq, r.op.hlc));
+            (found, Some(resp.chain))
+        } else {
+            let resp = remote.pull(seq - 1, 1, None).await?;
+            let found = resp.ops.into_iter().next().map(|r| (r.seq, r.hlc));
+            (found, resp.chain)
+        };
+        Ok(found
+            .filter(|(s, _)| *s == seq)
+            .map(|(_, hlc)| Found { hlc, chain }))
+    }
+
+    /// Checks that the server still has the log the cursors stand for. If it went back to an
+    /// older state (a restored backup) everything starts from zero, also when other devices have
+    /// written since and the log is as long as before.
+    async fn verify(&self, cur: Cursors, server_id: &str) -> Result<Cursors> {
+        for known in [Some(&cur.pulled), cur.pushed.as_ref()] {
+            let Some(known) = known.filter(|a| a.seq > 0) else {
+                continue;
+            };
+            if !self.op_at(known.seq).await?.is_some_and(|f| f.is(known)) {
+                warn!(
+                    seq = known.seq,
+                    "the server went back to an older state: syncing from the start"
+                );
+                let (key, server_id) = (cur.remote_key().to_string(), server_id.to_string());
+                return self
+                    .with_graph(move |g| Ok(state::restart(g, &key, &server_id)?))
+                    .await;
+            }
+        }
+        Ok(cur)
+    }
+
+    /// Notes in `cur` the server's log as it is after a push.
+    async fn note_push(&self, cur: &mut Cursors, resp: &PushResponse) -> Result<()> {
+        let seq = resp.last_seq;
+        if seq <= cur.pull_cursor {
             return Ok(());
         }
-        let graph_id = self.inner.cfg.remote.graph_id.clone();
-        self.with_graph(move |g| state::check_unencrypted(g, &graph_id))
-            .await
-    }
-
-    /// The op at `seq` of the encrypted log on the server, to recognise that log later.
-    async fn anchor_at(&self, seq: i64) -> Result<Option<Anchor>> {
-        let resp = self.inner.remote.pull_sealed(seq - 1, 1, None).await?;
-        Ok(resp.ops.first().filter(|r| r.seq == seq).map(anchor))
-    }
-
-    /// The anchor to keep once the server is known to have `seq`; `None` if there is nothing
-    /// newer than the one in `cur`.
-    async fn next_anchor(
-        &self,
-        cur: &Cursors,
-        seq: i64,
-        seen: Option<Anchor>,
-    ) -> Result<Option<Anchor>> {
-        if self.inner.cfg.encryption.is_none() || cur.anchor.as_ref().is_some_and(|a| a.seq >= seq)
-        {
-            return Ok(None);
-        }
-        let found = match seen.filter(|a| a.seq == seq) {
-            Some(a) => Some(a),
-            None if seq > 0 => self.anchor_at(seq).await?,
-            None => return Ok(None),
-        };
-        // Gone already: the next cycle finds out what happened.
-        found
-            .map(Some)
-            .ok_or_else(|| Error::Protocol("server graph changed mid-sync".into()))
+        cur.pushed = Some(match &resp.chain {
+            Some(chain) => Anchor {
+                seq,
+                digest: chain.clone(),
+            },
+            None => match self.op_at(seq).await? {
+                Some(found) => hlc_anchor(seq, &found.hlc),
+                // Gone already: the next cycle finds out what happened.
+                None => return Err(Error::Protocol("server graph changed mid-sync".into())),
+            },
+        });
+        Ok(())
     }
 
     /// Opens the encrypted graph on the server. Never creates it: a graph that vanished or
     /// changed its key is for the user to look at.
     async fn begin_encrypted(&self, key: &GraphKey) -> Result<(String, bool, Cursors)> {
         let remote = &self.inner.remote;
-        let (graph_id, key_id) = (key.graph_id().to_string(), key.key_id().to_string());
-        let remote_key = format!("{}|{key_id}", remote.key());
-        self.with_graph(move |g| Ok(state::mark_encrypted(g, &graph_id, &key_id)?))
-            .await?;
+        let remote_key = format!("{}|{}", remote.key(), key.key_id());
+        self.check_binding().await?;
         let info = remote.encrypted_info().await?.ok_or_else(|| {
             Error::Encryption(
                 "the encrypted graph is no longer on the server. \"Change passphrase\" creates \
@@ -382,30 +438,22 @@ impl SyncClient {
         self.inner
             .state
             .send_modify(|s| s.read_only = info.read_only);
-        let (server_id, last_seq) = (info.server_id.clone(), info.last_seq);
-        let key = remote_key.clone();
-        let mut cur = self
-            .with_graph(move |g| Ok(state::load_encrypted(g, &key, &server_id, last_seq)?))
+        let (key, server_id) = (key.clone(), info.server_id.clone());
+        let cur = self
+            .with_graph(move |g| {
+                // Again: another process may have moved the graph while the server answered.
+                state::check_bound(g, &key)?;
+                Ok(state::load(g, &remote_key, &server_id)?)
+            })
             .await?;
-        if let Some(known) = &cur.anchor
-            && self.anchor_at(known.seq).await?.as_ref() != Some(known)
-        {
-            warn!(
-                seq = known.seq,
-                "the server lost ops it had: syncing the encrypted graph from the start"
-            );
-            let server_id = info.server_id.clone();
-            cur = self
-                .with_graph(move |g| Ok(state::restart_encrypted(g, &remote_key, &server_id)?))
-                .await?;
-        }
+        let cur = self.verify(cur, &info.server_id).await?;
         Ok((info.server_id, info.read_only, cur))
     }
 
     /// Sends ops, encrypted if the graph is. The only way ops leave this client.
     async fn push_ops(&self, ops: Vec<WireOp>) -> Result<PushResponse> {
         let Some(key) = self.inner.cfg.encryption.clone() else {
-            self.check_unencrypted().await?;
+            self.check_binding().await?;
             return self.inner.remote.push(ops).await;
         };
         let sealed = blocking(move || {
@@ -423,6 +471,7 @@ impl SyncClient {
             applied: 0,
             last_seq: 0,
             rejected: Vec::new(),
+            chain: None,
         };
         let mut sealed = sealed.into_iter().peekable();
         let mut sent = 0;
@@ -435,9 +484,11 @@ impl SyncClient {
                 part.push(op);
             }
             let n = part.len() as u32;
+            self.check_binding().await?;
             let resp = self.inner.remote.push_sealed(part).await?;
             total.applied += resp.applied;
             total.last_seq = resp.last_seq;
+            total.chain = resp.chain;
             total
                 .rejected
                 .extend(resp.rejected.into_iter().map(|r| Rejection {
@@ -467,12 +518,17 @@ impl SyncClient {
                     .collect(),
                 next_cursor: resp.next_cursor,
                 has_more: resp.has_more,
-                last: None,
+                since_chain: resp.since_chain,
+                chain: resp.chain,
             });
         };
         let resp = remote.pull_sealed(since, limit, Some(me)).await?;
         blocking(move || {
-            let last = resp.ops.last().map(anchor);
+            if !resp.is_consistent() {
+                return Err(Error::Protocol(
+                    "the data of the encrypted graph on the server is damaged".into(),
+                ));
+            }
             let mut ops = Vec::with_capacity(resp.ops.len());
             for r in resp.ops {
                 let SealedOp { hlc, data } = r.op;
@@ -502,7 +558,8 @@ impl SyncClient {
                 ops,
                 next_cursor: resp.next_cursor,
                 has_more: resp.has_more,
-                last,
+                since_chain: Some(resp.since_chain),
+                chain: Some(resp.chain),
             })
         })
         .await
@@ -537,7 +594,6 @@ impl SyncClient {
                 return Ok(());
             }
             let mut batch = batch;
-            let mut anchor = None;
             if !batch.is_empty() {
                 // Blobs first, so the server never knows an asset it cannot serve. An asset
                 // whose blob is missing locally can never be uploaded: skip its op (and warn)
@@ -573,7 +629,7 @@ impl SyncClient {
                 if !batch.is_empty() {
                     stats.pushed += batch.len() as u64;
                     let resp = self.push_ops(batch).await?;
-                    anchor = self.next_anchor(cur, resp.last_seq, None).await?;
+                    self.note_push(cur, &resp).await?;
                     if !resp.rejected.is_empty() {
                         self.inner
                             .quarantined
@@ -584,12 +640,10 @@ impl SyncClient {
                     }
                 }
             }
-            // Together: a push that is not known to be in the log is done again.
-            let (saved, a) = (cur.clone(), anchor.clone());
-            self.with_graph(move |g| state::save_pushed(g, &saved, scanned_to, a.as_ref()))
-                .await?;
             cur.pushed_seq = scanned_to;
-            cur.anchor = anchor.or(cur.anchor.take());
+            let saved = cur.clone();
+            self.with_graph(move |g| state::save_pushed(g, &saved))
+                .await?;
             if (scanned as u32) < limit {
                 return Ok(());
             }
@@ -612,14 +666,10 @@ impl SyncClient {
                 Upload::Missing => stats.skipped_assets += 1,
                 Upload::Done => {
                     let resp = self.push_ops(vec![op]).await?;
-                    if let Some(a) = self.next_anchor(cur, resp.last_seq, None).await? {
-                        cur.anchor = Some(a.clone());
-                        let saved = cur.clone();
-                        self.with_graph(move |g| {
-                            state::save_pushed(g, &saved, saved.pushed_seq, Some(&a))
-                        })
+                    self.note_push(cur, &resp).await?;
+                    let saved = cur.clone();
+                    self.with_graph(move |g| state::save_pushed(g, &saved))
                         .await?;
-                    }
                     stats.pushed += 1;
                 }
             }
@@ -641,13 +691,49 @@ impl SyncClient {
         let mut applied_total = 0;
         let mut got_assets = false;
         loop {
+            // Up to the last push first, to check that the log is still the one it went to.
+            let limit = match &cur.pushed {
+                Some(a) => i64::from(limit).min(a.seq - cur.pull_cursor).max(1) as u32,
+                None => limit,
+            };
             let resp = self.pull_ops(cur.pull_cursor, limit, &me).await?;
             if resp.server_id != server_id {
                 return Err(Error::Protocol("server graph changed mid-sync".into()));
             }
+            // If the server went back to a backup in the middle of this cycle, the next one
+            // finds out and starts again.
+            let moved = || Error::Protocol("server graph changed mid-sync".into());
+            if !same_log(&cur.pulled, resp.since_chain.as_deref()) {
+                return Err(moved());
+            }
             let next = resp.next_cursor.max(cur.pull_cursor);
-            let anchor = self.next_anchor(cur, next, resp.last).await?;
-            let (saved, a) = (cur.clone(), anchor.clone());
+            let last = resp.ops.last().map(|r| (r.seq, r.hlc.as_str()));
+            let pulled = if let Some(chain) = resp.chain.filter(|_| next > 0) {
+                Anchor {
+                    seq: next,
+                    digest: chain,
+                }
+            } else if next == cur.pull_cursor {
+                cur.pulled.clone()
+            } else {
+                match last.filter(|(seq, _)| *seq == next) {
+                    Some((_, hlc)) => hlc_anchor(next, hlc),
+                    None => {
+                        let found = self.op_at(next).await?.ok_or_else(moved)?;
+                        hlc_anchor(next, &found.hlc)
+                    }
+                }
+            };
+            if let Some(a) = cur.pushed.take_if(|a| a.seq <= next)
+                && a.seq == next
+                && a.digest.starts_with(HLC) == pulled.digest.starts_with(HLC)
+                && a != pulled
+            {
+                return Err(moved());
+            }
+            cur.pull_cursor = next;
+            cur.pulled = pulled;
+            let saved = cur.clone();
             let me2 = me.clone();
             let (applied, assets, quarantined, forged) = self
                 .with_graph(move |g| {
@@ -686,7 +772,7 @@ impl SyncClient {
                             Err(e) => return Err(e.into()),
                         }
                     }
-                    state::save_pulled(g, &saved, next, a.as_ref())?;
+                    state::save_pulled(g, &saved)?;
                     Ok((applied, assets, quarantined, forged))
                 })
                 .await?;
@@ -700,8 +786,6 @@ impl SyncClient {
                     .state
                     .send_modify(|s| s.remote_changes += applied);
             }
-            cur.pull_cursor = next;
-            cur.anchor = anchor.or(cur.anchor.take());
             applied_total += applied;
             got_assets |= assets;
             if !resp.has_more {
@@ -714,7 +798,7 @@ impl SyncClient {
 
     /// Uploads the blob of a local asset.
     async fn upload_blob(&self, hash: &str) -> Result<Upload> {
-        self.check_unencrypted().await?;
+        self.check_binding().await?;
         let h = hash.to_string();
         let path = self.with_graph(move |g| Ok(g.blobs().path_of(&h))).await?;
         if !path.exists() {
@@ -1044,12 +1128,13 @@ mod tests {
 
         // Nor does it touch the cursors of the encrypted sync.
         moved
-            .with_graph(|g| Ok(state::load_encrypted(g, "new|key", "server", 0)?))
+            .with_graph(|g| Ok(state::load(g, "new|key", "server")?))
             .await
             .unwrap();
         let g = graph.lock().unwrap();
-        assert!(state::save_pushed(&g, &cur, 99, None).is_err());
-        cur = state::load_encrypted(&g, "new|key", "server", 0).unwrap();
+        cur.pushed_seq = 99;
+        assert!(state::save_pushed(&g, &cur).is_err());
+        cur = state::load(&g, "new|key", "server").unwrap();
         assert_eq!(cur.pushed_seq, 0);
     }
 }

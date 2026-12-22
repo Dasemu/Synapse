@@ -51,6 +51,7 @@ impl SealedLog {
                  hlc TEXT NOT NULL,
                  digest BLOB NOT NULL,
                  data BLOB NOT NULL,
+                 chain BLOB NOT NULL,
                  UNIQUE (hlc, digest)
              );",
         )?;
@@ -115,10 +116,11 @@ impl SealedLog {
         max_future_ms: i64,
     ) -> synapse_core::Result<PushResponse> {
         let (mut applied, mut rejected) = (0, Vec::new());
+        let mut prev = self.chain_at(i64::MAX)?;
         let tx = self.conn.transaction()?;
         {
             let mut insert = tx.prepare(
-                "INSERT INTO ops(hlc, digest, data) VALUES (?1, ?2, ?3)
+                "INSERT INTO ops(hlc, digest, data, chain) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(hlc, digest) DO NOTHING",
             )?;
             for (index, op) in ops.iter().enumerate() {
@@ -136,7 +138,11 @@ impl SealedLog {
                 match checked {
                     Ok(data) => {
                         let digest = blake3::hash(&data);
-                        applied += insert.execute(params![op.hlc, digest.as_bytes(), data])? as u32;
+                        let link = chain(&prev, &op.hlc, digest.as_bytes());
+                        if insert.execute(params![op.hlc, digest.as_bytes(), data, link])? > 0 {
+                            applied += 1;
+                            prev = link;
+                        }
                     }
                     Err(reason) => rejected.push(Rejection {
                         index: index as u32,
@@ -150,7 +156,17 @@ impl SealedLog {
             applied,
             last_seq: self.last_seq()?,
             rejected,
+            chain: Some(chain_hex(&prev)),
         })
+    }
+
+    /// The chain at the last op up to `seq`.
+    fn chain_at(&self, seq: i64) -> synapse_core::Result<Chain> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT chain FROM ops WHERE seq <= ?1 ORDER BY seq DESC LIMIT 1")?;
+        let found = st.query_row([seq], |r| r.get(0)).optional()?;
+        Ok(found.unwrap_or(CHAIN_START))
     }
 
     fn since(&self, after: i64, limit: u32) -> synapse_core::Result<Vec<SealedRecord>> {
@@ -167,6 +183,23 @@ impl SealedLog {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// What a client needs of the ops it did not ask for.
+    fn skipped(&self, ops: Vec<SealedRecord>) -> synapse_core::Result<Vec<SkippedOp>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT digest FROM ops WHERE seq = ?1")?;
+        ops.into_iter()
+            .map(|r| {
+                let digest: Chain = st.query_row([r.seq], |row| row.get(0))?;
+                Ok(SkippedOp {
+                    seq: r.seq,
+                    hlc: r.op.hlc,
+                    digest: chain_hex(&digest),
+                })
+            })
+            .collect()
     }
 }
 
@@ -280,14 +313,17 @@ pub async fn pull(
     let server_id = h.server_id.clone();
     let resp = h
         .run_sealed(move |log| {
-            let mut ops = log.since(q.since, limit)?;
+            let ops = log.since(q.since, limit)?;
             let scanned = ops.len() as u32;
             let next_cursor = ops.last().map_or(q.since, |r| r.seq);
-            ops.retain(|r| q.wants(&r.op.hlc));
+            let (ops, skipped) = ops.into_iter().partition(|r| q.wants(&r.op.hlc));
             let last_seq = log.last_seq()?;
             Ok(PullSealed {
                 server_id,
                 ops,
+                skipped: log.skipped(skipped)?,
+                since_chain: chain_hex(&log.chain_at(q.since)?),
+                chain: chain_hex(&log.chain_at(next_cursor)?),
                 next_cursor,
                 last_seq,
                 has_more: scanned == limit && next_cursor < last_seq,

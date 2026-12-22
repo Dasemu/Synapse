@@ -21,8 +21,8 @@ terminated by a reverse proxy (see `docs/server.md`); the client uses rustls (no
 |---|---|---|
 | PUT | `/` | Create the graph if missing (idempotent). Returns `Info {protocol, server_id, last_seq, read_only}`. A read-only token gets an existing graph but never creates one |
 | GET | `/` | Same, 404 if the graph does not exist |
-| POST | `/ops` | Push `{ops:[{hlc, op}]}` (≤ 5000). Returns `{applied, last_seq}` |
-| GET | `/ops?since=&limit=&exclude_actor=` | Pull ops with `seq > since` (limit ≤ 2000). Returns `{server_id, ops:[{seq,hlc,op}], next_cursor, last_seq, has_more}` |
+| POST | `/ops` | Push `{ops:[{hlc, op}]}` (≤ 5000). Returns `{applied, last_seq, rejected, chain}` |
+| GET | `/ops?since=&limit=&exclude_actor=` | Pull ops with `seq > since` (limit ≤ 2000). Returns `{server_id, ops:[{seq,hlc,op}], next_cursor, last_seq, has_more, since_chain, chain}` ("Restored backups") |
 | GET | `/events` | Server-Sent Events: `event: seq`, `data: {"last_seq":N}` on connect and after every change |
 | HEAD | `/blobs/{hash}` | 200 if stored. Else 404 with `Upload-Offset` = bytes of a partial upload. With `Upload-Length` it also checks the storage limits (`413`, `507`). Restarts the age of the blob for the garbage collector |
 | GET | `/blobs/{hash}` | Streams the blob; supports `Range: bytes=N-[M]` (206) |
@@ -39,8 +39,8 @@ case-insensitive), `/pages/{uuid}` (page + aliases + block tree), `/pages/{uuid}
 ## Push / pull and cursors
 The client persists, in table `sync_state` of the local graph database: `pushed_seq` (highest
 local seq already handled), `pull_cursor` (highest server seq already pulled), plus
-`remote_key` (`url|graph_id`) and `server_id`. If either differs from the current remote, both
-cursors reset to 0 (re-pushing is harmless: LWW ignores what the server already has).
+`remote_key` (`url|graph_id`) and `server_id`. If either differs from the current remote, or
+the server went back to a backup ("Restored backups"), the client starts from zero.
 
 A cycle (`SyncClient::sync_once`): 1) `PUT` graph; 2) push batches of local ops after
 `pushed_seq`, uploading the blobs of `PutAsset` ops *first*; 3) pull batches after
@@ -52,7 +52,7 @@ at most one batch.
 `apply_remote` re-logs applied ops locally (so they propagate to further replicas), which would
 make them look like local edits. They are told apart by the HLC **actor**: local ops carry the
 graph's own actor, applied ops keep the originating actor. The client pushes only ops whose
-actor is its own, and the pull sends `exclude_actor=<own actor>` (and the client also skips them
+actor is its own (and, after starting from zero, those logged before: `seed_until`), and the pull sends `exclude_actor=<own actor>` (and the client also skips them
 when applying). The server's op log contains every actor's ops, so any other device receives
 them through its pull.
 
@@ -112,6 +112,30 @@ runtime (`start()` spawns onto the current one). After local edits call `trigger
 - **Uploads** only complete when the server reports the blob stored (`HEAD` 200); `202`/`409`
   responses make the client resume until done.
 
+## Restored backups
+A server that goes back to a backup lost ops that the devices believe it has, and other devices may
+fill the same seqs with different ones. The clients notice, in plaintext and in encrypted graphs:
+- Each answer of `/ops` has a **chain** value: a hash over all the ops of the log up to a seq
+  (`protocol::chain`, from the HLCs and, if encrypted, the digests of the data). Two logs with the
+  same value at a seq are equal up to there.
+- The client keeps the value at its pull cursor and after its last push (`pull_mark` and
+  `push_mark` in `sync_state`) and compares them in every cycle, and in every page it pulls.
+- If one is different, it **starts from zero**: it pulls everything and uploads its whole log, with
+  the ops of other devices it knows and the files the server lacks. The server ignores what it
+  already has and both sides merge with last-writer-wins, so nothing is duplicated, no old version
+  wins and deletions stay. An edit is only lost if no device that has it syncs again.
+- In encrypted graphs the client also works out the chain from the ops it gets, and stops if it does
+  not match: the data on the server is damaged. This is not a proof against a server that lies.
+
+Compatibility: the fields are additions to protocol v2, and the database of plaintext graphs does not
+change (the server keeps the chain in memory).
+- **Clients up to v1.1** ignore them and still do not notice a restored backup.
+- **Servers up to v1.1** do not send them. The client then compares only the HLC of the op at each
+  mark. That misses one case: after the restore, that same op was sent again and got the same seq as
+  before, but behind different ops. Updating the server closes it for later restores.
+- **Cursors from v1.1** may hide a hole from an earlier restore. The first sync after updating a
+  device starts from zero, once: with a big graph it takes longer.
+
 ## Encrypted graphs
 Opt-in, chosen when the graph is created on the server and fixed for good: an encrypted graph
 is another kind of graph, with its own endpoints. The client encrypts everything before sending
@@ -170,8 +194,9 @@ the file should be, so junk does not fill the disk of the devices. It cannot tur
 
 It **can**:
 - withhold ops or files, from everybody or from some devices, or say it stored what it did not;
-- go back to an older state and show it to a new device. Devices that already synced
-  notice (see "Restored backups"); a new one cannot;
+- go back to an older state and show it to a new device, which cannot notice. Devices that already
+  synced notice an honest server that went back (see "Restored backups"), not one that lies about
+  its log;
 - repeat or reorder ops, which changes nothing (last writer wins by the HLC, which is
   authenticated);
 - offer an old keyset, so that an old passphrase works again for whoever knows it;
@@ -190,28 +215,30 @@ anything; it never creates the graph by itself. Without the key in the keystore 
 connect at all.
 
 The local graph itself remembers that it only syncs encrypted (`encrypted_only` in `sync_state`,
-with the ID of the encrypted graph). It is written once the key is safe in the keystore and before
-anything is sent to the new graph. From then on every unencrypted sync is refused, with any graph
+with the ID of the encrypted graph; `encrypted:<graph ID>` has the ID of its key). It is written once
+the key is safe in the keystore and before anything is sent to the new graph. From then on every unencrypted sync is refused, with any graph
 ID and any server, so that new notes do not end up in the old graph because of preferences that
 were lost or overwritten. A second instance of the app may be syncing the old graph in the
 meantime: the client checks the mark in every cycle and before each upload, after reading what it
 is about to send, so nothing written after the move goes out unencrypted. The app also uses the
 mark to repair its preferences when it starts.
 
+The mark only moves to another encrypted graph or key when the user creates or joins it
+(`connect_encrypted` with `setup`), never by syncing. After such a move, for example because the old
+key leaked, an instance that still has the old key stops in the same way, before sending anything,
+and says so; one that starts with old settings is refused.
+
+The keystore also remembers the encrypted graph (`sync.encrypted`), because a copy of the notes from
+before the move has no mark: with that entry the app does not sync unencrypted until the user
+confirms it. This does not help if the keystore is lost too, or on another computer: there, a copy
+from before the move with its old settings and token syncs unencrypted, as it did then.
+
 Only turning encryption off in the settings and confirming it (`connect` with
-`allow_unencrypted`) lifts the mark. The ID of the encrypted graph can never be synced
+`allow_unencrypted`) lifts the mark and removes the keystore entry. The ID of the encrypted graph can never be synced
 unencrypted from that device (`encrypted:<graph ID>`).
 
 In the other direction, the plain endpoints of an encrypted graph answer `409` (older clients
 stop there, before sending any note), and so do the read API and MCP.
-
-### Restored backups
-The client keeps the seq and a digest of the latest op it knows to be on the server (`anchor` in
-`sync_state`), and asks for it again in every cycle. If it is missing or different, the server went
-back to an older state, even if other devices have written since. The client then starts from zero:
-it pulls everything and uploads its whole log, and the server drops what it already has. No edit
-is lost as long as one device that has it syncs again. Plaintext graphs do **not** have this
-check yet (see "Limits").
 
 ### Situations
 | Situation | What happens |
@@ -244,7 +271,7 @@ A token limited to some graphs needs the new ID added.
 | GET | `/encrypted` | Same, `404` if missing, `409` if the graph is plaintext |
 | PUT | `/encrypted/keyset` | `{revision, keyset}`: new passphrase. `409` if the revision is not the current one, `400` for another data key |
 | POST | `/encrypted/ops` | `{ops:[{hlc, data}]}`, `data` in base64. Same limits and answer as `/ops` |
-| GET | `/encrypted/ops` | Like `/ops`, with `{seq, hlc, data}` |
+| GET | `/encrypted/ops` | Like `/ops`, with `{seq, hlc, data}`, and `skipped:[{seq, hlc, digest}]` for the excluded ones |
 
 `/events` and `/blobs/{id}` are shared; a `PUT` of a blob needs `Upload-Digest`. The protocol
 version is still 2: servers without these endpoints answer `404` and the client says so. An op
@@ -271,7 +298,8 @@ unencrypted.
   encrypted" joins with the passphrase or the recovery key. Once set up it offers "Change
   passphrase" and "Recovery key". After moving from a plaintext graph it reminds the user that
   the old one is still on the server.
-- The key of an encrypted graph is in the keystore too, as `sync.key.<graph ID>`.
+- The key of an encrypted graph is in the keystore too, as `sync.key.<graph ID>`, and the ID of the
+  graph in use as `sync.encrypted`.
 - While encryption is switched on in the form but the running connection is still unencrypted
   (for example, because the passphrase was refused), the status says "NOT encrypted".
 - Settings that cannot be written to disk are reported as an error.
@@ -296,6 +324,6 @@ containing it, so new op kinds bump the protocol: v2 added `put_type_def` and
 ## Limits / not in v1
 - No op-log compaction. Blobs that were registered once are kept even if no note uses them.
 - Quotas cover blobs, not the op log.
-- After restoring a server backup, plaintext clients do not send again what the backup lacks, and
-  may miss the first ops written after it (`docs/server.md`, "Restoring a backup").
+- With a server up to v1.1, clients may not notice a restored backup in rare cases ("Restored
+  backups").
 - A client with a wrong clock can win LWW; HLCs are not validated against the server time.

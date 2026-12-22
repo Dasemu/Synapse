@@ -15,6 +15,6 @@ pub use error::{Error, Result};
 pub use remote::{Remote, RemoteConfig};
 pub use setup::{Unlocked, create_encrypted_graph, set_passphrase, unlock_graph};
 pub use state::{
-    Anchor, Cursors, SyncState, SyncStatus, allow_unencrypted, check_never_encrypted,
-    check_unencrypted, encrypted_only,
+    Anchor, Cursors, SyncState, SyncStatus, allow_unencrypted, bind_encrypted,
+    check_never_encrypted, check_unencrypted, encrypted_only,
 };
