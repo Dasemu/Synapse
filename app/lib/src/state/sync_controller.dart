@@ -5,11 +5,21 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show EditableText, FocusManager;
 
 import '../backend/sync_backend.dart';
+import '../widgets/pickers.dart' show errorText;
 import 'app_service.dart';
 import 'app_state.dart';
 
 /// Name of the token in the keystore.
 const syncTokenSecret = 'sync.token';
+
+/// Name of the key of an encrypted graph in the keystore.
+String syncKeySecret(String graphId) => 'sync.key.$graphId';
+
+/// Name of the keystore entry with the id of the encrypted graph that this installation uses.
+const syncEncryptedSecret = 'sync.encrypted';
+
+/// Shortest passphrase accepted for a new encrypted graph (also checked in Rust).
+const minPassphraseLength = 12;
 
 /// Replication with a self-hosted server: state and background work behind the UI.
 ///
@@ -30,10 +40,30 @@ class SyncController extends AppService {
 
   bool get enabled => app.pref('sync.enabled') == true;
   String get url => app.pref('sync.url') as String? ?? '';
-  String get graphId => app.pref('sync.graph') as String? ?? '';
+  String get graphId => _locked ?? app.pref('sync.graph') as String? ?? '';
 
-  /// Unsaved values of the settings form (they survive the view being rebuilt).
+  /// The saved graph is end-to-end encrypted. While this is set nothing is sent unencrypted,
+  /// even if the key is missing.
+  bool get encrypted => _locked != null || app.pref('sync.encrypted') == true;
+
+  /// What [SyncBackend.encryptedGraph] said last. It wins over the preferences, which another
+  /// instance of the app may have overwritten with older ones.
+  String? _locked;
+
+  /// What the keystore says about it. Unlike the graph and the preferences, it does not go back
+  /// when an older copy of the notes is restored.
+  String? _remembered;
+
+  /// Syncing unencrypted needs the user to confirm it.
+  bool get needsConsent => encrypted || _remembered != null;
+
+  /// The unencrypted graph that the encrypted one replaced: it is still on the server.
+  String? get oldPlainGraph => app.pref('sync.plain_graph') as String?;
+
+  /// Unsaved values of the settings form (they survive the view being rebuilt). Passphrases
+  /// are not among them.
   String? draftUrl, draftGraph;
+  bool? draftEncrypted;
   String draftToken = '';
 
   /// Last polled state; null while not connected.
@@ -44,6 +74,9 @@ class SyncController extends AppService {
 
   /// A token is stored in the keystore.
   bool hasToken = false;
+
+  /// The key of the saved encrypted graph is in the keystore.
+  bool hasKey = false;
 
   bool busy = false;
 
@@ -60,48 +93,206 @@ class SyncController extends AppService {
   void start() {
     if (backend == null) return;
     app.queue.revision.addListener(_localWrite);
-    if (enabled) enable(url, graphId, '').ignore();
+    _readLock();
+    if (!enabled) return;
+    (encrypted ? enableEncrypted(url, graphId, '') : enable(url, graphId, ''))
+        .ignore();
   }
 
-  /// Reads the keystore to know whether a token is already saved.
-  Future<void> loadToken() async {
+  /// Reads the keystore to know whether a token and a key are already saved.
+  Future<void> loadSecrets() async {
+    _readLock();
     try {
+      _remembered = await _secret(syncEncryptedSecret);
       hasToken = (await app.secrets.read(syncTokenSecret))?.isNotEmpty ?? false;
+      hasKey = encrypted && await _savedKey(graphId) != null;
     } catch (e) {
       error = _describe(e);
     }
     _notify();
   }
 
-  /// Connects with these settings and saves them. An empty [token] keeps the saved one.
-  Future<bool> enable(String url, String graphId, String token) =>
-      _action(() async {
-        final used = await _token(token);
-        await backend!.connect(url.trim(), graphId.trim(), used);
-        _connected = true;
-        _seenChanges = 0;
-        if (token.isNotEmpty) {
-          try {
-            await app.secrets.write(syncTokenSecret, token);
-          } catch (_) {
-            await _disconnect();
-            rethrow;
-          }
-        }
-        hasToken = true;
-        draftUrl = draftGraph = null;
-        draftToken = '';
-        app
-          ..setPref('sync.url', url.trim())
-          ..setPref('sync.graph', graphId.trim())
-          ..setPref('sync.enabled', true);
-        poll();
-        _startPolling();
-      });
+  void _readLock() {
+    try {
+      _locked = backend?.encryptedGraph();
+    } catch (e) {
+      error = _describe(e);
+    }
+  }
+
+  /// Connects unencrypted with these settings and saves them. An empty [token] keeps the
+  /// saved one. If the notes were synced encrypted on this device ([needsConsent]) it needs
+  /// [allowUnencrypted]: only after the user confirms it.
+  Future<bool> enable(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  }) => _action(() async {
+    url = url.trim();
+    graphId = graphId.trim();
+    final remembered = _remembered = await _secret(syncEncryptedSecret);
+    if (graphId == remembered || encrypted && graphId == this.graphId) {
+      throw const _UserError(
+        'This graph is encrypted. To sync without encryption, use another graph ID.',
+      );
+    }
+    if (remembered != null && !encrypted && !allowUnencrypted) {
+      throw _UserError(
+        'This device syncs its notes encrypted, as the graph "$remembered", but these notes '
+        'and settings are from before that. Nothing was sent. Turn on encryption and join '
+        'that graph, or enable sync here to confirm that you want it without encryption.',
+      );
+    }
+    final used = await _token(token);
+    if (remembered != null && allowUnencrypted) {
+      await app.secrets.delete(syncEncryptedSecret);
+      _remembered = null;
+    }
+    await backend!.connect(
+      url,
+      graphId,
+      used,
+      allowUnencrypted: allowUnencrypted,
+    );
+    await _saveConnection(url, graphId, token, encrypted: false);
+  });
+
+  /// Connects to an encrypted graph and saves the settings. With a [passphrase] it creates
+  /// the graph ([create]) or joins it (a recovery key works too); without one it uses the key
+  /// in the keystore.
+  Future<bool> enableEncrypted(
+    String url,
+    String graphId,
+    String token, {
+    String passphrase = '',
+    bool create = false,
+  }) => _action(() async {
+    url = url.trim();
+    graphId = graphId.trim();
+    final used = await _token(token);
+    final String key;
+    if (passphrase.isEmpty) {
+      final saved = await _savedKey(graphId);
+      if (saved == null) {
+        if (graphId == this.graphId) hasKey = false;
+        throw const _UserError(
+          'The key of this graph is not on this device. Join it with its passphrase.',
+        );
+      }
+      key = saved;
+    } else {
+      key = create
+          ? await backend!.createEncrypted(url, graphId, used, passphrase)
+          : await backend!.unlock(url, graphId, used, passphrase);
+      // Before anything is sent: without the key saved there is no going on.
+      await app.secrets.write(syncKeySecret(graphId), key);
+      await app.secrets.write(syncEncryptedSecret, graphId);
+    }
+    await backend!.connectEncrypted(
+      url,
+      graphId,
+      used,
+      key,
+      setup: passphrase.isNotEmpty,
+    );
+    // Only now: old settings may have been refused.
+    if (await _secret(syncEncryptedSecret) != graphId) {
+      await app.secrets.write(syncEncryptedSecret, graphId);
+    }
+    _remembered = graphId;
+    await _saveConnection(url, graphId, token, encrypted: true);
+  });
+
+  /// Keeps the settings of the connection just started.
+  Future<void> _saveConnection(
+    String url,
+    String graphId,
+    String token, {
+    required bool encrypted,
+  }) async {
+    _connected = true;
+    _seenChanges = 0;
+    if (token.isNotEmpty) {
+      try {
+        await app.secrets.write(syncTokenSecret, token);
+      } catch (_) {
+        await _disconnect();
+        rethrow;
+      }
+    }
+    hasToken = true;
+    hasKey = encrypted;
+    draftUrl = draftGraph = null;
+    draftEncrypted = null;
+    draftToken = '';
+    final before = app.pref('sync.graph') as String? ?? '';
+    if (encrypted &&
+        app.pref('sync.encrypted') != true &&
+        before.isNotEmpty &&
+        before != graphId) {
+      app.setPref('sync.plain_graph', before);
+    }
+    app
+      ..setPref('sync.encrypted', encrypted ? true : null)
+      ..setPref('sync.url', url)
+      ..setPref('sync.graph', graphId);
+    // Each one writes them all.
+    final saved = app.setPref('sync.enabled', true);
+    poll();
+    _startPolling();
+    if (!saved) {
+      throw const _UserError(
+        'Sync is on, but these settings could not be saved: the app will not remember them '
+        'when it is opened again. Check the disk space and the permissions of its folder.',
+      );
+    }
+  }
+
+  /// Changes the passphrase of the saved graph. Works on any device that has the key, also
+  /// when the old passphrase is lost.
+  Future<bool> changePassphrase(String passphrase) => _action(() async {
+    final key = await recoveryKey();
+    await backend!.setPassphrase(
+      url,
+      graphId,
+      await _token(''),
+      key,
+      passphrase,
+    );
+    if (_connected) backend!.trigger();
+  });
+
+  /// The key of the saved graph, for the user to keep in a safe place.
+  Future<String> recoveryKey() async {
+    final key = await _savedKey(graphId);
+    if (key == null) {
+      throw const _UserError('The key of this graph is not on this device.');
+    }
+    return key;
+  }
+
+  /// Removes the key from this device; the passphrase is needed to sync again.
+  Future<bool> forgetKey() => _action(() async {
+    await app.secrets.delete(syncKeySecret(graphId));
+    hasKey = false;
+  });
+
+  /// The user knows that the old graph has to be deleted on the server.
+  void dismissOldPlainGraph() {
+    app.setPref('sync.plain_graph', null);
+    _notify();
+  }
 
   Future<bool> disable() => _action(() async {
-    app.setPref('sync.enabled', null);
+    final saved = app.setPref('sync.enabled', null);
     await _disconnect();
+    if (!saved) {
+      throw const _UserError(
+        'Sync is off, but this could not be saved: it will be on again when the app is '
+        'opened. Check the disk space and the permissions of its folder.',
+      );
+    }
   });
 
   Future<bool> forgetToken() => _action(() async {
@@ -118,7 +309,9 @@ class SyncController extends AppService {
         graphId.trim(),
         await _token(token),
       );
-      message = !probe.graphExists
+      message = probe.encrypted
+          ? 'Connection works. The graph is encrypted: join it with its passphrase.'
+          : !probe.graphExists
           ? 'Connection works. The graph will be created on the server.'
           : probe.readOnly
           ? 'Connection works. This token is read-only.'
@@ -208,11 +401,18 @@ class SyncController extends AppService {
 
   Future<String> _token(String typed) async {
     if (typed.isNotEmpty) return typed;
-    final saved = await app.secrets.read(syncTokenSecret);
-    if (saved == null || saved.isEmpty) {
+    final saved = await _secret(syncTokenSecret);
+    if (saved == null) {
       throw const _UserError('Enter a token.');
     }
     return saved;
+  }
+
+  Future<String?> _savedKey(String graphId) => _secret(syncKeySecret(graphId));
+
+  Future<String?> _secret(String name) async {
+    final value = await app.secrets.read(name);
+    return value == null || value.isEmpty ? null : value;
   }
 
   Future<bool> _action(Future<void> Function() run) async {
@@ -227,6 +427,7 @@ class SyncController extends AppService {
       error = _describe(e);
       ok = false;
     }
+    _readLock();
     busy = false;
     _notify();
     return ok;
@@ -237,7 +438,7 @@ class SyncController extends AppService {
   }
 
   static String _describe(Object e) =>
-      e is PlatformException ? e.message ?? e.code : '$e';
+      e is PlatformException ? e.message ?? e.code : errorText(e);
 
   static bool _textFieldHasFocus() {
     final context = FocusManager.instance.primaryFocus?.context;

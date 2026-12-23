@@ -10,7 +10,7 @@ use synapse_core::{Graph, NewPage, Placement};
 use synapse_server::config::McpConfig;
 use synapse_server::tokens::parse_env;
 use synapse_server::{Collected, Config, RunningServer};
-use synapse_sync::{Error, Remote, RemoteConfig, SyncClient, SyncConfig, SyncStatus};
+use synapse_sync::{Error, GraphKey, Remote, RemoteConfig, SyncClient, SyncConfig, SyncStatus};
 
 const OWNER: &str = "owner-token-0123456789abcdef";
 const WORK_RW: &str = "work-rw-token-0123456789abcdef";
@@ -112,7 +112,14 @@ async fn every_route_enforces_graph_and_access() {
             false,
         ),
         (Method::GET, "/journals/2026-01-01".into(), false),
+        (Method::GET, "/encrypted".into(), false),
+        (Method::PUT, "/encrypted".into(), false),
+        (Method::PUT, "/encrypted/keyset".into(), true),
+        (Method::GET, "/encrypted/ops".into(), false),
+        (Method::POST, "/encrypted/ops".into(), true),
     ];
+    let key = GraphKey::generate("work").unwrap();
+    let keyset = key.wrap("a passphrase for tests").unwrap();
     let http = reqwest::Client::new();
     let send = |method: &Method, graph: &str, path: &str, token: &str| {
         let mut rb = http
@@ -123,6 +130,9 @@ async fn every_route_enforces_graph_and_access() {
             .bearer_auth(token);
         if *method == Method::POST {
             rb = rb.json(&json!({"ops": []}));
+        }
+        if path.starts_with("/encrypted") && *method == Method::PUT {
+            rb = rb.json(&json!({"keyset": keyset, "revision": 1}));
         }
         async { rb.send().await.unwrap().status() }
     };

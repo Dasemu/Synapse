@@ -71,6 +71,28 @@ async fn collect_graph(graphs: &Graphs, id: &str, grace: Duration) -> ApiResult<
 
 fn sweep(h: &GraphHandle, cutoff: SystemTime) -> synapse_core::Result<Collected> {
     let mut done = Collected::default();
+    // The server cannot read the ops of an encrypted graph, so it cannot know which blobs are
+    // in use: none is deleted.
+    if !h.is_encrypted() {
+        sweep_blobs(h, cutoff, &mut done)?;
+    }
+    let uploads = h.lock_uploads();
+    for p in h.partial_uploads()? {
+        if !uploads.in_flight.contains_key(&p.hash)
+            && let Some(size) = remove_if_older(&p.path, cutoff)?
+        {
+            done.partial_uploads += 1;
+            done.bytes += size;
+        }
+    }
+    Ok(done)
+}
+
+fn sweep_blobs(
+    h: &GraphHandle,
+    cutoff: SystemTime,
+    done: &mut Collected,
+) -> synapse_core::Result<()> {
     let mut candidates: HashSet<String> = h
         .stored_blobs()?
         .into_iter()
@@ -88,7 +110,7 @@ fn sweep(h: &GraphHandle, cutoff: SystemTime) -> synapse_core::Result<Collected>
     if !candidates.is_empty() {
         // With the graph locked no op can arrive: look at those logged since the scan, then
         // delete.
-        let g = h.lock();
+        let g = h.lock()?;
         keep_assets(&g, &mut candidates)?;
         keep_mentioned(&g, seen, &mut candidates)?;
         let mut uploads = h.lock_uploads();
@@ -103,16 +125,7 @@ fn sweep(h: &GraphHandle, cutoff: SystemTime) -> synapse_core::Result<Collected>
         }
         uploads.stored = None;
     }
-    let uploads = h.lock_uploads();
-    for p in h.partial_uploads()? {
-        if !uploads.in_flight.contains_key(&p.hash)
-            && let Some(size) = remove_if_older(&p.path, cutoff)?
-        {
-            done.partial_uploads += 1;
-            done.bytes += size;
-        }
-    }
-    Ok(done)
+    Ok(())
 }
 
 /// Deletes the file unless it was renewed after `cutoff`. Returns its size if deleted.
@@ -224,7 +237,7 @@ mod tests {
                 created_at: 0,
             };
             let hlc = encode(1_700_000_000_000, 0, "phone");
-            let g = self.h.lock();
+            let g = self.h.lock().unwrap();
             assert!(g.apply_remote(&hlc, &Op::PutAsset { asset }).unwrap());
         }
         async fn collect(&self) -> Collected {
@@ -241,7 +254,7 @@ mod tests {
         let (in_block, in_history) = (f.old_blob("in a block"), f.old_blob("in an old version"));
         let recent = f.h.blobs.put_reader(&b"recent"[..]).unwrap().0;
         {
-            let g = f.h.lock();
+            let g = f.h.lock().unwrap();
             let p = g.create_page(NewPage::titled("P")).unwrap();
             let add = |text: &str| {
                 g.insert_block(p.id, Placement::LastChildOf(None), text)
@@ -265,7 +278,7 @@ mod tests {
         let f = fixture().await;
         let hash = f.old_blob("x");
         {
-            let g = f.h.lock();
+            let g = f.h.lock().unwrap();
             let p = g.create_page(NewPage::titled("P")).unwrap();
             g.insert_block(
                 p.id,

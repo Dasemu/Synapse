@@ -1,6 +1,10 @@
 //! Wire types shared by `synapse-sync` (client) and `synapse-server`. See `docs/sync.md`.
 
+use crate::encryption::Keyset;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use synapse_core::{Backlink, Block, Op, OpRecord, Page};
 
 /// Bumped on incompatible changes. Sent as `X-Synapse-Protocol` by clients.
@@ -10,6 +14,10 @@ pub const HEADER_PROTOCOL: &str = "x-synapse-protocol";
 pub const HEADER_UPLOAD_OFFSET: &str = "upload-offset";
 /// Total size of the blob being uploaded (request header).
 pub const HEADER_UPLOAD_LENGTH: &str = "upload-length";
+
+/// blake3 of the encrypted file being uploaded to an encrypted graph (request header): blobs
+/// are named by a keyed id there, which the server cannot check.
+pub const HEADER_UPLOAD_DIGEST: &str = "upload-digest";
 
 /// `GET/PUT /v1/graphs/{id}`
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,6 +53,9 @@ pub struct PushResponse {
     /// the batch is processed normally so one bad op cannot wedge a device.
     #[serde(default)]
     pub rejected: Vec<Rejection>,
+    /// [`Chain`] at `last_seq`, in hex. Servers up to v1.1 do not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -64,12 +75,142 @@ pub struct PullResponse {
     pub next_cursor: i64,
     pub last_seq: i64,
     pub has_more: bool,
+    /// [`Chain`] at `since` and at `next_cursor`, in hex. Servers up to v1.1 do not send them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since_chain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
+}
+
+/// Stands for an op and all those before it in a server's log: two logs with the same value at a
+/// seq are the same up to there. A client keeps the one at its cursor to notice that the server
+/// went back to an older state (a restored backup).
+pub type Chain = [u8; 32];
+
+/// The value before the first op.
+pub const CHAIN_START: Chain = [0; 32];
+
+/// The value at the op that follows `prev`. `digest` is the blake3 of the data of an encrypted
+/// op; empty in plaintext graphs, where the HLC alone tells ops apart.
+pub fn chain(prev: &Chain, hlc: &str, digest: &[u8]) -> Chain {
+    let mut h = blake3::Hasher::new();
+    h.update(prev);
+    h.update(&(hlc.len() as u64).to_be_bytes());
+    h.update(hlc.as_bytes());
+    h.update(digest);
+    h.finalize().into()
+}
+
+pub fn chain_hex(chain: &Chain) -> String {
+    blake3::Hash::from(*chain).to_hex().to_string()
 }
 
 /// Payload of each `data:` line of the SSE stream `GET /v1/graphs/{id}/events`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SyncEvent {
     pub last_seq: i64,
+}
+
+// ---- encrypted graphs (`/v1/graphs/{id}/encrypted`) ----
+//
+// Separate routes and types, so neither side can take encrypted data for plaintext or the
+// other way round, and older servers and clients refuse instead of misunderstanding.
+
+/// `GET/PUT /v1/graphs/{id}/encrypted`
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EncryptedInfo {
+    /// Changes when the graph is recreated (see [`Info::server_id`]).
+    pub server_id: String,
+    pub last_seq: i64,
+    #[serde(default)]
+    pub read_only: bool,
+    pub keyset: Keyset,
+    /// Goes up when the passphrase changes.
+    pub keyset_revision: i64,
+}
+
+/// Body of `PUT /v1/graphs/{id}/encrypted`: creates the graph if there is none.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateEncrypted {
+    pub keyset: Keyset,
+}
+
+/// Body of `PUT /v1/graphs/{id}/encrypted/keyset`: replaces the wrapped key (a new
+/// passphrase for the same data key) if it is still at `revision`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReplaceKeyset {
+    pub revision: i64,
+    pub keyset: Keyset,
+}
+
+/// An op the server cannot read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SealedOp {
+    pub hlc: String,
+    /// Base64 of `GraphKey::seal_op`.
+    pub data: String,
+}
+
+/// `POST /v1/graphs/{id}/encrypted/ops`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PushSealed {
+    pub ops: Vec<SealedOp>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SealedRecord {
+    pub seq: i64,
+    #[serde(flatten)]
+    pub op: SealedOp,
+}
+
+/// `GET /v1/graphs/{id}/encrypted/ops`, like [`PullResponse`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PullSealed {
+    pub server_id: String,
+    pub ops: Vec<SealedRecord>,
+    /// The ops left out because of `exclude_actor`, so that the client can check the chain.
+    pub skipped: Vec<SkippedOp>,
+    pub next_cursor: i64,
+    pub last_seq: i64,
+    pub has_more: bool,
+    /// As in [`PullResponse`].
+    pub since_chain: String,
+    pub chain: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedOp {
+    pub seq: i64,
+    pub hlc: String,
+    /// blake3 of its data, in hex.
+    pub digest: String,
+}
+
+impl PullSealed {
+    /// Whether the chain follows from the ops of this answer.
+    pub fn is_consistent(&self) -> bool {
+        let mut links = BTreeMap::new();
+        for r in &self.ops {
+            let Ok(data) = BASE64.decode(&r.op.data) else {
+                return false;
+            };
+            links.insert(r.seq, (&r.op.hlc, blake3::hash(&data)));
+        }
+        for r in &self.skipped {
+            let Ok(digest) = blake3::Hash::from_hex(&r.digest) else {
+                return false;
+            };
+            links.insert(r.seq, (&r.hlc, digest));
+        }
+        let Ok(start) = blake3::Hash::from_hex(&self.since_chain) else {
+            return false;
+        };
+        let end = links.values().fold(start.into(), |prev, (hlc, digest)| {
+            chain(&prev, hlc, digest.as_bytes())
+        });
+        chain_hex(&end) == self.chain
+    }
 }
 
 // ---- read API (thin clients) ----
@@ -117,9 +258,8 @@ pub fn is_valid_hash(h: &str) -> bool {
     h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Structural checks for an op received from a peer, before it touches the graph.
-/// `max_future_ms` bounds how far ahead of `now_ms` its HLC may be (clock-skew guard).
-pub fn validate_op(hlc: &str, op: &Op, now_ms: i64, max_future_ms: i64) -> Result<(), String> {
+/// `max_future_ms` bounds how far ahead of `now_ms` an HLC may be (clock-skew guard).
+pub fn validate_hlc(hlc: &str, now_ms: i64, max_future_ms: i64) -> Result<(), String> {
     let (ms, _) = synapse_core::hlc::decode(hlc).ok_or("malformed hlc")?;
     if hlc_actor(hlc).is_none() {
         return Err("hlc has no actor".into());
@@ -131,6 +271,12 @@ pub fn validate_op(hlc: &str, op: &Op, now_ms: i64, max_future_ms: i64) -> Resul
             max_future_ms / 1000
         ));
     }
+    Ok(())
+}
+
+/// Structural checks for an op received from a peer, before it touches the graph.
+pub fn validate_op(hlc: &str, op: &Op, now_ms: i64, max_future_ms: i64) -> Result<(), String> {
+    validate_hlc(hlc, now_ms, max_future_ms)?;
     if let Op::PutAsset { asset } = op
         && !is_valid_hash(&asset.hash)
     {

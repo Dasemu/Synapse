@@ -27,9 +27,82 @@ class FakeSync implements SyncBackend {
   Object? failure;
 
   @override
-  Future<void> connect(String url, String graphId, String token) async {
+  Future<void> connect(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  }) async {
     if (failure != null) throw failure!;
+    if (allowUnencrypted) locked = null;
+    if (locked != null) throw Exception('only syncs encrypted');
     calls.add('connect $url $graphId $token');
+  }
+
+  /// The encrypted graph the local one is bound to.
+  String? locked;
+
+  @override
+  String? encryptedGraph() => locked;
+
+  /// Encrypted graphs on the fake server: id → passphrase. Their key is `key-<id>`.
+  final graphs = <String, String>{};
+
+  @override
+  Future<void> connectEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String key, {
+    required bool setup,
+  }) async {
+    if (failure != null) throw failure!;
+    if (!setup && locked != null && locked != graphId) {
+      throw Exception('moved to $locked');
+    }
+    locked = graphId;
+    calls.add('connectEncrypted $url $graphId $token $key');
+  }
+
+  @override
+  Future<String> createEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  ) async {
+    if (failure != null) throw failure!;
+    calls.add('createEncrypted $graphId');
+    if (graphs.putIfAbsent(graphId, () => passphrase) != passphrase) {
+      throw Exception('already encrypted with another passphrase');
+    }
+    return 'key-$graphId';
+  }
+
+  @override
+  Future<String> unlock(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  ) async {
+    if (failure != null) throw failure!;
+    calls.add('unlock $graphId');
+    if (graphs[graphId] != passphrase) throw Exception('wrong passphrase');
+    return 'key-$graphId';
+  }
+
+  @override
+  Future<void> setPassphrase(
+    String url,
+    String graphId,
+    String token,
+    String key,
+    String passphrase,
+  ) async {
+    if (failure != null) throw failure!;
+    calls.add('setPassphrase $graphId $key');
+    graphs[graphId] = passphrase;
   }
 
   @override
@@ -38,7 +111,12 @@ class FakeSync implements SyncBackend {
   @override
   Future<SyncProbe> test(String url, String graphId, String token) async {
     if (failure != null) throw failure!;
-    return const SyncProbe(graphExists: false, readOnly: false);
+    final encrypted = graphs.containsKey(graphId);
+    return SyncProbe(
+      graphExists: encrypted,
+      readOnly: false,
+      encrypted: encrypted,
+    );
   }
 
   @override

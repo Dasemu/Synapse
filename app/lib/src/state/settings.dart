@@ -4,7 +4,9 @@ import 'dart:io';
 /// Where user preferences (theme, key bindings) are kept between runs.
 abstract class SettingsStore {
   Map<String, dynamic> load();
-  void save(Map<String, dynamic> data);
+
+  /// Whether it was saved.
+  bool save(Map<String, dynamic> data);
 }
 
 /// Keeps nothing (tests, previews).
@@ -15,7 +17,10 @@ class MemorySettings implements SettingsStore {
   Map<String, dynamic> load() => data;
 
   @override
-  void save(Map<String, dynamic> d) => data = d;
+  bool save(Map<String, dynamic> d) {
+    data = d;
+    return true;
+  }
 }
 
 /// A small JSON file; unreadable or corrupt files just mean defaults.
@@ -34,9 +39,12 @@ class FileSettings implements SettingsStore {
   }
 
   @override
-  void save(Map<String, dynamic> data) {
+  bool save(Map<String, dynamic> data) {
     try {
       File(path).writeAsStringSync(jsonEncode(data));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

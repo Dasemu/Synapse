@@ -43,7 +43,8 @@ Set `SYNAPSE_MCP_TOKEN` (own tokens, comma separated, ≥ 16 chars, never the sy
 named token limited to some graphs or to reading (`mcp-ro`/`mcp-rw`, see `docs/server.md`), and,
 behind a proxy, `SYNAPSE_MCP_ALLOWED_HOSTS=notes.example.com`. Add
 `SYNAPSE_MCP_ALLOW_WRITE=1` for the write tools. See `docs/server.md`. The graph must already
-exist on the server (created by a syncing client).
+exist on the server (created by a syncing client) and not be end-to-end encrypted: the server
+cannot read those and answers `409`. Use the stdio server on a device for them.
 
 Claude Code:
 ```bash

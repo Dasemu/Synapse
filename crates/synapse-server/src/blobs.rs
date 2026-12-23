@@ -16,7 +16,9 @@ use std::collections::HashMap;
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::SystemTime;
-use synapse_sync::protocol::{HEADER_UPLOAD_LENGTH, HEADER_UPLOAD_OFFSET, is_valid_hash};
+use synapse_sync::protocol::{
+    HEADER_UPLOAD_DIGEST, HEADER_UPLOAD_LENGTH, HEADER_UPLOAD_OFFSET, is_valid_hash,
+};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 fn check_hash(h: &str) -> ApiResult<()> {
@@ -309,13 +311,33 @@ impl Drop for UploadGuard {
     }
 }
 
-/// Moves a complete upload into the blob store. `false` (and the upload is dropped) if its
-/// content does not match `hash`.
-fn publish(h: &GraphHandle, part: &FsPath, hash: &str) -> std::io::Result<bool> {
+/// The blake3 the content of an upload must have. In an encrypted graph the blob name is a
+/// keyed id, so the client sends the hash of the encrypted file.
+fn expected_digest(h: &GraphHandle, hash: &str, headers: &HeaderMap) -> ApiResult<String> {
+    let digest = headers
+        .get(HEADER_UPLOAD_DIGEST)
+        .and_then(|v| v.to_str().ok());
+    match (h.is_encrypted(), digest) {
+        (false, None) => Ok(hash.to_string()),
+        (true, Some(d)) if is_valid_hash(d) => Ok(d.to_string()),
+        (true, _) => Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "this graph only takes encrypted files (Upload-Digest header)",
+        )),
+        (false, Some(_)) => Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "the graph on the server is not encrypted",
+        )),
+    }
+}
+
+/// Moves a complete upload into the blob store. `false` (and the upload is dropped) if the
+/// blake3 of its content is not `digest`.
+fn publish(h: &GraphHandle, part: &FsPath, hash: &str, digest: &str) -> std::io::Result<bool> {
     let mut f = std::fs::File::options().read(true).write(true).open(part)?;
     let mut hasher = blake3::Hasher::new();
     let size = std::io::copy(&mut f, &mut hasher)?;
-    if hasher.finalize().to_hex().as_str() != hash {
+    if hasher.finalize().to_hex().as_str() != digest {
         std::fs::remove_file(part)?;
         return Ok(false);
     }
@@ -343,6 +365,7 @@ pub async fn put_blob(
 ) -> ApiResult<Response> {
     check_hash(&hash)?;
     let h = graph_for(&s, &who, &id, Access::Write).await?;
+    let digest = expected_digest(&h, &hash, &headers)?;
     let hash2 = hash.clone();
     if blocking(&h, move |h| Ok(h.renew_blob(&hash2)?))
         .await?
@@ -420,7 +443,7 @@ pub async fn put_blob(
 
     // Complete: verify the content hash before publishing it into the blob store.
     let hash2 = hash.clone();
-    let ok = blocking(&h, move |h| Ok(publish(h, &part, &hash2)?)).await?;
+    let ok = blocking(&h, move |h| Ok(publish(h, &part, &hash2, &digest)?)).await?;
     if !ok {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,

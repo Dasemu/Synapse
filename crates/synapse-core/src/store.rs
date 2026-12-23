@@ -629,7 +629,7 @@ impl Graph {
     /// Blocks of a page in outline (pre-order) order, with their depth.
     pub fn page_tree(&self, page: PageId) -> Result<Vec<(usize, Block)>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {BLOCK_COLS} FROM blocks WHERE page_id=?1 ORDER BY position"
+            "SELECT {BLOCK_COLS} FROM blocks WHERE page_id=?1 ORDER BY position, id"
         ))?;
         let all: Vec<Block> = st
             .query_map([page.to_string()], block_row)?
@@ -1117,7 +1117,8 @@ impl Graph {
 
     /// Applies an op from another replica with last-writer-wins per entity.
     /// Returns whether it changed local state. Applied ops are re-logged locally, and are never
-    /// part of this device's undo history.
+    /// part of this device's undo history. An op that is already in the log changes nothing, also
+    /// if what it did is gone since: a device that starts syncing from zero gets all of them again.
     pub fn apply_remote(&self, hlc: &str, op: &Op) -> Result<bool> {
         self.without_undo(|g| g.apply_remote_tx(hlc, op))
     }
@@ -1125,6 +1126,9 @@ impl Graph {
     fn apply_remote_tx(&self, hlc: &str, op: &Op) -> Result<bool> {
         self.clock.observe(hlc);
         let tx = self.tx()?;
+        if self.in_log(hlc, op)? {
+            return Ok(false);
+        }
         let newer = |table: &str, id: &str| -> Result<bool> {
             let local: Option<String> = self
                 .row(&format!("SELECT hlc FROM {table} WHERE id=?1"), [id], |r| {
@@ -1177,7 +1181,19 @@ impl Graph {
                 }
             }
             Op::UpsertBlock { block } => {
-                newer("blocks", &block.id.to_string())? && {
+                let id = block.id.to_string();
+                // A deleted page takes its blocks, also those that were edited later.
+                let lost = |g: &Self| -> Result<bool> {
+                    let deleted = "SELECT 1 FROM tombstones WHERE id=?1";
+                    let deleted = g.row(deleted, [&id], |_| Ok(())).optional()?;
+                    Ok(deleted.is_some()
+                        && g.superseded(
+                            hlc,
+                            &format!("%{id}%"),
+                            |o| matches!(o, Op::UpsertBlock { block: b } if b.id == block.id),
+                        )?)
+                };
+                newer("blocks", &id)? && !lost(self)? && {
                     self.write_block_row(block, hlc)?;
                     true
                 }
@@ -1204,7 +1220,14 @@ impl Graph {
                         |r| r.get(0),
                     )
                     .optional()?;
-                local.is_none_or(|l| hlc > l.as_str()) && {
+                // Deleting a page or taking its name drops an alias without a trace.
+                let lost = local.is_none()
+                    && self.superseded(
+                        hlc,
+                        "{\"type\":\"set_alias\"%",
+                        |o| matches!(o, Op::SetAlias { alias, .. } if title_key(alias) == key),
+                    )?;
+                !lost && local.is_none_or(|l| hlc > l.as_str()) && {
                     self.write_alias(alias, *page, hlc)?;
                     true
                 }
@@ -1238,6 +1261,35 @@ impl Graph {
         }
         tx.commit()?;
         Ok(applied)
+    }
+
+    fn in_log(&self, hlc: &str, op: &Op) -> Result<bool> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT payload FROM ops WHERE hlc=?1")?;
+        let mut rows = st.query([hlc])?;
+        while let Some(row) = rows.next()? {
+            // The HLC should be enough, but skipping a different op would lose it.
+            if serde_json::from_str::<Op>(&row.get::<_, String>(0)?).is_ok_and(|o| o == *op) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether the log has a newer op, for what is no longer there, that `matches`; `like` finds
+    /// the candidates by their payload.
+    fn superseded(&self, hlc: &str, like: &str, matches: impl Fn(&Op) -> bool) -> Result<bool> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT payload FROM ops WHERE hlc > ?1 AND payload LIKE ?2")?;
+        let mut rows = st.query([hlc, like])?;
+        while let Some(row) = rows.next()? {
+            if serde_json::from_str(&row.get::<_, String>(0)?).is_ok_and(|o| matches(&o)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     // ----------------------------------------------------------- raw writes

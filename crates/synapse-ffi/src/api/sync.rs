@@ -1,6 +1,9 @@
 //! Replication with a self-hosted server: a [`SyncService`] runs a `synapse-sync` client over
 //! the shared graph on its own tokio runtime (see `docs/sync.md`).
 //!
+//! Graphs can be end-to-end encrypted. The passphrase and the key only pass through here: the
+//! app keeps the key in the OS keystore.
+//!
 //! The graph lock is only taken by the client for short database steps. The token is kept in
 //! memory only: never logged, never written to the graph.
 
@@ -9,7 +12,9 @@ use anyhow::{Context, Result, anyhow, bail};
 use flutter_rust_bridge::frb;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use synapse_core::Graph;
-use synapse_sync::{Remote, RemoteConfig, SyncClient, SyncConfig, SyncHandle, SyncStatus};
+use synapse_sync::{
+    GraphKey, Remote, RemoteConfig, SyncClient, SyncConfig, SyncHandle, SyncStatus,
+};
 use tokio::runtime::{Builder, Runtime};
 
 /// What the client is doing.
@@ -55,6 +60,8 @@ pub struct SyncProbe {
     /// The graph is already on the server (otherwise the first sync creates it).
     pub graph_exists: bool,
     pub read_only: bool,
+    /// The graph is end-to-end encrypted: it can only be joined with its passphrase.
+    pub encrypted: bool,
 }
 
 /// One connection. Field order matters: the loop stops before the runtime, and dropping the
@@ -86,9 +93,67 @@ impl SyncService {
     }
 
     /// Starts syncing in the background, replacing any previous connection. Does not wait for
-    /// the server: watch [`SyncService::status`].
-    pub fn connect(&self, url: String, graph_id: String, token: String) -> Result<()> {
+    /// the server: watch [`SyncService::status`]. Unencrypted: refused if the graph only syncs
+    /// encrypted ([`SyncService::encrypted_graph`]), unless `allow_unencrypted` says that the
+    /// user decided to go back, and always refused for a graph id that was encrypted.
+    pub fn connect(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        allow_unencrypted: bool,
+    ) -> Result<()> {
         let cfg = SyncConfig::new(remote_config(&url, &graph_id, token)?);
+        // Checks the rest of the settings before any change.
+        Remote::new(cfg.remote.clone())?;
+        if allow_unencrypted {
+            synapse_sync::check_never_encrypted(&self.graph(), &cfg.remote.graph_id)?;
+            self.disconnect();
+            synapse_sync::allow_unencrypted(&self.graph())?;
+        } else {
+            synapse_sync::check_unencrypted(&self.graph(), &cfg.remote.graph_id)?;
+        }
+        self.start(cfg)
+    }
+
+    /// The id of the encrypted graph this one syncs with, if it must not be synced
+    /// unencrypted. Kept in the graph itself, so it does not depend on the app's settings.
+    #[frb(sync)]
+    pub fn encrypted_graph(&self) -> Result<Option<String>> {
+        Ok(synapse_sync::encrypted_only(&self.graph())?)
+    }
+
+    fn graph(&self) -> MutexGuard<'_, Graph> {
+        self.graph.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Like [`SyncService::connect`], for an encrypted graph. Never sends or accepts anything
+    /// unencrypted, and from now on the graph cannot be synced unencrypted by mistake, whatever
+    /// happens next. `key` comes from [`SyncService::create_encrypted`] or
+    /// [`SyncService::unlock`]. `setup` says that the user has just done one of these: only then
+    /// can a graph that syncs with another encrypted one, or with another key, move to this one.
+    /// Without it, the settings are taken to be out of date, and refused.
+    pub fn connect_encrypted(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        key: String,
+        setup: bool,
+    ) -> Result<()> {
+        let mut cfg = SyncConfig::new(remote_config(&url, &graph_id, token)?);
+        let key = parse_key(&cfg.remote.graph_id, &key)?;
+        if setup {
+            // Checks the rest of the settings before any change.
+            Remote::new(cfg.remote.clone())?;
+            self.disconnect();
+            synapse_sync::bind_encrypted(&self.graph(), &key)?;
+        }
+        cfg.encryption = Some(key);
+        self.start(cfg)
+    }
+
+    fn start(&self, cfg: SyncConfig) -> Result<()> {
         self.disconnect();
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
@@ -115,15 +180,68 @@ impl SyncService {
     /// Checks the server and the token without creating or changing anything.
     pub fn test(&self, url: String, graph_id: String, token: String) -> Result<SyncProbe> {
         let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
-        let runtime = Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .context("starting the sync runtime")?;
-        let info = runtime.block_on(remote.info())?;
-        Ok(SyncProbe {
-            graph_exists: info.is_some(),
-            read_only: info.is_some_and(|i| i.read_only),
+        run(async {
+            let info = match remote.info().await {
+                // The answer for an encrypted graph.
+                Err(synapse_sync::Error::Status { status: 409, .. }) => {
+                    let info = remote.encrypted_info().await?;
+                    return Ok(SyncProbe {
+                        graph_exists: info.is_some(),
+                        read_only: info.is_some_and(|i| i.read_only),
+                        encrypted: true,
+                    });
+                }
+                other => other?,
+            };
+            Ok(SyncProbe {
+                graph_exists: info.is_some(),
+                read_only: info.is_some_and(|i| i.read_only),
+                encrypted: false,
+            })
         })
+    }
+
+    /// Creates an end-to-end encrypted graph on the server and returns its key, which must be
+    /// stored before connecting. If the graph exists and `passphrase` opens it, returns its key.
+    pub fn create_encrypted(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        passphrase: String,
+    ) -> Result<String> {
+        let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
+        let made = run(synapse_sync::create_encrypted_graph(&remote, &passphrase))?;
+        Ok(made.key.to_recovery_key().to_string())
+    }
+
+    /// The key of an existing encrypted graph, opened with its passphrase or recovery key.
+    pub fn unlock(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        passphrase: String,
+    ) -> Result<String> {
+        let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
+        let key = run(synapse_sync::unlock_graph(&remote, &passphrase))?;
+        Ok(key.to_recovery_key().to_string())
+    }
+
+    /// Changes the passphrase of an encrypted graph. The key stays the same, so nothing is
+    /// uploaded again and the other devices go on. Also creates the graph again if the server
+    /// lost it.
+    pub fn set_passphrase(
+        &self,
+        url: String,
+        graph_id: String,
+        token: String,
+        key: String,
+        passphrase: String,
+    ) -> Result<()> {
+        let remote = Remote::new(remote_config(&url, &graph_id, token)?)?;
+        let key = parse_key(&remote.config().graph_id, &key)?;
+        run(synapse_sync::set_passphrase(&remote, &key, &passphrase))
     }
 
     /// Asks for a sync soon (call after local edits). Ignored while backing off from a failure.
@@ -194,6 +312,21 @@ impl SyncService {
     }
 }
 
+/// Runs a short exchange with the server and waits for it.
+fn run<T>(work: impl Future<Output = synapse_sync::Result<T>>) -> Result<T> {
+    let runtime = Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context("starting the sync runtime")?;
+    Ok(runtime.block_on(work)?)
+}
+
+fn parse_key(graph_id: &str, key: &str) -> Result<GraphKey> {
+    GraphKey::from_recovery_key(graph_id, key).ok_or_else(|| {
+        anyhow!("the encryption key saved on this device is damaged: join the graph again")
+    })
+}
+
 fn remote_config(url: &str, graph_id: &str, token: String) -> Result<RemoteConfig> {
     let url = url.trim();
     if !(url.starts_with("https://") || url.starts_with("http://")) {
@@ -222,11 +355,37 @@ mod tests {
             ("https://notes.example.com", "g", ""),
         ] {
             assert!(
-                sync.connect(url.into(), id.into(), token.into()).is_err(),
+                sync.connect(url.into(), id.into(), token.into(), false)
+                    .is_err(),
                 "{url} {id}"
             );
         }
         assert_eq!(sync.status().phase, SyncPhase::Off);
+    }
+
+    #[test]
+    fn only_a_setup_moves_an_encrypted_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = SynapseGraph::open(dir.path().to_string_lossy().into_owned()).unwrap();
+        let sync = SyncService::open(&graph);
+        let key = |id: &str| {
+            GraphKey::generate(id)
+                .unwrap()
+                .to_recovery_key()
+                .to_string()
+        };
+        let (n1, n2) = (key("n1"), key("n2"));
+        let connect = |id: &str, key: &str, setup| {
+            let url = "http://127.0.0.1:1".to_string();
+            sync.connect_encrypted(url, id.into(), "t".into(), key.into(), setup)
+        };
+        connect("n1", &n1, true).unwrap();
+        connect("n2", &n2, true).unwrap();
+        for (id, key) in [("n1", &n1), ("n2", &key("n2"))] {
+            assert!(connect(id, key, false).is_err());
+            assert_eq!(sync.encrypted_graph().unwrap().as_deref(), Some("n2"));
+        }
+        connect("n2", &n2, false).unwrap();
     }
 
     #[test]
@@ -238,7 +397,7 @@ mod tests {
         // Port 1 has no listener.
         let url = "http://127.0.0.1:1".to_string();
         assert!(sync.test(url.clone(), "g".into(), "t".into()).is_err());
-        sync.connect(url, "g".into(), "t".into()).unwrap();
+        sync.connect(url, "g".into(), "t".into(), false).unwrap();
         assert!(sync.sync_now().is_err());
         // The background loop may be running its own attempt.
         let start = std::time::Instant::now();

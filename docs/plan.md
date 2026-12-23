@@ -53,7 +53,8 @@ knowledge resurfaces on its own.
     journals), local neighborhood, heat map of activity.
 15. Extras: queries (Datalog-lite filters), templates, flashcards (SRS), quick capture
     (Android share target, global hotkey on desktop), web clipper via share, encryption at
-    rest for the server, PDF/image annotation as blocks.
+    rest for the server (done as optional end-to-end encrypted graphs, `docs/sync.md`),
+    PDF/image annotation as blocks (later).
 
 ## Status
 The foundation, one crate per piece and their integration into the app are done, and so are the
@@ -67,7 +68,7 @@ modules and extras except for what is listed as pending.
 | AI: ask your graph, summaries, tasks, rewrite, links and tags, weekly consolidation | done | [ai.md](ai.md) |
 | Snapshots, page history, restore, push to a Git remote | done | [history.md](history.md) |
 | CalDAV: several accounts, own certificates, tasks and events both ways | done | [caldav.md](caldav.md) |
-| Sync client and server, named tokens, quotas, blob garbage collection | done | [sync.md](sync.md), [server.md](server.md) |
+| Sync client and server, end-to-end encrypted graphs, named tokens, quotas, blob garbage collection | done | [sync.md](sync.md), [server.md](server.md) |
 | Graph views: network, synapses, clusters, tree, timeline, local graph | done | [app.md](app.md) |
 | WASM modules (views, macros, commands) | done | [modules.md](modules.md) |
 | `{{query}}` blocks | done | [queries.md](queries.md) |
@@ -79,8 +80,8 @@ modules and extras except for what is listed as pending.
 
 ### Pending
 - **PDF annotation**: needs a PDF renderer, a dependency still to be agreed.
-- **Encryption at rest for the server**: not built in; the documented answer is a LUKS volume
-  ([server.md](server.md)).
+- **Encryption at rest for plaintext server graphs**: not built in; use an end-to-end encrypted
+  graph ([sync.md](sync.md)) or a LUKS volume ([server.md](server.md)).
 - Rejected suggestions do not lower the edge weight yet.
 - Activity heat map; importers as modules.
 - Op-log compaction ([sync.md](sync.md)). Each feature's doc lists its other known limits.

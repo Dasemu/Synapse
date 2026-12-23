@@ -5,8 +5,55 @@ export '../rust/api/sync.dart' show SyncPhase, SyncProbe, SyncSnapshot;
 
 /// Replication with a self-hosted server (`synapse-sync`). Null in [GraphServices] when unavailable.
 abstract class SyncBackend {
-  /// Starts syncing in the background, replacing any previous connection.
-  Future<void> connect(String url, String graphId, String token);
+  /// Starts syncing in the background, replacing any previous connection. Refused if this graph
+  /// only syncs encrypted ([encryptedGraph]), unless [allowUnencrypted]: the user decided so.
+  Future<void> connect(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  });
+
+  /// The id of the encrypted graph this one syncs with, or null. Kept in the graph itself: it
+  /// holds even if the preferences were lost or are out of date.
+  String? encryptedGraph();
+
+  /// Like [connect], for an end-to-end encrypted graph: nothing leaves this device
+  /// unencrypted, whatever the server says. Refused if this graph syncs with another encrypted
+  /// one, or with another key, unless [setup]: the user has just created or joined this one.
+  Future<void> connectEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String key, {
+    required bool setup,
+  });
+
+  /// Creates an encrypted graph and returns its key. If another device did it first with the
+  /// same passphrase, returns that key.
+  Future<String> createEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  );
+
+  /// The key of an existing encrypted graph, from its passphrase or recovery key.
+  Future<String> unlock(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  );
+
+  /// Changes the passphrase; the key stays the same.
+  Future<void> setPassphrase(
+    String url,
+    String graphId,
+    String token,
+    String key,
+    String passphrase,
+  );
 
   Future<void> disconnect();
 
@@ -27,8 +74,71 @@ class FfiSyncBackend implements SyncBackend {
   final SyncService _service;
 
   @override
-  Future<void> connect(String url, String graphId, String token) =>
-      _service.connect(url: url, graphId: graphId, token: token);
+  Future<void> connect(
+    String url,
+    String graphId,
+    String token, {
+    bool allowUnencrypted = false,
+  }) => _service.connect(
+    url: url,
+    graphId: graphId,
+    token: token,
+    allowUnencrypted: allowUnencrypted,
+  );
+  @override
+  String? encryptedGraph() => _service.encryptedGraph();
+  @override
+  Future<void> connectEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String key, {
+    required bool setup,
+  }) => _service.connectEncrypted(
+    url: url,
+    graphId: graphId,
+    token: token,
+    key: key,
+    setup: setup,
+  );
+  @override
+  Future<String> createEncrypted(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  ) => _service.createEncrypted(
+    url: url,
+    graphId: graphId,
+    token: token,
+    passphrase: passphrase,
+  );
+  @override
+  Future<String> unlock(
+    String url,
+    String graphId,
+    String token,
+    String passphrase,
+  ) => _service.unlock(
+    url: url,
+    graphId: graphId,
+    token: token,
+    passphrase: passphrase,
+  );
+  @override
+  Future<void> setPassphrase(
+    String url,
+    String graphId,
+    String token,
+    String key,
+    String passphrase,
+  ) => _service.setPassphrase(
+    url: url,
+    graphId: graphId,
+    token: token,
+    key: key,
+    passphrase: passphrase,
+  );
   @override
   Future<void> disconnect() => _service.disconnect();
   @override

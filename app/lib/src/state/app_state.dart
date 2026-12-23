@@ -306,11 +306,13 @@ class AppState extends ChangeNotifier {
   /// JSON-encodable preference of a feature, e.g. `history.enabled`. Never for secrets.
   Object? pref(String key) => _prefs[key];
 
-  /// Saves a preference (null removes it).
-  void setPref(String key, Object? value) {
+  /// Saves a preference (null removes it). `false` if it could not be written: it is lost when
+  /// the app closes.
+  bool setPref(String key, Object? value) {
     value == null ? _prefs.remove(key) : _prefs[key] = value;
-    _saveSettings();
+    final saved = _saveSettings();
     notifyListeners();
+    return saved;
   }
 
   late final history = HistoryController(this);
@@ -347,8 +349,8 @@ class AppState extends ChangeNotifier {
   /// The user's own themes, in creation order.
   final List<AppTheme> customThemes = [];
 
-  void _saveSettings() {
-    _settings.save({
+  bool _saveSettings() {
+    return _settings.save({
       'theme': themeId,
       'prefs': _prefs,
       'customThemes': [for (final t in customThemes) t.toJson()],

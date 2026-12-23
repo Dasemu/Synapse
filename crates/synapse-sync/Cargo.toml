@@ -7,6 +7,7 @@ description = "Synapse sync protocol types and client (op-log push/pull, blobs, 
 
 [dependencies]
 synapse-core.workspace = true
+synapse-crypto.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -20,9 +21,13 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 # Stream large blobs from/to disk (ReaderStream) without buffering them.
 tokio-util = { version = "0.7", features = ["io"] }
 futures-util = "0.3"
-# Verify downloaded blobs (same hash as the core blob store).
+# Verify downloaded blobs (same hash as the core blob store); subkeys of encrypted graphs.
 blake3 = "1"
+# Encrypted ops and wrapped keys inside JSON.
+base64 = "0.22"
 tracing = "0.1"
+# Passphrases: the same key however the keyboard composes accents (already used by gix).
+unicode-normalization = { version = "0.1", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"
