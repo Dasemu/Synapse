@@ -240,3 +240,25 @@ fn replaying_everything_changes_nothing() {
         }
     }
 }
+
+/// Two devices write at the same place while apart: the blocks get the same position.
+#[test]
+fn blocks_written_at_the_same_place_have_one_order() {
+    let (server, mut a, mut b) = (Replica::new().g, Replica::new(), Replica::new());
+    let page = a.page("Recipes");
+    a.block(page, "soup");
+    a.sync(&server);
+    b.sync(&server);
+    a.block(page, "from A");
+    b.block(page, "from B");
+    for d in [&mut a, &mut b] {
+        d.sync(&server);
+    }
+    a.sync(&server);
+    let texts = |g: &Graph| -> Vec<String> {
+        let tree = g.page_tree(page).unwrap();
+        tree.into_iter().map(|(_, b)| b.content).collect()
+    };
+    assert_eq!(texts(&a.g), texts(&b.g));
+    assert_eq!(texts(&a.g), texts(&server));
+}

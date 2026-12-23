@@ -629,7 +629,7 @@ impl Graph {
     /// Blocks of a page in outline (pre-order) order, with their depth.
     pub fn page_tree(&self, page: PageId) -> Result<Vec<(usize, Block)>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {BLOCK_COLS} FROM blocks WHERE page_id=?1 ORDER BY position"
+            "SELECT {BLOCK_COLS} FROM blocks WHERE page_id=?1 ORDER BY position, id"
         ))?;
         let all: Vec<Block> = st
             .query_map([page.to_string()], block_row)?
