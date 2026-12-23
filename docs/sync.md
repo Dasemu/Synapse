@@ -123,7 +123,8 @@ fill the same seqs with different ones. The clients notice, in plaintext and in 
 - If one is different, it **starts from zero**: it pulls everything and uploads its whole log, with
   the ops of other devices it knows and the files the server lacks. The server ignores what it
   already has and both sides merge with last-writer-wins, so nothing is duplicated, no old version
-  wins and deletions stay. An edit is only lost if no device that has it syncs again.
+  wins and deletions stay (`apply_remote` ignores what its log already has or has superseded). An
+  edit is only lost if no device that has it syncs again.
 - In encrypted graphs the client also works out the chain from the ops it gets, and stops if it does
   not match: the data on the server is damaged. This is not a proof against a server that lies.
 
@@ -133,6 +134,8 @@ change (the server keeps the chain in memory).
 - **Servers up to v1.1** do not send them. The client then compares only the HLC of the op at each
   mark. That misses one case: after the restore, that same op was sent again and got the same seq as
   before, but behind different ops. Updating the server closes it for later restores.
+  They can also bring back an alias or a block of a deleted page when a device sends its whole log.
+  Devices that knew of the deletion ignore it; new ones see it. Update the server before the devices.
 - **Cursors from v1.1** may hide a hole from an earlier restore. The first sync after updating a
   device starts from zero, once: with a big graph it takes longer.
 

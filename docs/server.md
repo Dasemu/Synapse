@@ -40,7 +40,8 @@ let it sync. Each one notices that the server went back, also if others have wri
 uploads what the backup lacks (`docs/sync.md`, "Restored backups"). What only existed on a device that
 never syncs again is lost.
 
-Devices with Synapse 1.1 or older do not notice: update them, before or after the restore. The first
+Devices with Synapse 1.1 or older do not notice: update the server first, then them, before or after
+the restore. The first
 sync after the update uploads everything the server lacks.
 
 ## Deleting a graph
