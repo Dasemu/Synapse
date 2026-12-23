@@ -1,8 +1,8 @@
 //! Tool implementations: plain functions over a [`Graph`] returning compact Markdown.
 //!
 //! They only use the public `synapse_core` API (plus read-only queries on the core `pages`,
-//! `blocks` and `aliases` tables for full-text scans). Journals are read-only: every write
-//! refuses journal pages.
+//! `blocks` and `aliases` tables for full-text scans). Journal blocks are writable; journals
+//! take no type, tags or hub.
 
 use crate::params::*;
 use crate::text::{contains_word, count, fold, one_line, query_terms, snippet, truncate};
@@ -222,20 +222,37 @@ fn resolve_hub(g: &Graph, s: &str) -> Result<Page, ToolError> {
     Ok(p)
 }
 
-/// A page the write tools may change: never a journal (journals are read-only over MCP).
-fn writable_page(g: &Graph, s: &str) -> Result<Page, ToolError> {
+/// A page whose type, tags or hub may change: never a journal.
+fn curated_page(g: &Graph, s: &str) -> Result<Page, ToolError> {
     let p = resolve_page(g, s)?;
+    if p.is_journal() {
+        return Err(err(format!(
+            "journal {} has no type, tags or hub; only its blocks can be edited",
+            p.title
+        )));
+    }
     ensure_writable(&p)?;
     Ok(p)
 }
 
+/// The page to append to. A journal is opened as in the app: created if missing, and today's
+/// starts from the journal template.
+fn append_target(g: &Graph, s: &str) -> Result<Page, ToolError> {
+    let page = match resolve_page(g, s) {
+        Ok(p) => match p.journal_date {
+            Some(d) => g.open_journal(d)?,
+            None => p,
+        },
+        Err(e) => match parse_date(g, s) {
+            Ok(d) => g.open_journal(d)?,
+            Err(_) => return Err(e),
+        },
+    };
+    ensure_writable(&page)?;
+    Ok(page)
+}
+
 fn ensure_writable(p: &Page) -> Result<(), ToolError> {
-    if p.is_journal() {
-        return Err(err(format!(
-            "journal {} is read-only here; write to a page instead",
-            p.title
-        )));
-    }
     if p.is_template() {
         return Err(err("hub templates cannot be edited here"));
     }
@@ -1147,11 +1164,13 @@ fn clean_list(v: &Option<Vec<String>>) -> Vec<String> {
 pub fn create_page(g: &Graph, p: &CreatePageParams) -> ToolResult {
     let title = p.title.trim();
     if NaiveDate::parse_from_str(title, "%Y-%m-%d").is_ok() {
-        return Err(err("journals are read-only here; pick a non-date title"));
+        return Err(err(
+            "dates are journals: use append_blocks to write in one, or pick another title",
+        ));
     }
     let origin = match opt_date(g, &p.source_journal)? {
         Some(d) => {
-            // Must exist: the page is born there and journals are never created here.
+            // Must exist: the page is born there.
             if g.get_page(synapse_core::store::journal_id(d))?.is_none() {
                 return Err(err(format!("no journal for {}", journal_title(d))));
             }
@@ -1201,9 +1220,9 @@ pub fn create_page(g: &Graph, p: &CreatePageParams) -> ToolResult {
     Ok(out)
 }
 
-/// `append_blocks` (pages only).
+/// `append_blocks` (pages and journals).
 pub fn append_blocks(g: &Graph, p: &AppendBlocksParams) -> ToolResult {
-    let page = writable_page(g, &p.page)?;
+    let page = append_target(g, &p.page)?;
     if page.is_hub() {
         return Err(err("hubs have no blocks; append to a member page"));
     }
@@ -1247,7 +1266,7 @@ fn block_page(g: &Graph, b: &Block) -> Result<Page, ToolError> {
     Ok(page)
 }
 
-/// `update_block` (pages only).
+/// `update_block`.
 pub fn update_block(g: &Graph, p: &UpdateBlockParams) -> ToolResult {
     let b = get_block(g, &p.block)?;
     let page = block_page(g, &b)?;
@@ -1260,7 +1279,7 @@ pub fn update_block(g: &Graph, p: &UpdateBlockParams) -> ToolResult {
     ))
 }
 
-/// `delete_block` (pages only; deletes the subtree).
+/// `delete_block` (deletes the subtree).
 pub fn delete_block(g: &Graph, p: &DeleteBlockParams) -> ToolResult {
     let b = get_block(g, &p.block)?;
     let page = block_page(g, &b)?;
@@ -1282,7 +1301,7 @@ pub fn delete_block(g: &Graph, p: &DeleteBlockParams) -> ToolResult {
 
 /// `set_page_type`.
 pub fn set_page_type(g: &Graph, p: &SetPageTypeParams) -> ToolResult {
-    let page = writable_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     let ty = p.page_type.as_deref().filter(|t| !t.trim().is_empty());
     let page = g.set_page_type(page.id, ty)?;
     Ok(match page.page_type() {
@@ -1293,7 +1312,7 @@ pub fn set_page_type(g: &Graph, p: &SetPageTypeParams) -> ToolResult {
 
 /// `set_page_tags`: replace, add and/or remove explicit tags.
 pub fn set_page_tags(g: &Graph, p: &SetPageTagsParams) -> ToolResult {
-    let page = writable_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     let mut tags = match &p.tags {
         Some(_) => clean_list(&p.tags),
         None => page.tags.clone(),
@@ -1311,7 +1330,7 @@ pub fn set_page_tags(g: &Graph, p: &SetPageTagsParams) -> ToolResult {
 
 /// `set_page_hub`: move a page into a hub, or out of its hub.
 pub fn set_page_hub(g: &Graph, p: &SetPageHubParams) -> ToolResult {
-    let page = writable_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     match p.hub.as_deref().filter(|h| !h.trim().is_empty()) {
         Some(h) => {
             let hub = resolve_hub(g, h)?;

@@ -12,8 +12,10 @@ The journal is the input; pages are the output. The assistant reads recent journ
 (`get_journal`, `journal_links`, `timeline`), then creates pages for things mentioned there
 (`create_page`, with `source_journal` to record the day they come from), types, tags and files
 them in hubs reusing the existing vocabulary (`list_types`, `list_tags`, `hubs`), and fills
-untyped/untagged pages (`list_pages` with `untyped` / `untagged`). **Journals are read-only
-through MCP**: every write tool refuses journal pages and blocks.
+untyped/untagged pages (`list_pages` with `untyped` / `untagged`). With
+write access it can also write in journals: `append_blocks` with `page` set to `today` or a
+date. The server's instructions tell it to edit or delete existing journal blocks only when
+asked, but nothing enforces that; journals have no type, tags or hub.
 
 ## Setup
 ### stdio (local graph)
@@ -75,7 +77,7 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | Tool | What |
 |---|---|
 | `create_page` | Title, `type`, `tags`, `hub`, Markdown outline `content`, `source_journal` (existing day; the page is "born" there) |
-| `append_blocks` | Markdown outline at the end of a page or under a `parent` block |
+| `append_blocks` | Markdown outline at the end of a page or journal, or under a `parent` block. A missing journal is created; today's starts from the journal template |
 | `update_block` / `delete_block` | Replace a block's text / delete it with its children |
 | `set_page_type` | Set or clear (null) the single type |
 | `set_page_tags` | `tags` replaces; `add` / `remove` edit |
@@ -108,7 +110,7 @@ Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline with
   Side effects inherited from the core: a page born today, or edited today, ensures today's
   journal page exists (empty if new; on the server "today" is the server's local date), and
   links in written content create their target pages, `[[YYYY-MM-DD]]` included (an empty
-  journal), as in the app. Existing journal content is never modified. `rename_page` is not exposed: it rewrites the
+  journal), as in the app. `rename_page` is not exposed: it rewrites the
   links in every referencing block, journals included.
 
 ## Security
