@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../backend/editing_backend.dart';
 import '../backend/graph_backend.dart';
+import 'held_key.dart';
 import 'outline_ops.dart';
 import 'write_queue.dart';
 
@@ -42,6 +43,10 @@ class OutlineController extends ChangeNotifier {
 
   /// Caret requested for the focused block; consumed by the row once applied.
   int? pendingCaret;
+
+  /// Keys pressed while the editor could not take them yet, oldest first. They live here because
+  /// Enter and other keys hand editing over to another row, which goes on with the rest.
+  final heldKeys = <HeldKey>[];
 
   final _timers = <OutlineNode, Timer>{};
   Timer? _reconcile;
@@ -107,6 +112,7 @@ class OutlineController extends ChangeNotifier {
     if (focusedId == id) {
       focusedId = null;
       pendingCaret = null;
+      heldKeys.clear();
       notifyListeners();
     }
   }

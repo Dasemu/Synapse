@@ -306,6 +306,16 @@ class BracketPairer {
 
   void keyDeclined(String character) => _inFlight.add(character);
 
+  /// Whether the platform still has keys to insert.
+  bool get behind => _inFlight.isNotEmpty;
+
+  /// The keys still in flight will not produce text (input methods may swallow them). Returns
+  /// the value to use instead of `now`, if any.
+  TextEditingValue? giveUp(TextEditingValue now) {
+    _inFlight.clear();
+    return _typeOver(now);
+  }
+
   /// The text was replaced by the app: tracks the closing brackets it left after the caret.
   void replaced(TextEditingValue v, {bool paired = false}) {
     final sel = v.selection;
@@ -325,7 +335,14 @@ class BracketPairer {
     // Not for deletions, which the framework handles itself.
     if (now.text.length > old.text.length || !old.text.startsWith(before)) {
       // Keys before the matching one never produced text (dead keys, input methods).
-      _inFlight.removeRange(0, _inFlight.indexWhere(before.endsWith) + 1);
+      final match = _inFlight.indexWhere(before.endsWith);
+      if (match >= 0) {
+        _inFlight.removeRange(0, match + 1);
+      } else if (_inFlight.isNotEmpty &&
+          (now.composing.isValid || now.text.length <= old.text.length + 1)) {
+        // The key came back as something else: an accented letter or a composition.
+        _inFlight.removeAt(0);
+      }
     }
 
     if (!now.text.endsWith(_tail)) replaced(now);
@@ -339,18 +356,25 @@ class BracketPairer {
     }
     if (_inFlight.isNotEmpty) return null;
 
-    if (_typed > 0 && caret >= 0 && caret <= at) {
-      final typed = _typed;
-      _close = _close.substring(typed);
-      _tail = _tail.substring(typed);
-      _typed = 0;
-      return now.copyWith(
-        text: now.text.replaceRange(at, at + typed, ''),
-        composing: TextRange.empty,
-      );
-    }
+    final over = _typeOver(now);
+    if (over != null) return over;
     final paired = autoPair(old, now);
     if (paired != null) replaced(paired, paired: true);
     return paired;
+  }
+
+  /// Removes the closing brackets that the user has typed again.
+  TextEditingValue? _typeOver(TextEditingValue now) {
+    final caret = now.selection.isCollapsed ? now.selection.baseOffset : -1;
+    final at = now.text.length - _tail.length;
+    if (_typed == 0 || caret < 0 || caret > at) return null;
+    final typed = _typed;
+    _close = _close.substring(typed);
+    _tail = _tail.substring(typed);
+    _typed = 0;
+    return now.copyWith(
+      text: now.text.replaceRange(at, at + typed, ''),
+      composing: TextRange.empty,
+    );
   }
 }

@@ -65,6 +65,10 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
   among siblings, Ctrl+↑/↓ collapse/expand, Ctrl+Enter cycles TODO/DONE, Esc leaves editing.
 - `[[`, `((` auto-pair (skipped when typing outruns the app); typing `]]` or `))` goes over the
   closing brackets it added. `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
+- Fast typing: the platform inserts a key only after the app has declined it, and a new block gets
+  the text input a frame after Enter. Keys that edit or move (Enter, Tab, Backspace, arrows,
+  shortcuts) therefore wait until the text typed before them has arrived, and whatever follows is
+  held in `OutlineController.heldKeys` and replayed in the block that ends up focused.
 - `/` at the start of a word opens the command menu: `/link` (page link, then the page picker),
   `/ref`, `/url`, `/image`, `/bold`, `/italic`, `/strike`, `/highlight`, `/code`, `/codeblock`,
   `/h1`–`/h3`, `/todo`, `/quote`, `/query`, `/card`, `/cloze`, `/divider`, `/today`, `/tag`,
