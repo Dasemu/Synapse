@@ -110,6 +110,9 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - Open tabs (route type and page id/title, graph mode) and the active index are saved under
   `tabs` in the settings JSON and restored on start; history is not persisted. Deleting a page
   (`AppState.pagesDeleted`) sends tabs showing it back (or to Journals) and drops it from recents.
+- Deleting a page turns its links and tags elsewhere (also by alias) into plain text, so that
+  editing those blocks does not create it again (`Graph::delete_page`). Code and `#card` are
+  left alone. Undo restores both.
 
 ## Settings, themes and key bindings
 - Top-bar gear icon, next to the theme toggle (Ctrl+,): theme cards and the shortcut list. Click a shortcut, press the new

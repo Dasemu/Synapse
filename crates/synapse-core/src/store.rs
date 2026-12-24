@@ -10,7 +10,7 @@ use crate::{Error, Result, schema, synapse};
 use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
@@ -20,6 +20,23 @@ const JOURNAL_NS: Uuid = Uuid::from_u128(0x5f1e_7a2c_93b4_4d61_a0c8_6e2f_1b3d_9c
 
 pub fn journal_id(date: NaiveDate) -> PageId {
     Uuid::new_v5(&JOURNAL_NS, journal_title(date).as_bytes())
+}
+
+/// [`parse::unlink_refs`] over every string in a property value. Returns whether it changed.
+fn unlink_value(v: &mut serde_json::Value, keys: &HashSet<String>) -> bool {
+    match v {
+        serde_json::Value::String(s) => {
+            let text = parse::unlink_refs(s, keys);
+            let changed = text != *s;
+            *s = text;
+            changed
+        }
+        serde_json::Value::Array(a) => a.iter_mut().fold(false, |c, v| unlink_value(v, keys) | c),
+        serde_json::Value::Object(o) => {
+            o.values_mut().fold(false, |c, v| unlink_value(v, keys) | c)
+        }
+        _ => false,
+    }
 }
 
 const PAGE_COLS: &str = "id, title, journal_date, origin_journal, properties, created_at, updated_at, kind, description, hubs, tags, types";
@@ -420,8 +437,19 @@ impl Graph {
         Ok(page)
     }
 
-    /// Deletes a page and all its blocks; when it is a hub, its members leave it.
+    /// Deletes a page and all its blocks; when it is a hub, its members leave it. The links
+    /// and tags naming it elsewhere become plain text, so that nothing creates it again.
     pub fn delete_page(&self, id: PageId) -> Result<()> {
+        self.delete_page_with(id, true)
+    }
+
+    /// [`Graph::delete_page`] leaving the references to the page as they are, for callers
+    /// that rewrite content themselves (importer, history restore).
+    pub fn delete_page_keeping_links(&self, id: PageId) -> Result<()> {
+        self.delete_page_with(id, false)
+    }
+
+    fn delete_page_with(&self, id: PageId, unlink: bool) -> Result<()> {
         let tx = self.tx()?;
         if let Some(p) = self.get_page(id)? {
             if p.is_template() {
@@ -429,14 +457,88 @@ impl Graph {
                     "a template cannot be deleted on its own; it goes with its hub".into(),
                 ));
             }
+            let mut doomed = vec![id];
             if p.is_hub() {
-                for t in self.hub_template_ids(id)? {
-                    self.delete_page_rows(t)?;
-                }
+                doomed.extend(self.hub_template_ids(id)?);
+            }
+            if unlink {
+                self.unlink_page(&p, &doomed)?;
+            }
+            for t in &doomed[1..] {
+                self.delete_page_rows(*t)?;
             }
         }
         self.delete_page_rows(id)?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Rewrites as plain text the references to `page` (by title or alias) in everything
+    /// outside the `doomed` pages: blocks, block and page properties and hub descriptions.
+    fn unlink_page(&self, page: &Page, doomed: &[PageId]) -> Result<()> {
+        let mut keys = HashSet::from([title_key(&page.title)]);
+        for alias in self.aliases_of(page.id)? {
+            // An alias that is also another page's title keeps pointing there.
+            if self.page_by_title(&alias)?.is_none_or(|p| p.id == page.id) {
+                keys.insert(title_key(&alias));
+            }
+        }
+
+        let mut blocks = BTreeSet::new();
+        {
+            let mut st = self
+                .conn
+                .prepare("SELECT block_id FROM refs WHERE target_key=?1")?;
+            for key in &keys {
+                for block in st.query_map([key], |r| r.get::<_, String>(0))? {
+                    blocks.insert(block?);
+                }
+            }
+        }
+        for bid in blocks {
+            let Some(mut b) = self.get_block(parse_id(&bid)?)? else {
+                continue;
+            };
+            if doomed.contains(&b.page_id) {
+                continue;
+            }
+            let text = parse::unlink_refs(&b.content, &keys);
+            let mut changed = text != b.content;
+            for v in b.properties.values_mut() {
+                changed |= unlink_value(v, &keys);
+            }
+            if changed {
+                b.content = text;
+                b.updated_at = self.now_ms();
+                self.write_block(&b, &self.tick())?;
+            }
+        }
+
+        let pages: Vec<String> = {
+            let mut st = self
+                .conn
+                .prepare("SELECT id FROM pages WHERE properties != '{}' OR description != ''")?;
+            st.query_map([], |r| r.get(0))?
+                .collect::<std::result::Result<_, _>>()?
+        };
+        for pid in pages {
+            let Some(mut p) = self.get_page(parse_id(&pid)?)? else {
+                continue;
+            };
+            if doomed.contains(&p.id) {
+                continue;
+            }
+            let description = parse::unlink_refs(&p.description, &keys);
+            let mut changed = description != p.description;
+            for v in p.properties.values_mut() {
+                changed |= unlink_value(v, &keys);
+            }
+            if changed {
+                p.description = description;
+                p.updated_at = self.now_ms();
+                self.write_page(&p, &self.tick())?;
+            }
+        }
         Ok(())
     }
 

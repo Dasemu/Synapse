@@ -593,7 +593,7 @@ class DeletePagesDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Their blocks are removed; links to them stay as plain references.',
+              'Their blocks are removed; links and tags to them become plain text.',
             ),
             if (hubs) ...[
               const SizedBox(height: 8),

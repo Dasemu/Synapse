@@ -1464,7 +1464,10 @@ pub fn delete_page(g: &Graph, p: &DeletePageParams) -> ToolResult {
         let _ = write!(out, "; {members} members left the hub, none was deleted");
     }
     if linking > 0 {
-        let _ = write!(out, "; {linking} blocks elsewhere still link to it");
+        let _ = write!(
+            out,
+            "; links to it in {linking} blocks elsewhere are now plain text"
+        );
     }
     out.push('\n');
     Ok(out)
