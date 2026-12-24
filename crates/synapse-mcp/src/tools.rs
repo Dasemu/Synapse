@@ -1628,6 +1628,20 @@ pub fn set_hub_description(g: &Graph, p: &SetHubDescriptionParams) -> ToolResult
     Ok(format!("Updated the description of [[{}]]\n", hub.title))
 }
 
+/// `hub_template`: the page new notes of a hub start from, created if missing.
+pub fn hub_template(g: &Graph, p: &HubTemplateParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let id = g.hub_template(hub.id)?;
+    let mut out = format!(
+        "Template of [[{}]]: page {id}. Write in it with append_blocks (page = that id).\n",
+        hub.title
+    );
+    for (depth, b) in g.page_tree(id)? {
+        render_block(&mut out, depth, &b, true);
+    }
+    Ok(out)
+}
+
 /// `list_templates`.
 pub fn list_templates(g: &Graph, _p: &ListParams) -> ToolResult {
     let templates = g.templates()?;

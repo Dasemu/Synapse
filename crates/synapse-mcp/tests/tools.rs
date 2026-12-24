@@ -1081,3 +1081,25 @@ fn property_lines_stay_visible_in_the_text() {
     let blocks = g.page_tree(page.id).unwrap();
     assert_eq!(blocks[0].1.content, "despliegue:: systemd");
 }
+
+#[test]
+fn a_hub_template_can_be_written() {
+    let (_d, g) = fixture();
+    let ask = || {
+        p(
+            &g,
+            tools::hub_template,
+            HubTemplateParams { hub: s("Reading") },
+        )
+        .unwrap()
+    };
+    let out = ask();
+    let id = out
+        .split("page ")
+        .nth(1)
+        .and_then(|x| x.split('.').next())
+        .unwrap()
+        .to_string();
+    append(&g, &id, "- estado:: pendiente").unwrap();
+    assert!(ask().contains("estado:: pendiente"));
+}

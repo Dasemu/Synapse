@@ -693,6 +693,18 @@ impl SynapseMcp {
     }
 
     #[tool(
+        description = "The template of a hub (its page id and blocks), creating an empty one if needed. To write in it use append_blocks, update_block and delete_block; note templates are ordinary pages.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn hub_template(
+        &self,
+        Parameters(p): Parameters<HubTemplateParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::hub_template(g, &p)).await
+    }
+
+    #[tool(
         description = "Copy a template's blocks into a page or journal.",
         annotations(read_only_hint = false, destructive_hint = false)
     )]

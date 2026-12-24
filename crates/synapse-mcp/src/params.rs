@@ -383,3 +383,9 @@ pub struct SetTemplateParams {
     #[serde(default)]
     pub journal: Option<bool>,
 }
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct HubTemplateParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+}

@@ -94,6 +94,7 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `move_block` | Move a subtree within or across pages (indent, outdent, reorder) |
 | `rename_tag` / `delete_tag` | On every page |
 | `set_type` / `rename_type` / `delete_type` | Create types and icons, rename, delete |
+| `hub_template` | A hub's template page and blocks, to edit with the block tools |
 | `set_template` / `insert_template` | Mark templates, choose the journal one, copy one into a page |
 
 Hub templates take no type or tags and cannot change hub. Deleting has no undo here; the app's version history is the way back. Hub templates are
