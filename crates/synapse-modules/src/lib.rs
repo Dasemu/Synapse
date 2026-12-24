@@ -10,6 +10,7 @@ pub mod crypto;
 mod host;
 pub mod manifest;
 mod registry;
+mod shared;
 
 pub use host::{
     FUEL_PER_BYTE, FUEL_PER_HOST_CALL, FUEL_PER_REQUEST, MAX_DERIVES, MAX_HOST_CALLS, MAX_MEMORY,

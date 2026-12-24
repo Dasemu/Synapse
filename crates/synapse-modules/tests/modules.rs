@@ -709,3 +709,122 @@ fn a_macro_name_belongs_to_one_module() {
         Err(Error::Invalid(_))
     ));
 }
+
+/// A second device: its own directory and graph, fed by the first one's ops and blobs, as
+/// sync does.
+fn replicate(from: &Arc<Mutex<Graph>>, to: &Arc<Mutex<Graph>>, blobs: bool) {
+    let from = from.lock().unwrap();
+    let to = to.lock().unwrap();
+    for r in from.ops_since(0, 10_000).unwrap() {
+        to.apply_remote(&r.hlc, &r.op).unwrap();
+        if let synapse_core::Op::PutAsset { asset } = &r.op
+            && blobs
+        {
+            let file = from.blobs().open_blob(&asset.hash).unwrap();
+            to.blobs().put_reader(file).unwrap();
+        }
+    }
+}
+
+fn counter(version: &str, permissions: &[&str]) -> Vec<u8> {
+    wat_module(
+        r#"(module (memory (export "memory") 1)
+             (func (export "syn_alloc") (param i32) (result i32) i32.const 0)
+             (func (export "syn_handle") (param i32 i32)))"#,
+        json!({"api": 1, "id": "t.counter", "name": "Counter", "version": version,
+               "permissions": permissions, "macros": ["count"]}),
+    )
+}
+
+fn versions(reg: &Registry) -> Vec<String> {
+    reg.list().into_iter().map(|m| m.manifest.version).collect()
+}
+
+#[test]
+fn install_update_and_removal_reach_the_other_devices() {
+    let (_a, ga, a) = setup();
+    let (_b, gb, b) = setup();
+    a.install(&counter("1", &[]), &[]).unwrap();
+    replicate(&ga, &gb, true);
+    b.reconcile().unwrap();
+    assert_eq!(versions(&b), ["1"]);
+
+    // The other device may turn it off for itself; an update keeps that.
+    b.set_enabled("t.counter", false).unwrap();
+    a.install(&counter("2", &["storage"]), &[Permission::Storage])
+        .unwrap();
+    replicate(&ga, &gb, true);
+    b.reconcile().unwrap();
+    assert_eq!(versions(&b), ["2"]);
+    assert!(!b.list()[0].enabled);
+
+    b.uninstall("t.counter", false).unwrap();
+    replicate(&gb, &ga, true);
+    a.reconcile().unwrap();
+    assert!(a.list().is_empty());
+}
+
+#[test]
+fn a_module_waits_for_its_file() {
+    let (_a, ga, a) = setup();
+    let (_b, gb, b) = setup();
+    a.install(&counter("1", &[]), &[]).unwrap();
+    replicate(&ga, &gb, false);
+    b.reconcile().unwrap();
+    assert!(b.list().is_empty());
+    replicate(&ga, &gb, true);
+    b.reconcile().unwrap();
+    assert_eq!(versions(&b), ["1"]);
+}
+
+#[test]
+fn modules_installed_before_sharing_are_published() {
+    let (a_dir, ga, _) = setup();
+    let modules = a_dir.path().join("modules");
+    std::fs::create_dir_all(&modules).unwrap();
+    std::fs::write(modules.join("t.counter.wasm"), counter("1", &[])).unwrap();
+    std::fs::write(
+        modules.join("modules.json"),
+        r#"{"t.counter": {"enabled": true, "granted": []}}"#,
+    )
+    .unwrap();
+    let a = Registry::open(a_dir.path(), ga.clone());
+    a.reconcile().unwrap();
+
+    let (_b, gb, b) = setup();
+    replicate(&ga, &gb, true);
+    b.reconcile().unwrap();
+    assert_eq!(versions(&b), ["1"]);
+}
+
+#[test]
+fn a_shared_module_cannot_exceed_the_accepted_permissions() {
+    let (_a, ga, a) = setup();
+    let (_b, gb, b) = setup();
+    a.install(&counter("1", &["pages:read"]), &[Permission::PagesRead])
+        .unwrap();
+    let record = ga
+        .lock()
+        .unwrap()
+        .module_data("_modules", "t.counter")
+        .unwrap()
+        .unwrap();
+    let record = record.replace("pages:read", "storage");
+    ga.lock()
+        .unwrap()
+        .set_module_data("_modules", "t.counter", Some(&record))
+        .unwrap();
+    replicate(&ga, &gb, true);
+    b.reconcile().unwrap();
+    assert!(b.list().is_empty());
+}
+
+#[test]
+fn a_module_cannot_take_a_reserved_id() {
+    let (_d, _g, reg) = setup();
+    let wasm = wat_module(
+        r#"(module (memory (export "memory") 1))"#,
+        json!({"api": 1, "id": "_modules", "name": "x", "version": "1"}),
+    );
+    assert!(matches!(reg.inspect(&wasm), Err(Error::Invalid(_))));
+}
