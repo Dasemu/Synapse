@@ -6,6 +6,7 @@
 #endif
 
 #include "capture_channel.h"
+#include "clipboard_channel.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "secret_store.h"
 
@@ -86,6 +87,9 @@ static void my_application_activate(GApplication* application) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   capture_channel_register(view, window);
   secret_store_register(fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+
+  clipboard_channel_register(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
