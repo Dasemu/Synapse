@@ -10,7 +10,9 @@ use chrono::{Duration, Local, NaiveDate, TimeZone};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use synapse_core::parse::extract_refs;
-use synapse_core::{Block, BlockId, Graph, Page, PageId, Placement, journal_title, title_key};
+use synapse_core::{
+    Block, BlockId, Graph, HubConversion, Page, PageId, Placement, journal_title, title_key,
+};
 use uuid::Uuid;
 
 /// Error shown to the model as the tool result (never a protocol error).
@@ -1345,6 +1347,108 @@ pub fn set_page_hub(g: &Graph, p: &SetPageHubParams) -> ToolResult {
             Ok(format!("[[{}]] is in no hub now\n", page.title))
         }
     }
+}
+
+fn refuse_date_title(title: &str) -> Result<(), ToolError> {
+    if NaiveDate::parse_from_str(title, "%Y-%m-%d").is_ok() {
+        return Err(err("dates are journals: pick another title"));
+    }
+    Ok(())
+}
+
+/// `create_hub`: an empty hub, optionally nested in another one.
+pub fn create_hub(g: &Graph, p: &CreateHubParams) -> ToolResult {
+    let title = p.title.trim();
+    refuse_date_title(title)?;
+    let parent = p
+        .hub
+        .as_deref()
+        .filter(|h| !h.trim().is_empty())
+        .map(|h| resolve_hub(g, h))
+        .transpose()?;
+    let hub = g.create_hub(title, p.description.as_deref().unwrap_or(""))?;
+    let mut out = format!("Created hub [[{}]] (id {})", hub.title, hub.id);
+    if let Some(parent) = parent {
+        g.add_to_hub(hub.id, parent.id)?;
+        let _ = write!(out, " in [[{}]]", parent.title);
+    }
+    out.push('\n');
+    Ok(out)
+}
+
+/// `convert_to_hub`: same defaults as the app's "Convert to hub" dialog.
+pub fn convert_to_hub(g: &Graph, p: &ConvertToHubParams) -> ToolResult {
+    let page = curated_page(g, &p.page)?;
+    let preview = g.hub_conversion_preview(page.id)?;
+    let given = |s: &Option<String>| {
+        s.as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    let title = given(&p.title).unwrap_or(preview.suggested_title);
+    refuse_date_title(&title)?;
+    let members = match &p.members {
+        // Explicit members must all be valid; suggested ones are filtered by the core.
+        Some(_) => clean_list(&p.members)
+            .iter()
+            .map(|m| curated_page(g, m).map(|m| m.id))
+            .collect::<Result<Vec<_>, _>>()?,
+        None => preview.members,
+    };
+    let keep_outline_as = given(&p.notes_title)
+        .or_else(|| (preview.prose_blocks > 0).then(|| format!("{title} (notes)")));
+    let blocks = preview.blocks;
+    let hub = g.convert_to_hub(
+        page.id,
+        &HubConversion {
+            title,
+            description: given(&p.description).unwrap_or(preview.suggested_description),
+            members: members.clone(),
+            keep_outline_as: keep_outline_as.clone(),
+        },
+    )?;
+    let joined = g.hub_members(hub.id)?;
+    // A given member can still be refused (it would nest the hub inside itself): say which.
+    if p.members.is_some()
+        && let Some(&missing) = members.iter().find(|m| !joined.contains(m))
+    {
+        let title = g.get_page(missing)?.map(|m| m.title).unwrap_or_default();
+        return Err(err(format!(
+            "[[{title}]] cannot be a member of [[{}]]",
+            hub.title
+        )));
+    }
+    let mut out = format!(
+        "[[{}]] is now a hub with {} members\n",
+        hub.title,
+        joined.len()
+    );
+    match keep_outline_as {
+        Some(n) => {
+            let _ = writeln!(out, "Its outline moved to [[{n}]]");
+        }
+        None if blocks > 0 => {
+            let _ = writeln!(
+                out,
+                "Removed {blocks} blocks that only held links or headings"
+            );
+        }
+        None => {}
+    }
+    Ok(out)
+}
+
+/// `convert_to_page`: a hub back to a note.
+pub fn convert_to_page(g: &Graph, p: &ConvertToPageParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let members = g.hub_members(hub.id)?.len();
+    let page = g.convert_to_note(hub.id)?;
+    Ok(format!(
+        "[[{}]] is now a page; its {members} members left the hub and are listed in it. \
+         The hub's template was deleted.\n",
+        page.title
+    ))
 }
 
 /// Renders a page for `synapse://` resources.

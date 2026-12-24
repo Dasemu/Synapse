@@ -234,3 +234,42 @@ pub struct SetPageHubParams {
     #[serde(default)]
     pub hub: Option<String>,
 }
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct CreateHubParams {
+    /// Title of the new hub (not a date; must not exist yet).
+    pub title: String,
+    /// Short description shown with the hub.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Existing hub to nest the new one in (default: top level).
+    #[serde(default)]
+    pub hub: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct ConvertToHubParams {
+    /// Note to turn into a hub (title, alias or id).
+    pub page: String,
+    /// New title; links are rewritten. Default: the current one without its namespace.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Hub description. Default: taken from the first prose block.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Pages that become members. Default: the pages the note links or that point at it.
+    /// `[]` for none. Journals are never members.
+    #[serde(default)]
+    pub members: Option<Vec<String>>,
+    /// Title of the note that receives the outline. Passing it always keeps the outline.
+    /// By default it is kept, as "<title> (notes)", only when it has text besides links and
+    /// headings; otherwise those blocks are removed.
+    #[serde(default)]
+    pub notes_title: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct ConvertToPageParams {
+    /// Hub to turn back into a note (title, alias or id).
+    pub hub: String,
+}

@@ -198,7 +198,8 @@ nested Markdown blocks, daily journals (pages titled YYYY-MM-DD), [[links]], #ta
 type per page, and hubs (folders). Pages are addressed by title, alias or id; blocks by the \
 ((id)) shown after them. Typical workflow: read recent journals (get_journal, journal_links, \
 timeline), then curate pages: create pages for things mentioned in journals, type and tag them \
-reusing the existing vocabulary (list_types, list_tags) and file them in hubs. Journals \
+reusing the existing vocabulary (list_types, list_tags) and file them in hubs (create_hub or \
+convert_to_hub when one is missing). Journals \
 are the user's own diary: append to them (append_blocks with page \"today\" or a date), but edit or \
 delete what is already there only when the user asks.";
 
@@ -484,6 +485,44 @@ impl SynapseMcp {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&ctx, move |g| tools::set_page_tags(g, &p)).await
+    }
+
+    #[tool(
+        description = "Create an empty hub (folder), optionally with a description and nested in another hub. Fails if the title exists.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn create_hub(
+        &self,
+        Parameters(p): Parameters<CreateHubParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::create_hub(g, &p)).await
+    }
+
+    #[tool(
+        description = "Turn a note into a hub. Members default to the pages it links or that point at it. Its text moves to a \"<title> (notes)\" member; blocks holding only links or headings are removed (pass notes_title to keep everything).",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn convert_to_hub(
+        &self,
+        Parameters(p): Parameters<ConvertToHubParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::convert_to_hub(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Turn a hub back into a note: the description and one [[link]] per member become its blocks, members leave the hub and the hub's template is deleted. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn convert_to_page(
+        &self,
+        Parameters(p): Parameters<ConvertToPageParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::convert_to_page(g, &p))
+            .await
     }
 
     #[tool(

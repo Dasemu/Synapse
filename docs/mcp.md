@@ -83,6 +83,9 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `set_page_type` | Set or clear (null) the single type |
 | `set_page_tags` | `tags` replaces; `add` / `remove` edit |
 | `set_page_hub` | Move into a hub, or out with null |
+| `create_hub` | New empty hub: title, `description`, parent `hub` |
+| `convert_to_hub` | Note into hub, with the defaults of the app's dialog: suggested title, description and `members`; prose moves to a `<title> (notes)` member (or `notes_title`), blocks with only links or headings are removed |
+| `convert_to_page` | Hub back into a note: description and member links become blocks, the hub template is deleted |
 
 Markdown outlines use `- ` bullets with 2-space indents; `key:: value` lines are block
 properties (leading ones are page properties); plain paragraphs become top-level blocks.

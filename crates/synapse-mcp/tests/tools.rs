@@ -731,3 +731,122 @@ fn a_write_sorts_after_the_app_edits_it_did_not_see() {
     assert_eq!(app.get_block(id).unwrap().unwrap().content, "mcp");
     assert_eq!(replica.get_block(id).unwrap().unwrap().content, "mcp");
 }
+
+#[test]
+fn hubs_can_be_created_and_converted() {
+    let (_d, g) = fixture();
+    let out = write(&g, |g| {
+        tools::create_hub(
+            g,
+            &CreateHubParams {
+                title: "Sci-fi".into(),
+                description: Some("Space".into()),
+                hub: Some("Reading".into()),
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("in [[Reading]]"), "{out}");
+    let hub = g.page_by_title("Sci-fi").unwrap().unwrap();
+    assert!(hub.is_hub());
+
+    // Prose is kept in a member note; linked pages join.
+    write(&g, |g| {
+        tools::create_page(
+            g,
+            &CreatePageParams {
+                title: "Films".into(),
+                content: Some("- Things to watch\n- [[Dune]]".into()),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let out = write(&g, |g| {
+        tools::convert_to_hub(
+            g,
+            &ConvertToHubParams {
+                page: "Films".into(),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("outline moved to [[Films (notes)]]"), "{out}");
+    let films = g.page_by_title("Films").unwrap().unwrap();
+    assert!(films.is_hub());
+    assert_eq!(g.hub_members(films.id).unwrap().len(), 2);
+
+    let out = write(&g, |g| {
+        tools::convert_to_page(
+            g,
+            &ConvertToPageParams {
+                hub: "Films".into(),
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("2 members"), "{out}");
+    assert!(!g.page_by_title("Films").unwrap().unwrap().is_hub());
+}
+
+#[test]
+fn hub_tools_refuse_bad_input_without_writing() {
+    let (_d, g) = fixture();
+    write(&g, |g| {
+        tools::create_hub(
+            g,
+            &CreateHubParams {
+                title: "Inner".into(),
+                hub: Some("Reading".into()),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let seq = g.last_seq().unwrap();
+    let convert = |page: &str, members: Option<Vec<String>>| {
+        let page = page.to_string();
+        write(&g, move |g| {
+            tools::convert_to_hub(
+                g,
+                &ConvertToHubParams {
+                    page: page.clone(),
+                    members: members.clone(),
+                    ..Default::default()
+                },
+            )
+        })
+    };
+    for e in [
+        convert("2026-03-08", None),
+        convert("Reading", None),
+        convert("Dune", Some(vec!["Nope".into()])),
+        convert("Dune", Some(vec!["2026-03-08".into()])),
+        write(&g, |g| {
+            tools::create_hub(
+                g,
+                &CreateHubParams {
+                    title: "2026-04-01".into(),
+                    ..Default::default()
+                },
+            )
+        }),
+        write(&g, |g| {
+            tools::create_hub(
+                g,
+                &CreateHubParams {
+                    title: "Orphan".into(),
+                    hub: Some("Dune".into()),
+                    ..Default::default()
+                },
+            )
+        }),
+        write(&g, |g| {
+            tools::convert_to_page(g, &ConvertToPageParams { hub: "Dune".into() })
+        }),
+    ] {
+        assert!(e.is_err(), "{e:?}");
+    }
+    assert_eq!(g.last_seq().unwrap(), seq, "nothing written");
+}
