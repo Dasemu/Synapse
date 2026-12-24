@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'dart:typed_data';
 
@@ -68,6 +70,76 @@ void main() {
     await tester.tap(find.text('Orphans'));
     await settle(tester);
     expect(canvas(tester).nodeCount, 5);
+  });
+
+  testWidgets('a type or tag stays a hollow ring while highlighted', (
+    tester,
+  ) async {
+    final b = demo();
+    await b.setPageType(b.createPage('Idea').id, 'concept');
+    await pumpGraph(tester, b);
+    final state = canvas(tester);
+    final sub = state.widget.sub;
+    final tag = sub.nodes.indexWhere(sub.model.isTag);
+    final at = state.screenPosition(tag);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find
+          .ancestor(
+            of: find.byType(NetworkCanvas),
+            matching: find.byType(RepaintBoundary),
+          )
+          .first,
+    );
+    final origin = tester.getTopLeft(find.byType(NetworkCanvas));
+    Future<Color> centre() async {
+      final p = boundary.globalToLocal(origin + at);
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = (await image.toByteData())!;
+        final o = (p.dy.round() * image.width + p.dx.round()) * 4;
+        image.dispose();
+        return Color.fromARGB(
+          255,
+          bytes.getUint8(o),
+          bytes.getUint8(o + 1),
+          bytes.getUint8(o + 2),
+        );
+      }))!;
+    }
+
+    final hollow = await centre();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: origin);
+    await mouse.moveTo(origin + at);
+    await settle(tester);
+    expect(await centre(), hollow);
+    await mouse.removePointer();
+  });
+
+  testWidgets('filters are kept until changed back', (tester) async {
+    final b = demo();
+    final app = await pumpGraph(tester, b);
+    await tester.tap(find.text('Orphans'));
+    await settle(tester);
+    expect(app.pref(graphViewPref), {'orphans': false});
+
+    // A new view (another visit, or a restart) starts from the saved filters.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(body: GraphView()),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(canvas(tester).nodeCount, 4);
+    await tester.tap(find.text('Orphans'));
+    await settle(tester);
+    expect(canvas(tester).nodeCount, 5);
+    expect(app.pref(graphViewPref), isNull);
   });
 
   testWidgets('a filter change while the layout runs starts the new layout', (
@@ -369,8 +441,64 @@ void main() {
       expect(const GraphFilter().kinds, contains(EdgeKind.tagged));
       expect(m.hubMembers[0], {1, 3, 4});
       expect(m.hubMembers[1], {2, 0});
-      expect(m.hubOrder.first, 0, reason: 'Media is home hub of most pages');
-      expect(m.hubRank[1], 1);
+      // One family: Media and TV contain each other.
+      expect(m.hubColors[0], (family: 0, shade: 0));
+      expect(m.hubColors[1], (family: 0, shade: 1));
+    });
+
+    test('a hub family shares a colour, sub-hubs shade it', () {
+      GraphNode n(int i, int home, {bool hub = false}) => GraphNode(
+        id: '$i',
+        title: 'n$i',
+        createdAt: 0,
+        degree: 0,
+        backlinks: 0,
+        cluster: 0,
+        isHub: hub,
+        homeHub: home,
+        tags: const [],
+        isTag: false,
+      );
+      // Work (0) holds Acme (1) and Globex (2), Acme holds Lab (3); Home (4) is apart.
+      final contains = [(0, 1), (0, 2), (1, 3), (0, 5)];
+      final m = GraphModel(
+        GraphData(
+          nodes: [
+            n(0, 0, hub: true),
+            n(1, 1, hub: true),
+            n(2, 2, hub: true),
+            n(3, 3, hub: true),
+            n(4, 4, hub: true),
+            n(5, 0),
+          ],
+          sources: Uint32List.fromList([for (final e in contains) e.$1]),
+          targets: Uint32List.fromList([for (final e in contains) e.$2]),
+          kinds: Uint8List.fromList([for (final _ in contains) 7]),
+          weights: Float32List.fromList([for (final _ in contains) 1.0]),
+          seq: 1,
+        ),
+      );
+      expect(m.hubColors, {
+        0: (family: 0, shade: 0),
+        1: (family: 0, shade: 1),
+        3: (family: 0, shade: 2),
+        2: (family: 0, shade: 3),
+        4: (family: 1, shade: 0),
+      });
+      for (final theme in Brightness.values) {
+        final palette = graphPalette(theme);
+        final colors = [
+          for (final h in [0, 1, 3, 2])
+            groupColor(palette, hubColorIndex(m, h)),
+        ];
+        expect(colors.first, palette[0]);
+        expect(colors.toSet(), hasLength(4), reason: 'each has its own shade');
+        final base = HSLColor.fromColor(palette[0]).hue;
+        for (final c in colors) {
+          expect((HSLColor.fromColor(c).hue - base).abs(), lessThan(12));
+        }
+        expect(groupColor(palette, hubColorIndex(m, 4)), palette[1]);
+      }
     });
 
     test('contains is a default filter kind', () {
