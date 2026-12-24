@@ -114,13 +114,20 @@ class _BlockRowState extends State<BlockRow> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: widget.editing
-                        ? BlockEditor(
-                            key: ValueKey('edit-${identityHashCode(n)}'),
-                            controller: c,
-                            node: n,
-                          )
-                        : BlockView(controller: c, node: n),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        widget.editing
+                            ? BlockEditor(
+                                key: ValueKey('edit-${identityHashCode(n)}'),
+                                controller: c,
+                                node: n,
+                              )
+                            : BlockView(controller: c, node: n),
+                        if (n.properties.isNotEmpty)
+                          PropertyLines(n.properties),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -297,6 +304,54 @@ TextStyle blockTextStyle(BuildContext context) => TextStyle(
   height: blockLineHeight,
   color: context.colors.ink,
 );
+
+/// Stored properties of a block or page, as `key:: value` lines with working links.
+class PropertyLines extends StatefulWidget {
+  const PropertyLines(this.lines, {super.key});
+  final List<String> lines;
+
+  @override
+  State<PropertyLines> createState() => _PropertyLinesState();
+}
+
+class _PropertyLinesState extends State<PropertyLines> {
+  RenderedBlock? _rendered;
+
+  @override
+  void dispose() {
+    _rendered?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.read(context);
+    return ListenableBuilder(
+      listenable: app.refs,
+      builder: (context, _) {
+        _rendered?.dispose();
+        _rendered = BlockRenderer(
+          RenderContext(
+            colors: context.colors,
+            base: blockTextStyle(context),
+            refs: app.refs,
+            assetPath: app.backend.assetPath,
+            onPage: (t) => app.navigate(PageTarget(title: t)),
+            onBlockRef: (r) => app.navigate(PageTarget(id: r.pageId)),
+            onPageNewTab: app.openTitleInNewTab,
+            onBlockRefNewTab: (r) => app.openIdInNewTab(r.pageId),
+            onUrl: openUrl,
+            onToggleTodo: () {},
+            onImage: (_) {},
+            macro: (_, _) => null,
+            maxWidth: 600,
+          ),
+        ).render(widget.lines.join('\n'));
+        return Text.rich(_rendered!.span);
+      },
+    );
+  }
+}
 
 /// Rendered (read) mode of a block. A tap places the caret at the matching source offset.
 class BlockView extends StatefulWidget {

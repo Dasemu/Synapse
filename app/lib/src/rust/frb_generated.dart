@@ -7697,8 +7697,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BlockDto dco_decode_block_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BlockDto(
       id: dco_decode_String(arr[0]),
       parentId: dco_decode_opt_String(arr[1]),
@@ -7706,6 +7706,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       content: dco_decode_String(arr[3]),
       collapsed: dco_decode_bool(arr[4]),
       hasChildren: dco_decode_bool(arr[5]),
+      properties: dco_decode_list_String(arr[6]),
     );
   }
 
@@ -8743,8 +8744,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PageDto dco_decode_page_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return PageDto(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -8756,6 +8757,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       description: dco_decode_String(arr[7]),
       tags: dco_decode_list_String(arr[8]),
       pageType: dco_decode_opt_String(arr[9]),
+      properties: dco_decode_list_String(arr[10]),
     );
   }
 
@@ -9660,6 +9662,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_content = sse_decode_String(deserializer);
     var var_collapsed = sse_decode_bool(deserializer);
     var var_hasChildren = sse_decode_bool(deserializer);
+    var var_properties = sse_decode_list_String(deserializer);
     return BlockDto(
       id: var_id,
       parentId: var_parentId,
@@ -9667,6 +9670,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       content: var_content,
       collapsed: var_collapsed,
       hasChildren: var_hasChildren,
+      properties: var_properties,
     );
   }
 
@@ -11108,6 +11112,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_description = sse_decode_String(deserializer);
     var var_tags = sse_decode_list_String(deserializer);
     var var_pageType = sse_decode_opt_String(deserializer);
+    var var_properties = sse_decode_list_String(deserializer);
     return PageDto(
       id: var_id,
       title: var_title,
@@ -11119,6 +11124,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       description: var_description,
       tags: var_tags,
       pageType: var_pageType,
+      properties: var_properties,
     );
   }
 
@@ -12016,6 +12022,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.content, serializer);
     sse_encode_bool(self.collapsed, serializer);
     sse_encode_bool(self.hasChildren, serializer);
+    sse_encode_list_String(self.properties, serializer);
   }
 
   @protected
@@ -13253,6 +13260,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.description, serializer);
     sse_encode_list_String(self.tags, serializer);
     sse_encode_opt_String(self.pageType, serializer);
+    sse_encode_list_String(self.properties, serializer);
   }
 
   @protected

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../backend/graph_backend.dart';
+import '../editor/block_row.dart';
 import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
@@ -336,6 +337,10 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             TagBar(page: page),
+          ],
+          if (page.properties.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            PropertyLines(page.properties),
           ],
         ],
       ),

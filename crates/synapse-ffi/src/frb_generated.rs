@@ -9407,6 +9407,7 @@ impl SseDecode for crate::api::dto::BlockDto {
         let mut var_content = <String>::sse_decode(deserializer);
         let mut var_collapsed = <bool>::sse_decode(deserializer);
         let mut var_hasChildren = <bool>::sse_decode(deserializer);
+        let mut var_properties = <Vec<String>>::sse_decode(deserializer);
         return crate::api::dto::BlockDto {
             id: var_id,
             parent_id: var_parentId,
@@ -9414,6 +9415,7 @@ impl SseDecode for crate::api::dto::BlockDto {
             content: var_content,
             collapsed: var_collapsed,
             has_children: var_hasChildren,
+            properties: var_properties,
         };
     }
 }
@@ -10797,6 +10799,7 @@ impl SseDecode for crate::api::dto::PageDto {
         let mut var_description = <String>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
         let mut var_pageType = <Option<String>>::sse_decode(deserializer);
+        let mut var_properties = <Vec<String>>::sse_decode(deserializer);
         return crate::api::dto::PageDto {
             id: var_id,
             title: var_title,
@@ -10808,6 +10811,7 @@ impl SseDecode for crate::api::dto::PageDto {
             description: var_description,
             tags: var_tags,
             page_type: var_pageType,
+            properties: var_properties,
         };
     }
 }
@@ -12357,6 +12361,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::dto::BlockDto {
             self.content.into_into_dart().into_dart(),
             self.collapsed.into_into_dart().into_dart(),
             self.has_children.into_into_dart().into_dart(),
+            self.properties.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13281,6 +13286,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::dto::PageDto {
             self.description.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
             self.page_type.into_into_dart().into_dart(),
+            self.properties.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14183,6 +14189,7 @@ impl SseEncode for crate::api::dto::BlockDto {
         <String>::sse_encode(self.content, serializer);
         <bool>::sse_encode(self.collapsed, serializer);
         <bool>::sse_encode(self.has_children, serializer);
+        <Vec<String>>::sse_encode(self.properties, serializer);
     }
 }
 
@@ -15187,6 +15194,7 @@ impl SseEncode for crate::api::dto::PageDto {
         <String>::sse_encode(self.description, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
         <Option<String>>::sse_encode(self.page_type, serializer);
+        <Vec<String>>::sse_encode(self.properties, serializer);
     }
 }
 

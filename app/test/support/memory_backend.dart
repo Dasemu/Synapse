@@ -108,6 +108,7 @@ class MemoryBackend implements GraphBackend {
       isHub: false,
       description: '',
       tags: const [],
+      properties: const [],
     );
     pages[p.id] = p;
     outlines[p.id] = [];
@@ -138,6 +139,7 @@ class MemoryBackend implements GraphBackend {
           content: l[i].content,
           collapsed: l[i].collapsed,
           hasChildren: OutlineOps.hasChildren(l, i),
+          properties: l[i].properties,
         ),
     ];
   }
@@ -281,6 +283,7 @@ class MemoryBackend implements GraphBackend {
       content: content,
       collapsed: false,
       hasChildren: false,
+      properties: const [],
     );
   }
 
@@ -445,6 +448,7 @@ class MemoryBackend implements GraphBackend {
       description: description ?? p.description,
       tags: tags ?? p.tags,
       pageType: clearType ? null : (pageType ?? p.pageType),
+      properties: p.properties,
     );
   }
 
