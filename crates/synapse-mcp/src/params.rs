@@ -389,3 +389,12 @@ pub struct HubTemplateParams {
     /// Hub title, alias or id.
     pub hub: String,
 }
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetHubDefaultTypeParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+    /// Type every note of the hub gets, or null / "" to stop applying one.
+    #[serde(default, rename = "type")]
+    pub page_type: Option<String>,
+}

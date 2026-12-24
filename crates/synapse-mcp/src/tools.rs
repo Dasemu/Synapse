@@ -1642,6 +1642,17 @@ pub fn hub_template(g: &Graph, p: &HubTemplateParams) -> ToolResult {
     Ok(out)
 }
 
+/// `set_hub_default_type`: the type of every note of the hub.
+pub fn set_hub_default_type(g: &Graph, p: &SetHubDefaultTypeParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let ty = p.page_type.as_deref().filter(|t| !t.trim().is_empty());
+    let hub = g.set_hub_default_type(hub.id, ty)?;
+    Ok(match hub.default_type() {
+        Some(t) => format!("Notes in [[{}]] are now of type {t}\n", hub.title),
+        None => format!("[[{}]] has no default type now\n", hub.title),
+    })
+}
+
 /// `list_templates`.
 pub fn list_templates(g: &Graph, _p: &ListParams) -> ToolResult {
     let templates = g.templates()?;

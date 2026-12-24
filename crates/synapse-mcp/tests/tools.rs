@@ -1103,3 +1103,19 @@ fn a_hub_template_can_be_written() {
     append(&g, &id, "- estado:: pendiente").unwrap();
     assert!(ask().contains("estado:: pendiente"));
 }
+
+#[test]
+fn a_hub_default_type_replaces_the_types_of_its_notes() {
+    let (_d, g) = fixture();
+    p(
+        &g,
+        tools::set_hub_default_type,
+        SetHubDefaultTypeParams {
+            hub: s("Reading"),
+            page_type: Some(s("Novel")),
+        },
+    )
+    .unwrap();
+    let dune = g.page_by_title("Dune").unwrap().unwrap();
+    assert_eq!(dune.page_type(), Some("Novel"));
+}

@@ -705,6 +705,19 @@ impl SynapseMcp {
     }
 
     #[tool(
+        description = "Set a hub's default type: it replaces the type of every note in the hub and of notes added later. null stops applying one. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn set_hub_default_type(
+        &self,
+        Parameters(p): Parameters<SetHubDefaultTypeParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_hub_default_type(g, &p))
+            .await
+    }
+
+    #[tool(
         description = "Copy a template's blocks into a page or journal.",
         annotations(read_only_hint = false, destructive_hint = false)
     )]
