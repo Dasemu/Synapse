@@ -24,16 +24,20 @@ const minPassphraseLength = 12;
 /// Replication with a self-hosted server: state and background work behind the UI.
 ///
 /// The client runs in Rust; this polls its status while the app is visible. When remote
-/// changes arrive the views are reloaded, but never while a text field has focus or a write
+/// changes arrive the views are refreshed, but never while a text field has focus or a write
 /// is queued, so nothing being typed is lost.
 class SyncController extends AppService {
   SyncController(
     super.app, {
     this.pollEvery = const Duration(seconds: 1),
+    this.reloadEvery = const Duration(seconds: 10),
     this.isEditing = _textFieldHasFocus,
   });
 
   final Duration pollEvery;
+
+  /// Least time between refreshes of the views while a sync is still bringing changes.
+  final Duration reloadEvery;
   final bool Function() isEditing;
 
   SyncBackend? get backend => app.backend.services.sync;
@@ -335,7 +339,10 @@ class SyncController extends AppService {
         .join();
   }
 
-  /// Reads the client's state and reloads the views if remote changes arrived.
+  /// Runs since the views were last refreshed; null before the first time.
+  Stopwatch? _sinceReload;
+
+  /// Reads the client's state and refreshes the views if remote changes arrived.
   void poll() {
     if (!_connected || _disposed) return;
     final next = backend!.status();
@@ -347,14 +354,20 @@ class SyncController extends AppService {
       snapshot = next;
       _notify();
     }
+    // A long download brings changes all the time: show them now and then, and at the end.
+    final wait =
+        next.phase == SyncPhase.syncing &&
+        _sinceReload != null &&
+        _sinceReload!.elapsed < reloadEvery;
     // The settings view shows no notes: reloading it would only scroll it to the top.
     if (_stale &&
+        !wait &&
         app.queue.isIdle &&
         app.route is! SettingsRoute &&
         !isEditing()) {
       _stale = false;
-      app.refs.clear();
-      app.reload();
+      _sinceReload = Stopwatch()..start();
+      app.graphChangedElsewhere();
     }
   }
 
