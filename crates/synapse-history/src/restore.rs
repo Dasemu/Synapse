@@ -316,7 +316,7 @@ fn clear_or_delete(graph: &Graph, page: &Page) -> Result<bool> {
         }
         Ok(had)
     } else {
-        graph.delete_page(page.id)?;
+        graph.delete_page_keeping_links(page.id)?;
         Ok(true)
     }
 }

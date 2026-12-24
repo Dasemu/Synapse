@@ -558,7 +558,7 @@ impl SynapseMcp {
 #[tool_router(router = manage_tools, vis = "")]
 impl SynapseMcp {
     #[tool(
-        description = "Delete a page, journal or hub with all its blocks. A deleted hub keeps its member pages but loses its template. Links to it stay as text. Only when the user asks.",
+        description = "Delete a page, journal or hub with all its blocks. A deleted hub keeps its member pages but loses its template. Links and tags to it become plain text. Only when the user asks.",
         annotations(read_only_hint = false, destructive_hint = true)
     )]
     async fn delete_page(
