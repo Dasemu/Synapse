@@ -17,6 +17,7 @@ use axum::routing::{get, head, post, put};
 use axum::{Json, Router, middleware};
 use std::net::SocketAddr;
 use std::sync::Arc;
+use synapse_sync::protocol::Health;
 use tokio::net::TcpListener;
 use tokio::sync::{Notify, watch};
 use tower_http::trace::TraceLayer;
@@ -75,12 +76,12 @@ impl AppState {
     }
 }
 
-async fn healthz() -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "status": "ok",
-        "version": env!("CARGO_PKG_VERSION"),
-        "protocol": synapse_sync::protocol::PROTOCOL_VERSION,
-    }))
+async fn healthz() -> Json<Health> {
+    Json(Health {
+        status: "ok".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        protocol: synapse_sync::protocol::PROTOCOL_VERSION,
+    })
 }
 
 pub fn router(state: AppState) -> Router {
