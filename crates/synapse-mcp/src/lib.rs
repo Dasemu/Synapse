@@ -198,7 +198,8 @@ nested Markdown blocks, daily journals (pages titled YYYY-MM-DD), [[links]], #ta
 type per page, and hubs (folders). Pages are addressed by title, alias or id; blocks by the \
 ((id)) shown after them. Typical workflow: read recent journals (get_journal, journal_links, \
 timeline), then curate pages: create pages for things mentioned in journals, type and tag them \
-reusing the existing vocabulary (list_types, list_tags) and file them in hubs. Journals \
+reusing the existing vocabulary (list_types, list_tags) and file them in hubs (create_hub or \
+convert_to_hub when one is missing). Journals \
 are the user's own diary: append to them (append_blocks with page \"today\" or a date), but edit or \
 delete what is already there only when the user asks.";
 
@@ -224,6 +225,7 @@ impl SynapseMcp {
         let mut tool_router = Self::read_tools();
         if allow_write {
             tool_router.merge(Self::write_tools());
+            tool_router.merge(Self::manage_tools());
         }
         Self {
             host,
@@ -402,6 +404,18 @@ impl SynapseMcp {
     ) -> Result<CallToolResult, ErrorData> {
         self.read(&ctx, move |g| tools::journal_links(g, &p)).await
     }
+
+    #[tool(
+        description = "Templates that insert_template can copy (notes, blocks and hub templates).",
+        annotations(read_only_hint = true)
+    )]
+    async fn list_templates(
+        &self,
+        Parameters(p): Parameters<ListParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.read(&ctx, move |g| tools::list_templates(g, &p)).await
+    }
 }
 
 #[tool_router(router = write_tools, vis = "")]
@@ -487,6 +501,44 @@ impl SynapseMcp {
     }
 
     #[tool(
+        description = "Create an empty hub (folder), optionally with a description and nested in another hub. Fails if the title exists.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn create_hub(
+        &self,
+        Parameters(p): Parameters<CreateHubParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::create_hub(g, &p)).await
+    }
+
+    #[tool(
+        description = "Turn a note into a hub. Members default to the pages it links or that point at it. Its text moves to a \"<title> (notes)\" member; blocks holding only links or headings are removed (pass notes_title to keep everything).",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn convert_to_hub(
+        &self,
+        Parameters(p): Parameters<ConvertToHubParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::convert_to_hub(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Turn a hub back into a note: the description and one [[link]] per member become its blocks, members leave the hub and the hub's template is deleted. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn convert_to_page(
+        &self,
+        Parameters(p): Parameters<ConvertToPageParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::convert_to_page(g, &p))
+            .await
+    }
+
+    #[tool(
         description = "Move a page into a hub (a page has at most one), or out of its hub with null.",
         annotations(
             read_only_hint = false,
@@ -500,6 +552,169 @@ impl SynapseMcp {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&ctx, move |g| tools::set_page_hub(g, &p)).await
+    }
+}
+
+#[tool_router(router = manage_tools, vis = "")]
+impl SynapseMcp {
+    #[tool(
+        description = "Delete a page, journal or hub with all its blocks. A deleted hub keeps its member pages but loses its template. Links to it stay as text. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn delete_page(
+        &self,
+        Parameters(p): Parameters<DeletePageParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::delete_page(g, &p)).await
+    }
+
+    #[tool(
+        description = "Rename a page or hub and rewrite the [[links]] and #tags that point to it, journals included. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn rename_page(
+        &self,
+        Parameters(p): Parameters<RenamePageParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::rename_page(g, &p)).await
+    }
+
+    #[tool(
+        description = "Add or remove alternative names of a page.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn set_page_aliases(
+        &self,
+        Parameters(p): Parameters<SetPageAliasesParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_page_aliases(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Set or remove page properties (key:: value).",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn set_page_properties(
+        &self,
+        Parameters(p): Parameters<SetPagePropertiesParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_page_properties(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Move a block and its children within a page or to another page or journal (also to indent or outdent it).",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn move_block(
+        &self,
+        Parameters(p): Parameters<MoveBlockParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::move_block(g, &p)).await
+    }
+
+    #[tool(
+        description = "Rename a tag on every page (merging with an existing one; a type of that name is renamed too). Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn rename_tag(
+        &self,
+        Parameters(p): Parameters<RenameParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::rename_tag(g, &p)).await
+    }
+
+    #[tool(
+        description = "Remove a tag from every page. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn delete_tag(
+        &self,
+        Parameters(p): Parameters<NameParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::delete_tag(g, &p)).await
+    }
+
+    #[tool(
+        description = "Create a page type and/or set its emoji icon.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn set_type(
+        &self,
+        Parameters(p): Parameters<SetTypeParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_type(g, &p)).await
+    }
+
+    #[tool(
+        description = "Rename a type on every page. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn rename_type(
+        &self,
+        Parameters(p): Parameters<RenameParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::rename_type(g, &p)).await
+    }
+
+    #[tool(
+        description = "Delete a type: its pages have no type afterwards. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn delete_type(
+        &self,
+        Parameters(p): Parameters<NameParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::delete_type(g, &p)).await
+    }
+
+    #[tool(
+        description = "Change the description of a hub.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn set_hub_description(
+        &self,
+        Parameters(p): Parameters<SetHubDescriptionParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_hub_description(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Copy a template's blocks into a page or journal.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn insert_template(
+        &self,
+        Parameters(p): Parameters<InsertTemplateParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::insert_template(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "Mark or unmark a note as a template, and choose the journal template.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn set_template(
+        &self,
+        Parameters(p): Parameters<SetTemplateParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_template(g, &p)).await
     }
 }
 

@@ -10,7 +10,10 @@ use chrono::{Duration, Local, NaiveDate, TimeZone};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use synapse_core::parse::extract_refs;
-use synapse_core::{Block, BlockId, Graph, Page, PageId, Placement, journal_title, title_key};
+use synapse_core::{
+    Block, BlockId, Graph, HubConversion, Page, PageId, Placement, TemplateKind, journal_title,
+    title_key,
+};
 use uuid::Uuid;
 
 /// Error shown to the model as the tool result (never a protocol error).
@@ -231,7 +234,9 @@ fn curated_page(g: &Graph, s: &str) -> Result<Page, ToolError> {
             p.title
         )));
     }
-    ensure_writable(&p)?;
+    if p.is_template() {
+        return Err(err("hub templates only take blocks"));
+    }
     Ok(p)
 }
 
@@ -248,15 +253,17 @@ fn append_target(g: &Graph, s: &str) -> Result<Page, ToolError> {
             Err(_) => return Err(e),
         },
     };
-    ensure_writable(&page)?;
     Ok(page)
 }
 
-fn ensure_writable(p: &Page) -> Result<(), ToolError> {
-    if p.is_template() {
-        return Err(err("hub templates cannot be edited here"));
-    }
-    Ok(())
+fn hub_template_id(g: &Graph, hub: PageId) -> Result<Option<String>, ToolError> {
+    // A query, not `Graph::hub_template`: that one creates a missing template.
+    let mut st = g.conn().prepare_cached(
+        "SELECT p.id FROM page_hubs ph JOIN pages p ON p.id = ph.page_id
+         WHERE ph.hub_id=?1 AND p.kind='template' ORDER BY p.created_at, p.id LIMIT 1",
+    )?;
+    let mut rows = st.query_map([hub.to_string()], |r| r.get::<_, String>(0))?;
+    Ok(rows.next().transpose()?)
 }
 
 fn hub_title(g: &Graph, p: &Page) -> Result<Option<String>, ToolError> {
@@ -471,9 +478,9 @@ struct PageRow {
 }
 
 fn page_rows(g: &Graph) -> Result<HashMap<PageId, PageRow>, ToolError> {
-    let mut st = g
-        .conn()
-        .prepare("SELECT id, title, journal_date, updated_at, kind FROM pages")?;
+    let mut st = g.conn().prepare(
+        "SELECT id, title, journal_date, updated_at, kind FROM pages WHERE kind != 'template'",
+    )?;
     let rows = st.query_map([], |r| {
         Ok((
             r.get::<_, String>(0)?,
@@ -873,6 +880,9 @@ pub fn hubs(g: &Graph, p: &HubsParams) -> ToolResult {
         if !hub.description.is_empty() {
             let _ = writeln!(out, "{}", truncate(&hub.description, 300));
         }
+        if let Some(t) = hub_template_id(g, hub.id)? {
+            let _ = writeln!(out, "Template page for new notes: {t}");
+        }
         for m in members {
             if let Some(mp) = g.get_page(m)? {
                 let mut parts = page_facets(g, &mp)?;
@@ -1262,7 +1272,6 @@ fn block_page(g: &Graph, b: &Block) -> Result<Page, ToolError> {
     let page = g
         .get_page(b.page_id)?
         .ok_or_else(|| err(format!("page of block {} not found", b.id)))?;
-    ensure_writable(&page)?;
     Ok(page)
 }
 
@@ -1345,6 +1354,372 @@ pub fn set_page_hub(g: &Graph, p: &SetPageHubParams) -> ToolResult {
             Ok(format!("[[{}]] is in no hub now\n", page.title))
         }
     }
+}
+
+fn refuse_date_title(title: &str) -> Result<(), ToolError> {
+    if NaiveDate::parse_from_str(title, "%Y-%m-%d").is_ok() {
+        return Err(err("dates are journals: pick another title"));
+    }
+    Ok(())
+}
+
+/// `create_hub`: an empty hub, optionally nested in another one.
+pub fn create_hub(g: &Graph, p: &CreateHubParams) -> ToolResult {
+    let title = p.title.trim();
+    refuse_date_title(title)?;
+    let parent = p
+        .hub
+        .as_deref()
+        .filter(|h| !h.trim().is_empty())
+        .map(|h| resolve_hub(g, h))
+        .transpose()?;
+    let hub = g.create_hub(title, p.description.as_deref().unwrap_or(""))?;
+    let mut out = format!("Created hub [[{}]] (id {})", hub.title, hub.id);
+    if let Some(parent) = parent {
+        g.add_to_hub(hub.id, parent.id)?;
+        let _ = write!(out, " in [[{}]]", parent.title);
+    }
+    out.push('\n');
+    Ok(out)
+}
+
+/// `convert_to_hub`: same defaults as the app's "Convert to hub" dialog.
+pub fn convert_to_hub(g: &Graph, p: &ConvertToHubParams) -> ToolResult {
+    let page = curated_page(g, &p.page)?;
+    let preview = g.hub_conversion_preview(page.id)?;
+    let given = |s: &Option<String>| {
+        s.as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    let title = given(&p.title).unwrap_or(preview.suggested_title);
+    refuse_date_title(&title)?;
+    let members = match &p.members {
+        // Explicit members must all be valid; suggested ones are filtered by the core.
+        Some(_) => clean_list(&p.members)
+            .iter()
+            .map(|m| curated_page(g, m).map(|m| m.id))
+            .collect::<Result<Vec<_>, _>>()?,
+        None => preview.members,
+    };
+    let keep_outline_as = given(&p.notes_title)
+        .or_else(|| (preview.prose_blocks > 0).then(|| format!("{title} (notes)")));
+    let blocks = preview.blocks;
+    let hub = g.convert_to_hub(
+        page.id,
+        &HubConversion {
+            title,
+            description: given(&p.description).unwrap_or(preview.suggested_description),
+            members: members.clone(),
+            keep_outline_as: keep_outline_as.clone(),
+        },
+    )?;
+    let joined = g.hub_members(hub.id)?;
+    // A given member can still be refused (it would nest the hub inside itself): say which.
+    if p.members.is_some()
+        && let Some(&missing) = members.iter().find(|m| !joined.contains(m))
+    {
+        let title = g.get_page(missing)?.map(|m| m.title).unwrap_or_default();
+        return Err(err(format!(
+            "[[{title}]] cannot be a member of [[{}]]",
+            hub.title
+        )));
+    }
+    let mut out = format!(
+        "[[{}]] is now a hub with {} members\n",
+        hub.title,
+        joined.len()
+    );
+    match keep_outline_as {
+        Some(n) => {
+            let _ = writeln!(out, "Its outline moved to [[{n}]]");
+        }
+        None if blocks > 0 => {
+            let _ = writeln!(
+                out,
+                "Removed {blocks} blocks that only held links or headings"
+            );
+        }
+        None => {}
+    }
+    Ok(out)
+}
+
+/// `convert_to_page`: a hub back to a note.
+pub fn convert_to_page(g: &Graph, p: &ConvertToPageParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let members = g.hub_members(hub.id)?.len();
+    let page = g.convert_to_note(hub.id)?;
+    Ok(format!(
+        "[[{}]] is now a page; its {members} members left the hub and are listed in it. \
+         The hub's template was deleted.\n",
+        page.title
+    ))
+}
+
+/// `delete_page`: a page, journal or hub with all its blocks.
+pub fn delete_page(g: &Graph, p: &DeletePageParams) -> ToolResult {
+    let page = resolve_page(g, &p.page)?;
+    let members = if page.is_hub() {
+        g.hub_members(page.id)?.len()
+    } else {
+        0
+    };
+    let linking: i64 = g.conn().query_row(
+        "SELECT COUNT(DISTINCT b.id) FROM refs r JOIN blocks b ON b.id = r.block_id
+         WHERE r.target_key=?1 AND b.page_id != ?2",
+        [title_key(&page.title), page.id.to_string()],
+        |r| r.get(0),
+    )?;
+    let blocks = page_block_count(g, page.id)?;
+    g.delete_page(page.id)?;
+    let mut out = format!("Deleted [[{}]] and its {blocks} blocks", page.title);
+    if page.is_hub() {
+        let _ = write!(out, "; {members} members left the hub, none was deleted");
+    }
+    if linking > 0 {
+        let _ = write!(out, "; {linking} blocks elsewhere still link to it");
+    }
+    out.push('\n');
+    Ok(out)
+}
+
+/// `rename_page`: rewrites the links to it.
+pub fn rename_page(g: &Graph, p: &RenamePageParams) -> ToolResult {
+    let page = resolve_page(g, &p.page)?;
+    if page.is_template() {
+        return Err(err("hub templates cannot be renamed"));
+    }
+    let renamed = g.rename_page(page.id, &p.title)?;
+    Ok(format!(
+        "Renamed [[{}]] to [[{}]] and updated its links\n",
+        page.title, renamed.title
+    ))
+}
+
+/// `set_page_aliases`.
+pub fn set_page_aliases(g: &Graph, p: &SetPageAliasesParams) -> ToolResult {
+    let page = curated_page(g, &p.page)?;
+    let own = |g: &Graph| g.aliases_of(page.id);
+    for a in clean_list(&p.remove) {
+        let Some(existing) = own(g)?.into_iter().find(|x| title_key(x) == title_key(&a)) else {
+            return Err(err(format!("{a:?} is not an alias of [[{}]]", page.title)));
+        };
+        g.set_alias(&existing, None)?;
+    }
+    for a in clean_list(&p.add) {
+        // Never take a name away from another page.
+        if let Ok(other) = resolve_page(g, &a)
+            && other.id != page.id
+        {
+            return Err(err(format!("{a:?} already names [[{}]]", other.title)));
+        }
+        g.set_alias(&a, Some(page.id))?;
+    }
+    let aliases = own(g)?;
+    Ok(if aliases.is_empty() {
+        format!("[[{}]] has no aliases\n", page.title)
+    } else {
+        format!("[[{}]] aliases: {}\n", page.title, aliases.join(", "))
+    })
+}
+
+/// `set_page_properties`.
+pub fn set_page_properties(g: &Graph, p: &SetPagePropertiesParams) -> ToolResult {
+    let page = resolve_page(g, &p.page)?;
+    let mut props = page.properties.clone();
+    for k in clean_list(&p.remove) {
+        if props.remove(&k).is_none() {
+            return Err(err(format!("[[{}]] has no property {k:?}", page.title)));
+        }
+    }
+    for (k, v) in p.set.iter().flatten() {
+        if k.trim().is_empty() {
+            return Err(err("empty property name"));
+        }
+        props.insert(k.trim().to_string(), v.clone().into());
+    }
+    let page = g.set_page_properties(page.id, props)?;
+    Ok(if page.properties.is_empty() {
+        format!("[[{}]] has no properties\n", page.title)
+    } else {
+        format!("[[{}]] {}\n", page.title, props_inline(&page.properties))
+    })
+}
+
+/// `move_block`: within a page or to another one; covers indent and outdent.
+pub fn move_block(g: &Graph, p: &MoveBlockParams) -> ToolResult {
+    let b = get_block(g, &p.block)?;
+    let page = match p.page.as_deref().filter(|s| !s.trim().is_empty()) {
+        Some(s) => append_target(g, s)?,
+        None => block_page(g, &b)?,
+    };
+    let anchor = |s: &Option<String>| -> Result<Option<BlockId>, ToolError> {
+        let Some(s) = s.as_deref().filter(|s| !s.trim().is_empty()) else {
+            return Ok(None);
+        };
+        let a = get_block(g, s)?;
+        if a.page_id != page.id {
+            return Err(err(format!("block {} is not on [[{}]]", a.id, page.title)));
+        }
+        Ok(Some(a.id))
+    };
+    let at = match (anchor(&p.parent)?, anchor(&p.before)?, anchor(&p.after)?) {
+        (parent, None, None) => Placement::LastChildOf(parent),
+        (None, Some(x), None) => Placement::Before(x),
+        (None, None, Some(x)) => Placement::After(x),
+        _ => return Err(err("pass only one of parent, before or after")),
+    };
+    if matches!(at, Placement::Before(x) | Placement::After(x) if x == b.id) {
+        return Err(err("a block cannot be moved next to itself"));
+    }
+    g.move_block(b.id, page.id, at)?;
+    Ok(format!("Moved (({})) on [[{}]]\n", b.id, page.title))
+}
+
+/// `rename_tag`: on every page, types of the same name included.
+pub fn rename_tag(g: &Graph, p: &RenameParams) -> ToolResult {
+    if g.pages_with_tag(&p.name)?.is_empty() {
+        return Err(err(format!("no page has the tag {:?}", p.name)));
+    }
+    let n = g.rename_tag(&p.name, &p.new_name)?;
+    Ok(format!(
+        "Renamed tag {:?} to {:?} on {n} pages\n",
+        p.name, p.new_name
+    ))
+}
+
+/// `delete_tag`.
+pub fn delete_tag(g: &Graph, p: &NameParams) -> ToolResult {
+    let n = g.remove_tag(&p.name)?;
+    if n == 0 {
+        return Err(err(format!("no page has the explicit tag {:?}", p.name)));
+    }
+    Ok(format!("Removed tag {:?} from {n} pages\n", p.name))
+}
+
+/// `set_type`: create a type and/or set its icon.
+pub fn set_type(g: &Graph, p: &SetTypeParams) -> ToolResult {
+    let name = g.create_type(&p.name)?;
+    if let Some(icon) = &p.icon {
+        g.set_type_icon(&name, Some(icon.trim()).filter(|i| !i.is_empty()))?;
+    }
+    Ok(format!("Type {name} saved\n"))
+}
+
+fn known_type(g: &Graph, name: &str) -> Result<(), ToolError> {
+    let key = title_key(name);
+    if !g.type_catalog()?.iter().any(|t| title_key(&t.name) == key) {
+        return Err(err(format!("no type {name:?} (see list_types)")));
+    }
+    Ok(())
+}
+
+/// `rename_type`.
+pub fn rename_type(g: &Graph, p: &RenameParams) -> ToolResult {
+    known_type(g, &p.name)?;
+    let n = g.rename_type(&p.name, &p.new_name)?;
+    Ok(format!(
+        "Renamed type {:?} to {:?} on {n} pages\n",
+        p.name, p.new_name
+    ))
+}
+
+/// `delete_type`.
+pub fn delete_type(g: &Graph, p: &NameParams) -> ToolResult {
+    known_type(g, &p.name)?;
+    let n = g.remove_type(&p.name)?;
+    Ok(format!(
+        "Deleted type {:?}; {n} pages have no type now\n",
+        p.name
+    ))
+}
+
+/// `set_hub_description`.
+pub fn set_hub_description(g: &Graph, p: &SetHubDescriptionParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    g.set_hub_description(hub.id, &p.description)?;
+    Ok(format!("Updated the description of [[{}]]\n", hub.title))
+}
+
+/// `list_templates`.
+pub fn list_templates(g: &Graph, _p: &ListParams) -> ToolResult {
+    let templates = g.templates()?;
+    if templates.is_empty() {
+        return Ok("No templates.".into());
+    }
+    let mut out = String::new();
+    for t in templates {
+        let kind = match t.kind {
+            TemplateKind::Page => "page",
+            TemplateKind::Block => "block",
+            TemplateKind::Hub => "hub",
+        };
+        let journal = if t.journal { ", journal template" } else { "" };
+        let _ = writeln!(out, "- {} ({kind}{journal}) (({}))", t.name, t.id);
+    }
+    Ok(out)
+}
+
+/// `insert_template`.
+pub fn insert_template(g: &Graph, p: &InsertTemplateParams) -> ToolResult {
+    let wanted = p.template.trim();
+    let found: Vec<_> = g
+        .templates()?
+        .into_iter()
+        .filter(|t| t.id.to_string() == wanted || title_key(&t.name) == title_key(wanted))
+        .collect();
+    let template = match found.as_slice() {
+        [t] => t.id,
+        [] => return Err(err(format!("no template {wanted:?} (see list_templates)"))),
+        _ => {
+            return Err(err(format!(
+                "several templates are named {wanted:?}: pass the id"
+            )));
+        }
+    };
+    let page = append_target(g, &p.page)?;
+    let parent = match p.parent.as_deref().filter(|s| !s.trim().is_empty()) {
+        Some(b) => {
+            let b = get_block(g, b)?;
+            if b.page_id != page.id {
+                return Err(err(format!("block {} is not on [[{}]]", b.id, page.title)));
+            }
+            Some(b.id)
+        }
+        None => None,
+    };
+    let roots = g.insert_template(template, page.id, Placement::LastChildOf(parent))?;
+    let mut out = format!("Inserted the template into [[{}]]:\n", page.title);
+    for id in roots {
+        if let Some(b) = g.get_block(id)? {
+            let _ = writeln!(out, "- {} (({id}))", truncate(&b.content, 80));
+        }
+    }
+    Ok(out)
+}
+
+/// `set_template`: mark a note as a template and/or choose the journal template.
+pub fn set_template(g: &Graph, p: &SetTemplateParams) -> ToolResult {
+    let page = curated_page(g, &p.page)?;
+    if p.template.is_none() && p.journal.is_none() {
+        return Err(err("pass template and/or journal"));
+    }
+    if let Some(on) = p.template {
+        g.set_page_template(page.id, on)?;
+    }
+    match p.journal {
+        Some(true) => g.set_journal_template(Some(page.id))?,
+        Some(false) if g.journal_template()? == Some(page.id) => g.set_journal_template(None)?,
+        _ => {}
+    }
+    let template = g.templates()?.into_iter().find(|t| t.page == page.id);
+    Ok(match template {
+        Some(t) if t.journal => format!("[[{}]] is the journal template\n", page.title),
+        Some(_) => format!("[[{}]] is a template\n", page.title),
+        None => format!("[[{}]] is not a template\n", page.title),
+    })
 }
 
 /// Renders a page for `synapse://` resources.
