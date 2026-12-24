@@ -106,6 +106,7 @@ class MemoryBackend implements GraphBackend {
       createdAt: 0,
       updatedAt: 0,
       isHub: false,
+      isTemplate: false,
       description: '',
       tags: const [],
       properties: const [],
@@ -214,7 +215,7 @@ class MemoryBackend implements GraphBackend {
     required int limit,
     int offset = 0,
   }) async => pages.values
-      .where((p) => includeJournals || p.journalDate == null)
+      .where((p) => (includeJournals || p.journalDate == null) && !p.isTemplate)
       .skip(offset)
       .take(limit)
       .toList();
@@ -366,7 +367,10 @@ class MemoryBackend implements GraphBackend {
     final q = query.toLowerCase();
     return pages.values
         .where(
-          (p) => p.journalDate == null && p.title.toLowerCase().contains(q),
+          (p) =>
+              p.journalDate == null &&
+              !p.isTemplate &&
+              p.title.toLowerCase().contains(q),
         )
         .take(limit)
         .map(
@@ -436,6 +440,9 @@ class MemoryBackend implements GraphBackend {
     List<String>? tags,
     String? pageType,
     bool clearType = false,
+    bool? isTemplate,
+    String? defaultType,
+    bool clearDefaultType = false,
   }) {
     pages[p.id] = PageDto(
       id: p.id,
@@ -445,6 +452,8 @@ class MemoryBackend implements GraphBackend {
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
       isHub: isHub ?? p.isHub,
+      isTemplate: isTemplate ?? p.isTemplate,
+      defaultType: clearDefaultType ? null : (defaultType ?? p.defaultType),
       description: description ?? p.description,
       tags: tags ?? p.tags,
       pageType: clearType ? null : (pageType ?? p.pageType),
@@ -855,6 +864,7 @@ class MemoryBackend implements GraphBackend {
     if (!_isHub(hubId)) throw Exception('Not a hub');
     return templates.putIfAbsent(hubId, () {
       final t = createPage('Template: ${pages[hubId]!.title}');
+      _put(t, isTemplate: true);
       return t.id;
     });
   }
@@ -874,6 +884,19 @@ class MemoryBackend implements GraphBackend {
   }
 
   @override
+  Future<PageDto> setHubDefaultType(String hubId, String? name) async {
+    if (!_isHub(hubId)) throw Exception('Not a hub');
+    final t = _normTag(name ?? '');
+    _put(pages[hubId]!, defaultType: t, clearDefaultType: t.isEmpty);
+    if (t.isNotEmpty) {
+      for (final m in _members(hubId)) {
+        if (!m.isHub) await setPageType(m.id, t);
+      }
+    }
+    return pages[hubId]!;
+  }
+
+  @override
   Future<PageDto> setHubDescription(String hubId, String description) async {
     if (!_isHub(hubId)) throw Exception('Not a hub');
     _put(pages[hubId]!, description: description);
@@ -890,6 +913,8 @@ class MemoryBackend implements GraphBackend {
     if (_reaches(pageId, hubId)) throw Exception('That would create a cycle');
     // A page belongs to one hub: adding it elsewhere moves it.
     hubsOfPage[pageId] = {hubId};
+    final type = pages[hubId]!.defaultType;
+    if (type != null && !_isHub(pageId)) await setPageType(pageId, type);
   }
 
   @override

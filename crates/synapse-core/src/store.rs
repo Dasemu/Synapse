@@ -336,7 +336,12 @@ impl Graph {
     pub fn all_titles(&self) -> Result<Vec<(String, PageId)>> {
         let mut st = self
             .conn
-            .prepare("SELECT title, id FROM pages UNION ALL SELECT alias, page_id FROM aliases")?;
+            // Templates are reached through their hub, never matched by name.
+            .prepare(
+                "SELECT title, id FROM pages WHERE kind != 'template'
+                 UNION ALL SELECT alias, page_id FROM aliases
+                 WHERE page_id NOT IN (SELECT id FROM pages WHERE kind = 'template')",
+            )?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         rows.map(|r| {
             let (t, id) = r?;
@@ -830,7 +835,7 @@ impl Graph {
              JOIN blocks b ON b.id = r.block_id JOIN pages p ON p.id = b.page_id
              WHERE r.target_key IN (SELECT title_key FROM pages WHERE id=?1
                                     UNION SELECT alias_key FROM aliases WHERE page_id=?1)
-               AND b.page_id != ?1
+               AND b.page_id != ?1 AND p.kind != 'template'
              ORDER BY b.updated_at DESC",
             BLOCK_COLS
                 .split(", ")

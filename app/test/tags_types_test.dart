@@ -194,7 +194,7 @@ void main() {
     expect(find.byKey(const ValueKey('type-row-Gente')), findsNothing);
   });
 
-  testWidgets('tags: explicit ones can be renamed, hub tags are locked', (
+  testWidgets('tags: only listed ones show, and they can be renamed', (
     tester,
   ) async {
     final b = await demo();
@@ -204,12 +204,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tt-tab-tags')));
     await settle(tester);
     expect(find.byKey(const ValueKey('tag-menu-math')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tag-locked-Anime')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tag-locked-persona')), findsOneWidget);
-    final tip = tester.widget<Tooltip>(
-      find.byKey(const ValueKey('tag-locked-Anime')),
-    );
-    expect(tip.message, contains('hub'));
+    // Tags implied by a hub or a type are not listed.
+    expect(find.byKey(const ValueKey('tag-row-Anime')), findsNothing);
+    expect(find.byKey(const ValueKey('tag-row-persona')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('tag-menu-math')));
     await settle(tester);

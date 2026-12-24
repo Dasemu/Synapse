@@ -17,6 +17,7 @@ void main() {
       createdAt: 0,
       updatedAt: 0,
       isHub: false,
+      isTemplate: false,
       description: '',
       tags: const [],
       properties: const ['owner:: ops'],

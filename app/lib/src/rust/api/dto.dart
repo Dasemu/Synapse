@@ -710,6 +710,12 @@ class PageDto {
   /// The page is a hub (no blocks; members list instead of an outline).
   final bool isHub;
 
+  /// The page is a hub's template: reached only from its hub.
+  final bool isTemplate;
+
+  /// Default type of this hub's notes.
+  final String? defaultType;
+
   /// Hub description (empty for notes).
   final String description;
 
@@ -731,6 +737,8 @@ class PageDto {
     required this.createdAt,
     required this.updatedAt,
     required this.isHub,
+    required this.isTemplate,
+    this.defaultType,
     required this.description,
     required this.tags,
     this.pageType,
@@ -746,6 +754,8 @@ class PageDto {
       createdAt.hashCode ^
       updatedAt.hashCode ^
       isHub.hashCode ^
+      isTemplate.hashCode ^
+      defaultType.hashCode ^
       description.hashCode ^
       tags.hashCode ^
       pageType.hashCode ^
@@ -763,6 +773,8 @@ class PageDto {
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt &&
           isHub == other.isHub &&
+          isTemplate == other.isTemplate &&
+          defaultType == other.defaultType &&
           description == other.description &&
           tags == other.tags &&
           pageType == other.pageType &&

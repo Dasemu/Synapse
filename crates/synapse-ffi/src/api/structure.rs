@@ -116,6 +116,14 @@ impl SynapseGraph {
         Ok(self.lock().hub_template(parse_id(&hub_id)?)?.to_string())
     }
 
+    /// Chooses the hub's default type, applied to all its notes (`None`: none).
+    pub fn set_hub_default_type(&self, hub_id: String, name: Option<String>) -> Result<PageDto> {
+        Ok(PageDto::from(&self.lock().set_hub_default_type(
+            parse_id(&hub_id)?,
+            name.as_deref(),
+        )?))
+    }
+
     /// Creates a note in the hub, starting from a copy of the hub's template.
     pub fn create_page_from_template(&self, hub_id: String, title: String) -> Result<PageDto> {
         let g = self.lock();

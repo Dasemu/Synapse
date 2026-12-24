@@ -763,8 +763,8 @@ class AppState extends ChangeNotifier {
       tab.pageType = page.pageType;
     }
     recent.removeWhere((p) => p.id == page.id);
-    // Hubs are folders, not pages: they never show up in recents.
-    if (!page.isHub) {
+    // Hubs are folders and templates belong to their hub: neither shows up in recents.
+    if (!page.isHub && !page.isTemplate) {
       recent.insert(
         0,
         PageBrief(

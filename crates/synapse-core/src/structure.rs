@@ -9,9 +9,12 @@
 //! ([`Graph::convert_to_hub`]).
 
 use crate::error::{Error, Result};
-use crate::model::{NewPage, Page, PageId, PageKind, Placement, RefKind, title_key};
+use crate::model::{
+    DEFAULT_TYPE_PROP, NewPage, Page, PageId, PageKind, Placement, RefKind, title_key,
+};
 use crate::parse::{extract_refs, find_close, property_split};
 use crate::store::{Graph, parse_id};
+use crate::tags::normalize_tag;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -394,6 +397,40 @@ impl Graph {
         Ok(page)
     }
 
+    /// Chooses the default type of `hub` (`None`: none). Its notes take it now, replacing
+    /// theirs, and so does every note put in the hub later. Sub-hubs keep their own setting;
+    /// clearing it leaves the notes as they are.
+    pub fn set_hub_default_type(&self, hub: PageId, name: Option<&str>) -> Result<Page> {
+        self.transaction(|g| {
+            let mut p = g.hub_page(hub)?;
+            let next = match name.and_then(normalize_tag) {
+                Some(n) => Some(g.create_type(&n)?),
+                None => None,
+            };
+            if p.default_type() != next.as_deref() {
+                match &next {
+                    Some(n) => {
+                        p.properties
+                            .insert(DEFAULT_TYPE_PROP.into(), n.as_str().into());
+                    }
+                    None => {
+                        p.properties.remove(DEFAULT_TYPE_PROP);
+                    }
+                }
+                p.updated_at = g.now_ms();
+                g.write_page(&p, &g.tick())?;
+            }
+            if let Some(n) = next {
+                for id in g.hub_members(hub)? {
+                    if g.get_page(id)?.is_some_and(|m| m.kind == PageKind::Note) {
+                        g.set_page_type(id, Some(&n))?;
+                    }
+                }
+            }
+            Ok(p)
+        })
+    }
+
     /// Members of `hub`: sub-hubs first, then notes, each by title key (existing, non-journal
     /// pages whose `hubs` contain it).
     pub fn hub_members(&self, hub: PageId) -> Result<Vec<PageId>> {
@@ -445,6 +482,8 @@ impl Graph {
             return Err(Error::Invalid("journals cannot be in hubs".into()));
         }
         let mut inside: Option<HashSet<PageId>> = None;
+        // The default type of the hub the page is entering, if it has one.
+        let mut hub_type = None;
         for &h in &next {
             if h == page {
                 return Err(Error::Invalid("a hub cannot contain itself".into()));
@@ -453,6 +492,7 @@ impl Graph {
                 continue;
             }
             let hub = self.hub_page(h)?;
+            hub_type = hub.default_type().map(String::from);
             if p.is_hub() {
                 let nested = match &inside {
                     Some(set) => set,
@@ -467,6 +507,12 @@ impl Graph {
             }
         }
         p.hubs = next;
+        // A hub's default type replaces whatever type the note had.
+        if let Some(t) = hub_type
+            && p.kind == PageKind::Note
+        {
+            p.types = vec![t];
+        }
         p.updated_at = self.now_ms();
         self.write_page(&p, &self.tick())?;
         tx.commit()?;
@@ -661,6 +707,8 @@ impl Graph {
                 .get_page(page)?
                 .ok_or_else(|| Error::NotFound(page.to_string()))?;
             p.kind = PageKind::Hub;
+            p.tags.clear();
+            p.types.clear();
             p.description = c.description.trim().to_string();
             p.updated_at = g.now_ms();
             g.write_page(&p, &g.tick())?;
@@ -691,6 +739,10 @@ impl Graph {
             }
             let description = std::mem::take(&mut p.description);
             p.kind = PageKind::Note;
+            p.properties.remove(DEFAULT_TYPE_PROP);
+            // What older data stored on the hub stays gone.
+            p.tags.clear();
+            p.types.clear();
             p.updated_at = g.now_ms();
             g.write_page(&p, &g.tick())?;
             if !description.is_empty() {

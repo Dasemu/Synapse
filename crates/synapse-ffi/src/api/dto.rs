@@ -16,6 +16,10 @@ pub struct PageDto {
     pub updated_at: i64,
     /// The page is a hub (no blocks; members list instead of an outline).
     pub is_hub: bool,
+    /// The page is a hub's template: reached only from its hub.
+    pub is_template: bool,
+    /// Default type of this hub's notes.
+    pub default_type: Option<String>,
     /// Hub description (empty for notes).
     pub description: String,
     /// Tag names (no pages) this page lists, sorted by name; its type implies a tag too.
@@ -51,8 +55,14 @@ impl From<&Page> for PageDto {
             created_at: p.created_at,
             updated_at: p.updated_at,
             is_hub: p.is_hub(),
+            is_template: p.is_template(),
+            default_type: p.default_type().map(String::from),
             description: p.description.clone(),
-            tags: p.tags.clone(),
+            tags: if p.is_hub() {
+                Vec::new()
+            } else {
+                p.tags.clone()
+            },
             page_type: p.page_type().map(String::from),
             properties: property_lines(&p.properties, &INTERNAL_PROPS),
         }

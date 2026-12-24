@@ -48,7 +48,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1001374055;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 561034192;
 
 // Section: executor
 
@@ -7206,6 +7206,63 @@ fn wire__crate__api__graph__SynapseGraph_set_collapsed_impl(
         },
     )
 }
+fn wire__crate__api__graph__SynapseGraph_set_hub_default_type_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SynapseGraph_set_hub_default_type",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SynapseGraph>,
+            >>::sse_decode(&mut deserializer);
+            let api_hub_id = <String>::sse_decode(&mut deserializer);
+            let api_name = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::graph::SynapseGraph::set_hub_default_type(
+                            &*api_that_guard,
+                            api_hub_id,
+                            api_name,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -10796,6 +10853,8 @@ impl SseDecode for crate::api::dto::PageDto {
         let mut var_createdAt = <i64>::sse_decode(deserializer);
         let mut var_updatedAt = <i64>::sse_decode(deserializer);
         let mut var_isHub = <bool>::sse_decode(deserializer);
+        let mut var_isTemplate = <bool>::sse_decode(deserializer);
+        let mut var_defaultType = <Option<String>>::sse_decode(deserializer);
         let mut var_description = <String>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
         let mut var_pageType = <Option<String>>::sse_decode(deserializer);
@@ -10808,6 +10867,8 @@ impl SseDecode for crate::api::dto::PageDto {
             created_at: var_createdAt,
             updated_at: var_updatedAt,
             is_hub: var_isHub,
+            is_template: var_isTemplate,
+            default_type: var_defaultType,
             description: var_description,
             tags: var_tags,
             page_type: var_pageType,
@@ -11771,124 +11832,130 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        128 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
+        128 => wire__crate__api__graph__SynapseGraph_set_hub_default_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__graph__SynapseGraph_set_journal_template_impl(
+        129 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
+        130 => wire__crate__api__graph__SynapseGraph_set_journal_template_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        131 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
+        131 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__graph__SynapseGraph_set_page_template_impl(
+        132 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        133 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
+        133 => wire__crate__api__graph__SynapseGraph_set_page_template_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        134 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
+        134 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        135 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
+        135 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
+        136 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => {
+        137 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        138 => {
             wire__crate__api__graph__SynapseGraph_templates_impl(port, ptr, rust_vec_len, data_len)
         }
-        138 => {
+        139 => {
             wire__crate__api__graph__SynapseGraph_timeline_impl(port, ptr, rust_vec_len, data_len)
         }
-        140 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
+        141 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        141 => wire__crate__api__graph__SynapseGraph_undo_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__graph__SynapseGraph_undo_group_begin_impl(
+        142 => wire__crate__api__graph__SynapseGraph_undo_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__graph__SynapseGraph_undo_group_begin_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__graph__SynapseGraph_undo_group_end_impl(
+        144 => wire__crate__api__graph__SynapseGraph_undo_group_end_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
+        145 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        145 => wire__crate__api__graph__SynapseGraph_update_block_impl(
+        146 => wire__crate__api__graph__SynapseGraph_update_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        146 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__sync__SyncService_connect_encrypted_impl(
+        147 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__sync__SyncService_connect_encrypted_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        148 => wire__crate__api__sync__SyncService_create_encrypted_impl(
+        149 => wire__crate__api__sync__SyncService_create_encrypted_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => {
+        150 => {
             wire__crate__api__sync__SyncService_disconnect_impl(port, ptr, rust_vec_len, data_len)
         }
-        152 => wire__crate__api__sync__SyncService_set_passphrase_impl(
+        153 => wire__crate__api__sync__SyncService_set_passphrase_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        154 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
-        155 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__crate__api__sync__SyncService_unlock_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
+        158 => wire__crate__api__sync__SyncService_unlock_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -11909,13 +11976,13 @@ fn pde_ffi_dispatcher_sync_impl(
         47 => wire__crate__api__importer__ImportService_open_impl(ptr, rust_vec_len, data_len),
         71 => wire__crate__api__graph__SynapseGraph_asset_path_impl(ptr, rust_vec_len, data_len),
         81 => wire__crate__api__graph__SynapseGraph_dir_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
-        150 => {
+        140 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
+        151 => {
             wire__crate__api__sync__SyncService_encrypted_graph_impl(ptr, rust_vec_len, data_len)
         }
-        151 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -13283,6 +13350,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::dto::PageDto {
             self.created_at.into_into_dart().into_dart(),
             self.updated_at.into_into_dart().into_dart(),
             self.is_hub.into_into_dart().into_dart(),
+            self.is_template.into_into_dart().into_dart(),
+            self.default_type.into_into_dart().into_dart(),
             self.description.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
             self.page_type.into_into_dart().into_dart(),
@@ -15191,6 +15260,8 @@ impl SseEncode for crate::api::dto::PageDto {
         <i64>::sse_encode(self.created_at, serializer);
         <i64>::sse_encode(self.updated_at, serializer);
         <bool>::sse_encode(self.is_hub, serializer);
+        <bool>::sse_encode(self.is_template, serializer);
+        <Option<String>>::sse_encode(self.default_type, serializer);
         <String>::sse_encode(self.description, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
         <Option<String>>::sse_encode(self.page_type, serializer);

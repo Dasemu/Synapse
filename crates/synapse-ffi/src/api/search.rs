@@ -83,7 +83,7 @@ impl SynapseGraph {
         // Read-only stopgap over the core tables until synapse-search lands.
         let mut st = g.conn().prepare_cached(
             "SELECT b.id, b.content, p.id, p.title FROM blocks b JOIN pages p ON p.id = b.page_id
-             WHERE b.content LIKE ?1 ESCAPE '\\' ORDER BY b.updated_at DESC LIMIT ?2",
+             WHERE b.content LIKE ?1 ESCAPE '\\' AND p.kind != 'template' ORDER BY b.updated_at DESC LIMIT ?2",
         )?;
         let rows = st.query_map((pattern, limit), |r| {
             Ok(BlockHit {
