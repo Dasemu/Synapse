@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "clipboard_channel.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "secret_store.h"
 
@@ -29,6 +30,8 @@ bool FlutterWindow::OnCreate() {
   capture_ = std::make_unique<CaptureChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
   RegisterSecretStore(flutter_controller_->engine()->messenger());
+  RegisterClipboardChannel(flutter_controller_->engine()->messenger(),
+                           GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

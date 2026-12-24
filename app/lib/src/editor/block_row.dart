@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../backend/graph_backend.dart';
+import '../platform/clipboard.dart';
 import '../state/app_state.dart';
 import '../state/held_key.dart';
 import '../state/keymap.dart';
@@ -14,6 +15,7 @@ import '../theme/theme.dart';
 import '../views/query_block.dart';
 import 'completion.dart';
 import 'markdown.dart';
+import 'paste.dart';
 import '../views/image_viewer.dart';
 import '../widgets/module_ui.dart';
 import '../widgets/template_picker.dart';
@@ -41,12 +43,18 @@ class BlockRow extends StatefulWidget {
     required this.node,
     required this.editing,
     required this.hasChildren,
+    this.selected = false,
+    this.selectionHead = false,
   });
 
   final OutlineController controller;
   final OutlineNode node;
   final bool editing;
   final bool hasChildren;
+  final bool selected;
+
+  /// The end of the block selection that the keys move: kept on screen.
+  final bool selectionHead;
 
   @override
   State<BlockRow> createState() => _BlockRowState();
@@ -58,6 +66,22 @@ class _BlockRowState extends State<BlockRow> {
 
   OutlineController get c => widget.controller;
   OutlineNode get n => widget.node;
+
+  @override
+  void didUpdateWidget(BlockRow old) {
+    super.didUpdateWidget(old);
+    if (widget.selectionHead && !old.selectionHead) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final policy in const [
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ]) {
+          Scrollable.ensureVisible(context, alignmentPolicy: policy).ignore();
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +108,13 @@ class _BlockRowState extends State<BlockRow> {
         onExit: (_) => setState(() => _hover = false),
         child: CustomPaint(
           painter: _GuidesPainter(depth, colors.line, _drop, colors.accent),
+          // Over the guides, so that a selection reads as one block of colour.
+          foregroundPainter: widget.selected
+              ? _SelectionPainter(
+                  depth * indentWidth,
+                  colors.accent.withAlpha(0x2E),
+                )
+              : null,
           child: Padding(
             padding: EdgeInsets.only(left: depth * indentWidth),
             child: Row(
@@ -259,6 +290,22 @@ class _DragFeedback extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SelectionPainter extends CustomPainter {
+  _SelectionPainter(this.left, this.color);
+  final double left;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Rect.fromLTRB(left + _gutter, 0, size.width, size.height),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_SelectionPainter old) =>
+      old.left != left || old.color != color;
 }
 
 /// Vertical indent guides plus the drop indicator.
@@ -774,6 +821,62 @@ class _BlockEditorState extends State<BlockEditor> {
     return true;
   }
 
+  // ------------------------------------------------------------- paste
+
+  /// Pastes at the caret. Text that describes several blocks (a list, paragraphs) becomes
+  /// blocks, unless `plain` asks for it as it is or the caret is inside a code fence.
+  Future<void> _paste({bool plain = false}) async {
+    // The row may be gone by the time the clipboard answers.
+    final (controller, node) = (c, n);
+    final text = await readPaste(plain: plain);
+    if (text == null || !mounted || controller.focusedId != node.id) return;
+    final v = _text.value;
+    final sel = v.selection.isValid
+        ? v.selection
+        : TextSelection.collapsed(offset: v.text.length);
+    final fenced = '```'.allMatches(sel.textBefore(v.text)).length.isOdd;
+    final blocks = plain || fenced || !text.trimRight().contains('\n')
+        ? const <PasteBlock>[]
+        : parseBlocks(text);
+    if (blocks.length > 1 ||
+        (blocks.length == 1 && blocks[0].children.isNotEmpty)) {
+      _closeCompletion();
+      if (!sel.isCollapsed) {
+        controller.setText(node, v.text.replaceRange(sel.start, sel.end, ''));
+      }
+      controller.pasteBlocks(node, blocks);
+      return;
+    }
+    // One block: without its list marker.
+    final inline = blocks.length == 1 ? blocks[0].content : text;
+    final next = TextEditingValue(
+      text: v.text.replaceRange(sel.start, sel.end, inline),
+      selection: TextSelection.collapsed(offset: sel.start + inline.length),
+    );
+    _text.value = next;
+    _last = next;
+    _pairer.replaced(next);
+    _textChanged();
+    controller.setText(node, next.text);
+    _updateCompletion();
+  }
+
+  Widget _contextMenu(BuildContext context, EditableTextState field) =>
+      AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: field.contextMenuAnchors,
+        buttonItems: [
+          for (final item in field.contextMenuButtonItems)
+            item.type == ContextMenuButtonType.paste
+                ? item.copyWith(
+                    onPressed: () {
+                      field.hideToolbar();
+                      _paste().ignore();
+                    },
+                  )
+                : item,
+        ],
+      );
+
   // -------------------------------------------------------------- keys
 
   RenderEditable? _editable() {
@@ -865,6 +968,7 @@ class _BlockEditorState extends State<BlockEditor> {
         _formatAction(k) != null ||
         _undoStep(k) != null ||
         (k.key == LogicalKeyboardKey.tab && !k.ctrl) ||
+        (k.key == LogicalKeyboardKey.keyV && k.ctrl && k.shift && !k.alt) ||
         k.key == LogicalKeyboardKey.escape ||
         k.key == LogicalKeyboardKey.arrowUp ||
         k.key == LogicalKeyboardKey.arrowDown;
@@ -1073,6 +1177,11 @@ class _BlockEditorState extends State<BlockEditor> {
 
     final format = _formatAction(k);
     if (format != null && _format(format)) return KeyEventResult.handled;
+    // Ctrl+Shift+V: paste without formatting.
+    if (key == LogicalKeyboardKey.keyV && ctrl && shift && !alt) {
+      _paste(plain: true).ignore();
+      return KeyEventResult.handled;
+    }
 
     if (_completing) {
       if (key == LogicalKeyboardKey.arrowDown) {
@@ -1157,6 +1266,11 @@ class _BlockEditorState extends State<BlockEditor> {
         if (up != n.collapsed && c.hasChildren(n)) c.toggleCollapsed(n);
         return KeyEventResult.handled;
       }
+      // Shift+Up/Down past the edge of the text selects the block.
+      if (shift && !alt && !ctrl && _onEdgeLine(top: up)) {
+        c.select(n);
+        return KeyEventResult.handled;
+      }
       if (shift || alt || ctrl) return KeyEventResult.ignored;
       if (!_onEdgeLine(top: up)) return KeyEventResult.ignored;
       final other = up ? c.previousVisible(n) : c.nextVisible(n);
@@ -1221,18 +1335,27 @@ class _BlockEditorState extends State<BlockEditor> {
             ),
           ),
         ),
-        child: TextField(
-          key: _fieldKey,
-          controller: _text,
-          focusNode: _focus,
-          onChanged: _onChanged,
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          style: blockTextStyle(context).copyWith(fontFamily: uiFont),
-          cursorColor: colors.accent,
-          cursorWidth: 1.6,
-          decoration: const InputDecoration.collapsed(hintText: null),
+        child: Actions(
+          // Ctrl+V and the like: the field's own paste only knows plain text.
+          actions: {
+            PasteTextIntent: CallbackAction<PasteTextIntent>(
+              onInvoke: (_) => _paste(),
+            ),
+          },
+          child: TextField(
+            key: _fieldKey,
+            controller: _text,
+            focusNode: _focus,
+            onChanged: _onChanged,
+            contextMenuBuilder: _contextMenu,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            style: blockTextStyle(context).copyWith(fontFamily: uiFont),
+            cursorColor: colors.accent,
+            cursorWidth: 1.6,
+            decoration: const InputDecoration.collapsed(hintText: null),
+          ),
         ),
       ),
     );

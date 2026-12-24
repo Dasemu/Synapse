@@ -63,6 +63,14 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
   indent/outdent (direct outdenting), Backspace at start merges into the previous
   block, Delete at end pulls the next one in, ↑/↓/←/→ cross block edges, Alt+Shift+↑/↓ move
   among siblings, Ctrl+↑/↓ collapse/expand, Ctrl+Enter cycles TODO/DONE, Esc leaves editing.
+- Block selection: Shift+↑/↓ on the first or last line of a block selects it, and again reaches
+  further (a block always takes its subtree). ↑/↓ select the neighbour, Tab/Shift+Tab indent and
+  outdent, Alt+Shift+↑/↓ move, Ctrl+C / Ctrl+X copy and cut as a Markdown list, Ctrl+V pastes
+  after the selection, Delete/Backspace delete, Enter edits, Esc clears.
+- Pasting keeps the formatting: the clipboard's HTML becomes Markdown (`editor/html_markdown.dart`,
+  read through the runners' `synapse/clipboard` channel), and list items and paragraphs become
+  blocks (`editor/paste.dart`). Ctrl+Shift+V pastes the plain text as it is. Inside a code fence
+  the paste is inserted as text.
 - `[[`, `((` auto-pair (skipped when typing outruns the app); typing `]]` or `))` goes over the
   closing brackets it added. `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - Fast typing: the platform inserts a key only after the app has declined it, and a new block gets
