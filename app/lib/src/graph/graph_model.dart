@@ -61,25 +61,6 @@ class GraphModel {
   /// Whether the graph has any hub (folder-like page).
   late final bool hasHubs = data.nodes.any((n) => n.isHub);
 
-  /// Hubs that are the home hub of the most pages first (journals excluded); ties by index.
-  /// A hub's position here is its colour rank in the hub grouping.
-  late final List<int> hubOrder = () {
-    final count = <int, int>{};
-    for (var i = 0; i < nodeCount; i++) {
-      final h = node(i).homeHub;
-      if (h != null && !isJournal(i)) count[h] = (count[h] ?? 0) + 1;
-    }
-    return count.keys.toList()..sort((a, b) {
-      final c = count[b]!.compareTo(count[a]!);
-      return c != 0 ? c : a.compareTo(b);
-    });
-  }();
-
-  /// Hub node index → colour rank (see [hubOrder]).
-  late final Map<int, int> hubRank = {
-    for (var r = 0; r < hubOrder.length; r++) hubOrder[r]: r,
-  };
-
   /// Members of each hub: the targets of its `CONTAINS` edges (hub -> member), in edge order.
   late final Map<int, Set<int>> hubMembers = () {
     final m = <int, Set<int>>{};
@@ -90,6 +71,54 @@ class GraphModel {
       (m[hub] ??= <int>{}).add(page);
     }
     return m;
+  }();
+
+  /// Where each hub sits in its family (a root hub and all its sub-hubs). `family` is the
+  /// colour rank of the root (families with the most pages first, journals excluded; ties
+  /// by index); `shade` is 0 for the root and counts its sub-hubs depth first, by title.
+  late final Map<int, ({int family, int shade})> hubColors = () {
+    final hubs = [
+      for (var i = 0; i < nodeCount; i++)
+        if (isHub(i)) i,
+    ];
+    final nested = {for (final m in hubMembers.values) ...m};
+    int byTitle(int a, int b) =>
+        node(a).title.toLowerCase().compareTo(node(b).title.toLowerCase());
+    // A hub belongs to the first family that reaches it (cycles, shared sub-hubs).
+    final rootOf = <int, int>{};
+    final families = <int, List<int>>{};
+    void visit(int hub, int root) {
+      if (rootOf.containsKey(hub)) return;
+      rootOf[hub] = root;
+      (families[root] ??= []).add(hub);
+      final subs = [
+        for (final m in hubMembers[hub] ?? const <int>{})
+          if (isHub(m)) m,
+      ]..sort(byTitle);
+      for (final s in subs) {
+        visit(s, root);
+      }
+    }
+
+    // Root hubs first; what is left only hangs from a cycle.
+    for (final h in [...hubs.where((h) => !nested.contains(h)), ...hubs]) {
+      visit(h, h);
+    }
+    final pages = <int, int>{};
+    for (var i = 0; i < nodeCount; i++) {
+      final root = rootOf[node(i).homeHub];
+      if (root != null && !isJournal(i)) pages[root] = (pages[root] ?? 0) + 1;
+    }
+    final roots = families.keys.toList()
+      ..sort((a, b) {
+        final c = (pages[b] ?? 0).compareTo(pages[a] ?? 0);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    return {
+      for (var f = 0; f < roots.length; f++)
+        for (var k = 0; k < families[roots[f]]!.length; k++)
+          families[roots[f]]![k]: (family: f, shade: k),
+    };
   }();
 
   /// Layout-only springs from every page in `nodes` to its home hub, so folders cluster.

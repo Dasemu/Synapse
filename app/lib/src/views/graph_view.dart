@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../backend/graph_backend.dart';
@@ -11,6 +12,9 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/dates.dart';
 import 'timeline_view.dart';
+
+/// Preference holding the filters and colouring of the graph, kept until changed back.
+const graphViewPref = 'graph.view';
 
 /// Loads the page-level graph after pending writes have reached the core.
 Future<GraphModel> loadGraphModel(AppState app) async {
@@ -38,7 +42,9 @@ class _GraphViewState extends State<GraphView> {
   GraphModel? _model;
   Object? _error;
   GraphFilter _filter = const GraphFilter();
-  ColorBy _colorBy = ColorBy.cluster;
+
+  /// Network mode colouring; null = hubs when the graph has any, else clusters.
+  ColorBy? _colorBy;
 
   /// Clusters mode grouping; null = hubs when the graph has any, else communities.
   ClusterBy? _clusterBy;
@@ -50,7 +56,54 @@ class _GraphViewState extends State<GraphView> {
   @override
   void initState() {
     super.initState();
+    _restoreView();
     _load();
+  }
+
+  Map<String, dynamic> get _savedView {
+    final v = AppScope.read(context).pref(graphViewPref);
+    return v is Map ? v.cast<String, dynamic>() : const {};
+  }
+
+  /// Everything but the tag, which needs the model (see [_load]).
+  void _restoreView() {
+    final v = _savedView;
+    String? day(Object? d) =>
+        d is String && DateTime.tryParse(d) != null ? d : null;
+    final from = day(v['from']), to = day(v['to']);
+    final minDegree = v['minDegree'];
+    _filter = GraphFilter(
+      journals: v['journals'] != false,
+      orphans: v['orphans'] != false,
+      minDegree: minDegree is int ? minDegree.clamp(0, 10) : 0,
+      from: from != null && to != null ? from : null,
+      to: from != null && to != null ? to : null,
+      kinds: v['mentions'] == false
+          ? ({...const GraphFilter().kinds}..remove(EdgeKind.mention))
+          : const GraphFilter().kinds,
+    );
+    _colorBy = ColorBy.values.asNameMap()[v['colorBy']];
+    _clusterBy = ClusterBy.values.asNameMap()[v['clusterBy']];
+  }
+
+  /// Saves the settings that differ from the defaults (the search box is not one of them).
+  void _saveView() {
+    final m = _model;
+    if (m == null) return;
+    final f = _filter;
+    final view = <String, dynamic>{
+      if (!f.journals) 'journals': false,
+      if (!f.orphans) 'orphans': false,
+      if (!f.kinds.contains(EdgeKind.mention)) 'mentions': false,
+      if (f.minDegree > 0) 'minDegree': f.minDegree,
+      if (f.tag != null) 'tag': m.node(f.tag!).id,
+      if (f.from != null) 'from': f.from,
+      if (f.to != null) 'to': f.to,
+      if (_colorBy != null) 'colorBy': _colorBy!.name,
+      if (_clusterBy != null) 'clusterBy': _clusterBy!.name,
+    };
+    if (mapEquals(view, _savedView)) return;
+    AppScope.read(context).setPref(graphViewPref, view.isEmpty ? null : view);
   }
 
   @override
@@ -81,9 +134,12 @@ class _GraphViewState extends State<GraphView> {
           );
         }
       }
+      final tagId = _savedView['tag'];
+      final tag = tagId is String ? m.indexOf(tagId) : null;
       setState(() {
         _model = m;
         _focus = focus;
+        _filter = _filter.copyWith(tag: () => tag);
       });
       _rebuildSub();
     } catch (e) {
@@ -102,6 +158,7 @@ class _GraphViewState extends State<GraphView> {
 
   void _setFilter(GraphFilter f) {
     setState(() => _filter = f);
+    _saveView();
     _rebuildSub();
   }
 
@@ -328,7 +385,9 @@ class _GraphViewState extends State<GraphView> {
             hint: 'Any tag',
             items: {
               null: 'Any tag',
-              for (final t in m.tags.take(40)) t: '#${m.node(t).title}',
+              // The selected tag is listed even if it is no longer among the top ones.
+              for (final t in {...m.tags.take(40), ?_filter.tag})
+                t: '#${m.node(t).title}',
             },
             onChanged: (t) => _setFilter(_filter.copyWith(tag: () => t)),
           ),
@@ -368,7 +427,7 @@ class _GraphViewState extends State<GraphView> {
             ),
           if (_mode == GraphMode.network)
             _Dropdown<ColorBy>(
-              value: _colorBy,
+              value: _colorBy ?? (m.hasHubs ? ColorBy.hub : ColorBy.cluster),
               hint: 'Colour',
               items: const {
                 ColorBy.cluster: 'Colour: cluster',
@@ -376,7 +435,10 @@ class _GraphViewState extends State<GraphView> {
                 ColorBy.hub: 'Colour: hub',
                 ColorBy.none: 'Colour: none',
               },
-              onChanged: (c) => setState(() => _colorBy = c ?? ColorBy.cluster),
+              onChanged: (c) {
+                setState(() => _colorBy = c);
+                _saveView();
+              },
             ),
           if (_mode == GraphMode.clusters)
             _Dropdown<ClusterBy>(
@@ -390,6 +452,7 @@ class _GraphViewState extends State<GraphView> {
               },
               onChanged: (v) {
                 _clusterBy = v;
+                _saveView();
                 _rebuildSub();
               },
             ),

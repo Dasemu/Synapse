@@ -37,6 +37,36 @@ List<Color> graphPalette(Brightness b) => b == Brightness.light
         Color(0xFFC4C46E), Color(0xFF86AFC4),
       ];
 
+/// Sub-hub variations of a family colour, as (hue degrees, lightness) offsets.
+const _shades = [
+  (10.0, 0.12),
+  (-10.0, -0.10),
+  (-10.0, 0.14),
+  (10.0, -0.12),
+  (0.0, 0.20),
+  (0.0, -0.16),
+];
+
+/// The colour of group [index] (negative: no group). The tens count the shade: 0 is the
+/// palette colour itself, the rest are slight deviations of it, for sub-hubs.
+Color groupColor(List<Color> palette, int index) {
+  final base = palette[index % palette.length];
+  final shade = index ~/ palette.length;
+  if (shade == 0) return base;
+  final (hue, light) = _shades[(shade - 1) % _shades.length];
+  final c = HSLColor.fromColor(base);
+  return c
+      .withHue((c.hue + hue) % 360)
+      .withLightness((c.lightness + light).clamp(0.2, 0.85))
+      .toColor();
+}
+
+/// [groupColor] index of the pages of hub [hub]: its family, plus its shade.
+int hubColorIndex(GraphModel g, int hub) {
+  final c = g.hubColors[hub];
+  return c == null || c.family >= 10 ? -1 : c.shade * 10 + c.family;
+}
+
 /// Remembers node positions by page id across views, so switching modes or filters keeps
 /// the picture stable.
 class PositionCache {
@@ -71,7 +101,7 @@ class NetworkCanvas extends StatefulWidget {
     super.key,
     required this.sub,
     required this.onTap,
-    this.colorBy = ColorBy.cluster,
+    this.colorBy,
     this.hulls = false,
     this.focus,
     this.brain,
@@ -81,7 +111,9 @@ class NetworkCanvas extends StatefulWidget {
 
   final SubGraph sub;
   final void Function(int global) onTap;
-  final ColorBy colorBy;
+
+  /// Null colours by hub when the graph has any, else by cluster.
+  final ColorBy? colorBy;
   final bool hulls;
 
   /// Highlighted node (local graph, brain).
@@ -101,6 +133,10 @@ class NetworkCanvasState extends State<NetworkCanvas>
   LayoutEngine? _engine;
   Float32List _pos = Float32List(0);
   double _alpha = 1;
+
+  ColorBy get _colorBy =>
+      widget.colorBy ??
+      (widget.sub.model.hasHubs ? ColorBy.hub : ColorBy.cluster);
 
   /// Generation whose layout loop is running, if any.
   int? _loopGen;
@@ -192,7 +228,7 @@ class NetworkCanvasState extends State<NetworkCanvas>
       );
       // Hubs are a little larger; the painter adds a ring around them.
       if (n.isHub) _radius[k] = _radius[k] * 1.2 + 1.5;
-      _colorIndex[k] = switch (widget.colorBy) {
+      _colorIndex[k] = switch (_colorBy) {
         ColorBy.cluster => n.cluster < 10 ? n.cluster : -1,
         ColorBy.tag =>
           n.primaryTag == null
@@ -201,13 +237,7 @@ class NetworkCanvasState extends State<NetworkCanvas>
                   final i = g.tags.indexOf(n.primaryTag!);
                   return i >= 0 && i < 10 ? i : -1;
                 })(),
-        ColorBy.hub =>
-          n.homeHub == null
-              ? -1
-              : (() {
-                  final r = g.hubRank[n.homeHub!] ?? -1;
-                  return r < 10 ? r : -1;
-                })(),
+        ColorBy.hub => n.homeHub == null ? -1 : hubColorIndex(g, n.homeHub!),
         ColorBy.tagGroup => (() {
           final t = g.homeTag(sub.nodes[k]);
           final r = t == null ? -1 : (g.tagGroupRank[t] ?? -1);
@@ -641,7 +671,9 @@ class _NetworkPainter extends CustomPainter {
       if (pts.n == 0) continue;
       var c = ci == -3
           ? colors.accent
-          : (ci == -2 ? journalColor : (ci < 0 ? colors.muted : palette[ci]));
+          : (ci == -2
+                ? journalColor
+                : (ci < 0 ? colors.muted : groupColor(palette, ci)));
       if (dim) c = c.withValues(alpha: 0.25);
       if (brain != null) c = colors.faint;
       canvas.drawRawPoints(
@@ -697,7 +729,7 @@ class _NetworkPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(pos[2 * k], pos[2 * k + 1]),
         s._radius[k],
-        Paint()..color = ci < 0 ? colors.ink : palette[ci],
+        Paint()..color = ci < 0 ? colors.ink : groupColor(palette, ci),
       );
     }
     if (focusLocal != null) {
@@ -814,23 +846,24 @@ class _NetworkPainter extends CustomPainter {
     double scale,
   ) {
     final g = sub.model;
-    final by = state.widget.colorBy;
+    final by = state._colorBy;
     final byHub = by == ColorBy.hub;
     final byTag = by == ColorBy.tagGroup;
     final groups = <int, List<Offset>>{};
     for (var k = 0; k < sub.length; k++) {
       final n = g.node(sub.nodes[k]);
+      // Hub hulls are grouped by hub node, the others by colour rank.
       final int c;
       if (byHub) {
         final h = n.homeHub;
-        c = h == null ? -1 : (g.hubRank[h] ?? -1);
+        c = h == null || hubColorIndex(g, h) < 0 ? -1 : h;
       } else if (byTag) {
         final t = g.homeTag(sub.nodes[k]);
         c = t == null ? -1 : (g.tagGroupRank[t] ?? -1);
       } else {
         c = n.cluster;
       }
-      if (c < 0 || c >= 10) continue;
+      if (c < 0 || (!byHub && c >= 10)) continue;
       groups.putIfAbsent(c, () => []).add(Offset(pos[2 * k], pos[2 * k + 1]));
     }
     final labels = <_HullLabel>[];
@@ -840,7 +873,9 @@ class _NetworkPainter extends CustomPainter {
       final hull = convexHull(core);
       if (hull.length < 3) continue;
       final path = Path()..addPolygon(hull, true);
-      final color = palette[c];
+      final color = byHub
+          ? groupColor(palette, hubColorIndex(g, c))
+          : palette[c];
       canvas.drawPath(
         path,
         Paint()
@@ -866,7 +901,7 @@ class _NetworkPainter extends CustomPainter {
         labels.add(
           _HullLabel(
             c,
-            byHub ? g.node(g.hubOrder[c]).title : g.tagLabel(g.tagGroups[c]),
+            byHub ? g.node(c).title : g.tagLabel(g.tagGroups[c]),
             Offset(cx / core.length, cy / core.length),
             (x1 - x0) * scale,
           ),

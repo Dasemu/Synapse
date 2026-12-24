@@ -236,12 +236,15 @@ One view (sidebar "Graph", Ctrl+Shift+G) with a mode selector:
 - **Network**: force-directed graph of pages (journals shown by default). Edges: links, tags,
   property refs, block refs/embeds (aggregated per page) and dashed mentions (unlinked
   references: a page title appearing as whole words in another page's text). Node size by
-  degree + backlinks, colour by cluster, primary tag or home hub. Hubs (a page kind: folders of
+  degree + backlinks, colour by hub (default when the graph has hubs), cluster (default
+  otherwise) or primary tag. By hub, a root hub and everything under it share a colour and each
+  sub-hub takes a slight shade of it; the local graph panels colour the same way. Hubs (a page kind: folders of
   notes) are drawn larger with a ring in every mode including Synapses (one batched draw per
   size), connected to their members by thin solid "contains" edges (CONTAINS, structural, on by
   default), both marked in the legend. Filters: title, tag, created date
   range, min links, orphans, journals, mentions. Drag nodes, hover highlights neighbours,
-  wheel/pinch zoom, tap opens the page.
+  wheel/pinch zoom, tap opens the page. The filters (all but the search box), the colouring and
+  the cluster grouping are saved (`graph.view` preference) until changed back.
 - **Synapses**: `related()` spreading activation from a focus page; brightness/size =
   activation, edge thickness = Hebbian synapse weight, a pulse travels outward by hops.
 - **Clusters**: soft hulls grouped by "Hubs" (home hub, default when the graph has hubs; hull
@@ -249,7 +252,8 @@ One view (sidebar "Graph", Ctrl+Shift+G) with a mode selector:
   members to their hub), by "Tags" (each page goes to its most widely used tag, ties
   alphabetical; hull labelled with the tag name; springs pull pages to the best connected page
   of the tag; journals and untagged pages stay out) or by "Communities" (Louvain: groups found
-  automatically from link density, no names). Colours follow group size.
+  automatically from link density, no names). Colours follow group size; by hubs they follow
+  the hub families, as in the network.
 - **Tree**: every page appears exactly once. Hubs first (root hubs, then members
   recursively, cycle-safe, folder glyph; membership = CONTAINS edges; a page is in one hub),
   then namespaces (`a/b/c` titles, straight off the centre) for pages in no hub, then the
