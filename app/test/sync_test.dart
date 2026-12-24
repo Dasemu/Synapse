@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:synapse/src/state/sync_controller.dart';
 import 'package:synapse/src/theme/theme.dart';
 import 'package:synapse/src/views/journals_view.dart';
 import 'package:synapse/src/views/page_screen.dart';
+import 'package:synapse/src/views/quick_switcher.dart';
 import 'package:synapse/src/views/settings_view.dart';
 import 'package:synapse/src/views/shell.dart';
 
@@ -66,6 +68,11 @@ Future<(AppState, FakeSync, MemoryBackend)> pumpShell(
 }
 
 void main() {
+  // As on desktop: the focus manager follows the window's lifecycle.
+  debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+  TestWidgetsFlutterBinding.ensureInitialized();
+  debugDefaultTargetPlatformOverride = null;
+
   test('warns about unencrypted public addresses only', () {
     for (final url in [
       'http://notes.example.com',
@@ -310,6 +317,47 @@ void main() {
     app.dispose();
   });
 
+  testWidgets('Ctrl+K works after a remote change while the window was away', (
+    tester,
+  ) async {
+    final fake = FakeSync();
+    final settings = MemorySettings()
+      ..data = {
+        'prefs': {
+          'sync.enabled': true,
+          'sync.url': 'https://h.example',
+          'sync.graph': 'g',
+        },
+      };
+    final secrets = MemorySecretStore()..values[syncTokenSecret] = 't';
+    await tester.pumpWidget(
+      SynapseApp(
+        backend: backendWith(fake),
+        settings: settings,
+        secrets: secrets,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Click to start writing…').first);
+    await tester.pumpAndSettle();
+
+    // Alt-tab: Flutter parks the focus at the root, and the view that held it is rebuilt.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    fake.current = snapshot(remoteChanges: 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickSwitcher), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('typed text survives a remote change', (tester) async {
     final fake = FakeSync();
     final backend = backendWith(fake);
@@ -327,6 +375,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sync-indicator')), findsOneWidget);
+    // Only the gear opens the settings: the indicator just shows the state.
+    await tester.tap(find.byKey(const ValueKey('sync-indicator')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsNothing);
 
     await tester.tap(find.text('Click to start writing…').first);
     await tester.pumpAndSettle();

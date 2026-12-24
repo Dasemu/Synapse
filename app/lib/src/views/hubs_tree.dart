@@ -6,6 +6,7 @@ import '../backend/graph_backend.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/pickers.dart';
+import '../widgets/type_icon.dart';
 
 /// Sidebar "HUBS" section: a collapsible folder tree (root hubs, their sub-hubs and pages).
 /// Always visible, with a "+" to create a hub; root hubs start expanded.
@@ -19,6 +20,9 @@ class HubsSection extends StatefulWidget {
 }
 
 class _HubsSectionState extends State<HubsSection> {
+  /// Pages listed under an unfolded hub before the "more" row.
+  static const _maxPages = 5;
+
   HubsDto? _data;
   Map<String, HubDto> _byId = const {};
   int? _generation;
@@ -105,12 +109,42 @@ class _HubsSectionState extends State<HubsSection> {
         isHub: true,
         expanded: expanded,
         selected: widget.selectedId == hub.id,
-        onToggle: () => _toggle(hub.id),
+        onToggle: hub.members.isEmpty ? null : () => _toggle(hub.id),
         onTap: () => widget.onOpen(hub.id),
       ),
     );
     if (!expanded) return;
-    // Only sub-hubs are children here; notes are listed on the hub's own screen.
+    // A hub without sub-hubs shows its first pages; otherwise only the sub-hubs are
+    // children and the pages stay on the hub's own screen.
+    if (hub.subHubs.isEmpty) {
+      for (final m in hub.members.take(_maxPages)) {
+        out.add(
+          _TreeRow(
+            key: ValueKey('hub-$at/${m.id}'),
+            label: m.title,
+            pageType: m.pageType,
+            depth: depth + 1,
+            isHub: false,
+            selected: widget.selectedId == m.id,
+            onTap: () => widget.onOpen(m.id),
+          ),
+        );
+      }
+      final rest = hub.members.length - _maxPages;
+      if (rest > 0) {
+        out.add(
+          _TreeRow(
+            key: ValueKey('hub-$at-more'),
+            label: '$rest more…',
+            depth: depth + 1,
+            isHub: false,
+            showIcon: false,
+            selected: false,
+            onTap: () => widget.onOpen(hub.id),
+          ),
+        );
+      }
+    }
     for (final m in hub.members) {
       final sub = hub.subHubs.contains(m.id) ? _byId[m.id] : null;
       if (sub != null && !inner.contains(sub.id)) {
@@ -171,7 +205,11 @@ class _TreeRow extends StatefulWidget {
     required this.onTap,
     this.expanded = false,
     this.onToggle,
+    this.pageType,
+    this.showIcon = true,
   });
+  final String? pageType;
+  final bool showIcon;
   final String label;
   final int depth;
   final bool isHub;
@@ -236,16 +274,18 @@ class _TreeRowState extends State<_TreeRow> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      Icon(
-                        widget.isHub
-                            ? (widget.expanded
-                                  ? Icons.folder_open_outlined
-                                  : Icons.folder_outlined)
-                            : Icons.description_outlined,
-                        size: 14,
-                        color: active ? colors.accent : colors.faint,
-                      ),
+                      if (widget.showIcon)
+                        Icon(
+                          widget.isHub
+                              ? (widget.expanded
+                                    ? Icons.folder_open_outlined
+                                    : Icons.folder_outlined)
+                              : Icons.description_outlined,
+                          size: 14,
+                          color: active ? colors.accent : colors.faint,
+                        ),
                       const SizedBox(width: 8),
+                      TypeIcon(widget.pageType, size: 12, gap: 5),
                       Expanded(
                         child: Text(
                           widget.label,

@@ -38,6 +38,36 @@ class _ShellState extends State<Shell> {
   bool _sidebar = true;
   final _scaffold = GlobalKey<ScaffoldState>();
 
+  /// Holds the focus when nothing else does: the shortcuts only hear keys from below them.
+  final _focus = FocusNode();
+  late final _lifecycle = AppLifecycleListener(onResume: _reclaimFocus);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// On desktop Flutter parks the focus at the root while the window is away and hands it back
+  /// afterwards. If the focused view was rebuilt meanwhile (a sync), it stays at the root.
+  void _reclaimFocus() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final manager = FocusManager.instance;
+        if (mounted && manager.primaryFocus == manager.rootScope) {
+          _focus.requestFocus();
+        }
+      })
+      ..ensureVisualUpdate();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -97,6 +127,7 @@ class _ShellState extends State<Shell> {
           if (e.buttons & kForwardMouseButton != 0) app.forward();
         },
         child: Focus(
+          focusNode: _focus,
           autofocus: true,
           onKeyEvent: (_, e) => app.undo.onKey(e),
           // Its own scope: the focus held above would make fields inside ignore `autofocus`.

@@ -258,6 +258,9 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   Future<void> setCollapsed({required String id, required bool collapsed});
 
+  /// Chooses the hub's default type, applied to all its notes (`None`: none).
+  Future<PageDto> setHubDefaultType({required String hubId, String? name});
+
   Future<PageDto> setHubDescription({
     required String hubId,
     required String description,

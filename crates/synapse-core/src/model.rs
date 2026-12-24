@@ -7,6 +7,9 @@ pub type BlockId = Uuid;
 /// Free-form properties (`key:: value` in block Markdown).
 pub type Properties = serde_json::Map<String, serde_json::Value>;
 
+/// Hub property naming the type of its notes.
+pub const DEFAULT_TYPE_PROP: &str = "default-type";
+
 pub fn new_id() -> Uuid {
     Uuid::now_v7()
 }
@@ -79,9 +82,19 @@ impl Page {
     pub fn is_journal(&self) -> bool {
         self.journal_date.is_some()
     }
-    /// The page's single type, if any.
+    /// The page's single type, if any. Hubs have none (older data may still store one).
     pub fn page_type(&self) -> Option<&str> {
-        self.types.first().map(String::as_str)
+        self.types
+            .first()
+            .filter(|_| !self.is_hub())
+            .map(String::as_str)
+    }
+    /// The type the notes of this hub get, if it chose one.
+    pub fn default_type(&self) -> Option<&str> {
+        self.properties
+            .get(DEFAULT_TYPE_PROP)
+            .filter(|_| self.is_hub())
+            .and_then(serde_json::Value::as_str)
     }
     pub fn is_hub(&self) -> bool {
         self.kind == PageKind::Hub
