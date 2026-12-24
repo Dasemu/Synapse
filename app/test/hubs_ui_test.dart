@@ -133,6 +133,21 @@ void main() {
     expect(find.byKey(const ValueKey('hub-default-type')), findsOneWidget);
   });
 
+  testWidgets('a template cannot be taken out of its hub', (tester) async {
+    final b = demo();
+    final fun = byTitle(b, 'Fun');
+    final t = await b.hubTemplate(fun.id);
+    b.hubsOfPage[t] = {fun.id};
+    await pump(tester, b, route: PageTarget(id: t));
+    expect(find.text('In'), findsOneWidget);
+    expect(find.byKey(ValueKey('leave-${fun.id}')), findsNothing);
+    expect(find.byKey(const ValueKey('add-type')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('page-menu')));
+    await settle(tester);
+    expect(find.text('Add to hub…'), findsNothing);
+    expect(find.text('Convert to hub…'), findsNothing);
+  });
+
   testWidgets('a template never shows up in recents', (tester) async {
     final b = demo();
     final t = await b.hubTemplate(byTitle(b, 'Fun').id);

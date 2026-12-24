@@ -319,7 +319,11 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (structure != null && structure!.inHubs.isNotEmpty)
-                  InHubs(pageId: page.id, hubs: structure!.inHubs),
+                  InHubs(
+                    pageId: page.id,
+                    hubs: structure!.inHubs,
+                    fixed: page.isTemplate,
+                  ),
                 if (page.originJournal != null)
                   TextLink(
                     'Born ${longDate(page.originJournal!)}',
@@ -687,7 +691,15 @@ class Breadcrumb extends StatelessWidget {
 
 /// "In: hub, hub" chips for the hubs containing the page; each has a remove button.
 class InHubs extends StatelessWidget {
-  const InHubs({super.key, required this.pageId, required this.hubs});
+  const InHubs({
+    super.key,
+    required this.pageId,
+    required this.hubs,
+    this.fixed = false,
+  });
+
+  /// The page cannot leave its hub (a hub's template).
+  final bool fixed;
   final String pageId;
   final List<PageBrief> hubs;
 
@@ -711,32 +723,33 @@ class InHubs extends StatelessWidget {
                 onTap: () => app.openId(h.id),
                 style: const TextStyle(fontSize: 12),
               ),
-              InkResponse(
-                key: ValueKey('leave-${h.id}'),
-                radius: 10,
-                onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    await app.queue.run(
-                      () => app.backend.removeFromHub(pageId, h.id),
-                      report: false,
-                    );
-                    app.reload();
-                  } catch (e) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(errorText(e))),
-                    );
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 12,
-                    color: colors.faint,
+              if (!fixed)
+                InkResponse(
+                  key: ValueKey('leave-${h.id}'),
+                  radius: 10,
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await app.queue.run(
+                        () => app.backend.removeFromHub(pageId, h.id),
+                        report: false,
+                      );
+                      app.reload();
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(errorText(e))),
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 12,
+                      color: colors.faint,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
       ],
@@ -852,7 +865,7 @@ class PageMenu extends StatelessWidget {
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
       if (!page.isTemplate)
         const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
-      if (AppScope.read(context).ai.backend != null)
+      if (AppScope.read(context).ai.backend != null && !page.isTemplate)
         const PopupMenuItem(
           value: 'ai',
           child: Text('Suggest links and tags…'),

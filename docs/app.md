@@ -203,7 +203,7 @@ Both are plain names with no page, shown as one row of pills under the title.
 - Every hub has a template (a special page, possibly empty): "Template" on the hub screen opens
   it for editing, and pages created from "Add" start as a copy of it. Templates are reached only
   from their hub: they are not in recents, All pages, search, `[[` completion or linked
-  references, and have no type, tags or hub actions.
+  references, and have no type, tags or hub actions (their hub is fixed).
 - Hub screen: editable title and description (saved on blur), members listed sub-hubs first
   then by title, "Add" (new page, new sub-hub or an existing page), × on hover or long-press
   to remove, `⋯` ▸ "Convert to note" (description and members become blocks and links).
