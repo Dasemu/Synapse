@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../backend/graph_backend.dart';
+import '../editor/block_row.dart';
 import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
@@ -274,6 +275,8 @@ class _JournalHeader extends StatelessWidget {
             ],
           ),
           CalendarDayEvents(day: date),
+          if (view.page.properties.isNotEmpty)
+            PropertyLines(view.page.properties),
           // No previous/next links here: the list itself is the chain (scroll up or
           // down). A journal opened on its own (PageScreen) keeps them.
         ],

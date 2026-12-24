@@ -9,6 +9,7 @@ class OutlineNode {
     required this.depth,
     required this.content,
     this.collapsed = false,
+    this.properties = const [],
   });
 
   factory OutlineNode.fromDto(BlockDto b) => OutlineNode(
@@ -17,6 +18,7 @@ class OutlineNode {
     depth: b.depth,
     content: b.content,
     collapsed: b.collapsed,
+    properties: b.properties,
   );
 
   String id;
@@ -25,12 +27,16 @@ class OutlineNode {
   String content;
   bool collapsed;
 
+  /// Stored `key:: value` properties, shown under the text (read only).
+  List<String> properties;
+
   OutlineNode copy() => OutlineNode(
     id: id,
     parentId: parentId,
     depth: depth,
     content: content,
     collapsed: collapsed,
+    properties: properties,
   );
 
   @override

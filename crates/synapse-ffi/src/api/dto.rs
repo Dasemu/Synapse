@@ -27,6 +27,22 @@ pub struct PageDto {
     /// The page's single type ("persona", "lugar"...: a name, not a page); it implies a tag of
     /// the same name.
     pub page_type: Option<String>,
+    /// Stored page properties as `key:: value` lines, without the app's own.
+    pub properties: Vec<String>,
+}
+
+/// Properties the app manages itself and shows in other ways.
+const INTERNAL_PROPS: [&str; 3] = ["template", "journal-template", "default-type"];
+
+fn property_lines(props: &synapse_core::Properties, hidden: &[&str]) -> Vec<String> {
+    props
+        .iter()
+        .filter(|(k, _)| !hidden.contains(&k.as_str()))
+        .map(|(k, v)| match v.as_str() {
+            Some(s) => format!("{k}:: {s}"),
+            None => format!("{k}:: {v}"),
+        })
+        .collect()
 }
 
 impl From<&Page> for PageDto {
@@ -48,6 +64,7 @@ impl From<&Page> for PageDto {
                 p.tags.clone()
             },
             page_type: p.page_type().map(String::from),
+            properties: property_lines(&p.properties, &INTERNAL_PROPS),
         }
     }
 }
@@ -93,6 +110,8 @@ pub struct BlockDto {
     pub content: String,
     pub collapsed: bool,
     pub has_children: bool,
+    /// Stored block properties as `key:: value` lines (not part of `content`).
+    pub properties: Vec<String>,
 }
 
 impl BlockDto {
@@ -104,6 +123,7 @@ impl BlockDto {
             content: b.content.clone(),
             collapsed: b.collapsed,
             has_children,
+            properties: property_lines(&b.properties, &[]),
         }
     }
 }

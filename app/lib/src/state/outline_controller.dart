@@ -420,6 +420,7 @@ class OutlineController extends ChangeNotifier {
         final n = local[b.id];
         if (n == null) return OutlineNode.fromDto(b);
         final typed = _timers.containsKey(n) || n.content != before[n];
+        n.properties = b.properties;
         if (!typed) n.content = b.content;
         return n
           ..depth = b.depth
