@@ -595,7 +595,7 @@ impl SynapseMcp {
     }
 
     #[tool(
-        description = "Set or remove page properties (key:: value).",
+        description = "Set or remove page properties (metadata the app does not show; to write a visible key:: value line use append_blocks).",
         annotations(read_only_hint = false, destructive_hint = true)
     )]
     async fn set_page_properties(

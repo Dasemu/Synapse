@@ -96,15 +96,16 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `set_type` / `rename_type` / `delete_type` | Create types and icons, rename, delete |
 | `set_template` / `insert_template` | Mark templates, choose the journal one, copy one into a page |
 
-Deleting has no undo here; the app's version history is the way back. Hub templates are
+Templates take no type or tags and cannot change hub. Deleting has no undo here; the app's version history is the way back. Hub templates are
 hidden from `search` and `list_pages`; `hubs` with a hub shows the id of its template page,
 whose blocks the block tools can edit.
 
 Not exposed: attachments, calendar events, annotations, flashcards, modules, sync and
 settings, version history.
 
-Markdown outlines use `- ` bullets with 2-space indents; `key:: value` lines are block
-properties (leading ones are page properties); plain paragraphs become top-level blocks.
+Markdown outlines use `- ` bullets with 2-space indents; `key:: value` lines stay in the
+block text, as when typed in the app (use `set_page_properties` for page properties, which the
+app does not show); plain paragraphs become top-level blocks.
 Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline without ids).
 
 ## Design decisions

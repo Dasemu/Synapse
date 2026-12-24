@@ -1052,3 +1052,78 @@ fn templates_are_listed_inserted_and_hidden() {
     let templates = read(&g, |g| tools::list_templates(g, &ListParams::default()));
     assert!(templates.contains("Reading (hub)"), "{templates}");
 }
+
+#[test]
+fn property_lines_stay_visible_in_the_text() {
+    let (_d, g) = fixture();
+    append(
+        &g,
+        "2026-03-09",
+        "despliegue:: LXC\n\n- Server\n  puerto:: 8080",
+    )
+    .unwrap();
+    assert_eq!(
+        journal_text(&g, "2026-03-09"),
+        ["despliegue:: LXC", "Server\npuerto:: 8080"]
+    );
+    p(
+        &g,
+        tools::create_page,
+        CreatePageParams {
+            title: s("Infra"),
+            content: Some(s("- despliegue:: systemd")),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let page = g.page_by_title("Infra").unwrap().unwrap();
+    assert!(page.properties.is_empty());
+    let blocks = g.page_tree(page.id).unwrap();
+    assert_eq!(blocks[0].1.content, "despliegue:: systemd");
+}
+
+#[test]
+fn templates_take_no_type_tags_or_hub() {
+    let (_d, g) = fixture();
+    p(
+        &g,
+        tools::set_template,
+        SetTemplateParams {
+            page: s("Dune"),
+            template: Some(true),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let seq = g.last_seq().unwrap();
+    for e in [
+        p(
+            &g,
+            tools::set_page_type,
+            SetPageTypeParams {
+                page: s("Dune"),
+                page_type: Some(s("Film")),
+            },
+        ),
+        p(
+            &g,
+            tools::set_page_tags,
+            SetPageTagsParams {
+                page: s("Dune"),
+                add: Some(vec![s("x")]),
+                ..Default::default()
+            },
+        ),
+        p(
+            &g,
+            tools::set_page_hub,
+            SetPageHubParams {
+                page: s("Dune"),
+                hub: None,
+            },
+        ),
+    ] {
+        assert!(e.is_err(), "{e:?}");
+    }
+    assert_eq!(g.last_seq().unwrap(), seq, "nothing written");
+}

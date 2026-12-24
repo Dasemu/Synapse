@@ -167,7 +167,7 @@ pub struct CreatePageParams {
     #[serde(default)]
     pub hub: Option<String>,
     /// Body as a Markdown outline ("- " bullets, 2-space indents for children; `key:: value`
-    /// lines are properties). Plain paragraphs become top-level blocks.
+    /// lines are kept as text). Plain paragraphs become top-level blocks.
     #[serde(default)]
     pub content: Option<String>,
     /// Journal day (YYYY-MM-DD) the page comes from; it is recorded as the day the page was
