@@ -5,7 +5,7 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../views/sync_settings.dart';
 
-/// Top-bar icon with the sync state, shown while sync is enabled; opens the settings.
+/// Top-bar icon with the sync state, shown while sync is enabled.
 class SyncIndicator extends StatelessWidget {
   const SyncIndicator({super.key});
 
@@ -32,15 +32,19 @@ class SyncIndicator extends StatelessWidget {
           _ when s.pendingOps > 0 => Icons.cloud_upload_outlined,
           _ => Icons.cloud_done_outlined,
         };
-        return IconButton(
+        return Tooltip(
           key: const ValueKey('sync-indicator'),
-          tooltip: 'Sync: ${s == null ? 'not connected' : syncStatusLabel(s)}',
-          iconSize: 18,
-          color: failed
-              ? Theme.of(context).colorScheme.error
-              : context.colors.muted,
-          icon: Icon(icon),
-          onPressed: () => app.go(const SettingsRoute()),
+          message: 'Sync: ${s == null ? 'not connected' : syncStatusLabel(s)}',
+          child: Padding(
+            padding: const EdgeInsets.all(11),
+            child: Icon(
+              icon,
+              size: 18,
+              color: failed
+                  ? Theme.of(context).colorScheme.error
+                  : context.colors.muted,
+            ),
+          ),
         );
       },
     );
