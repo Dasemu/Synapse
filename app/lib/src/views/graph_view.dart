@@ -695,11 +695,13 @@ class _LocalGraphPanelState extends State<LocalGraphPanel> {
     super.initState();
     _load();
     _app.queue.revision.addListener(_edited);
+    _app.outsideChanges.addListener(_edited);
   }
 
   @override
   void dispose() {
     _app.queue.revision.removeListener(_edited);
+    _app.outsideChanges.removeListener(_edited);
     _refresh?.cancel();
     super.dispose();
   }
