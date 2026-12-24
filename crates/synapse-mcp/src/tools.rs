@@ -240,21 +240,6 @@ fn curated_page(g: &Graph, s: &str) -> Result<Page, ToolError> {
     Ok(p)
 }
 
-/// A page whose type, tags or hub may change: templates of either kind have none to edit.
-fn classified_page(g: &Graph, s: &str) -> Result<Page, ToolError> {
-    let p = curated_page(g, s)?;
-    if g.templates()?
-        .iter()
-        .any(|t| t.page == p.id && t.id == p.id)
-    {
-        return Err(err(format!(
-            "[[{}]] is a template: templates have no type or tags and their hub is fixed",
-            p.title
-        )));
-    }
-    Ok(p)
-}
-
 /// The page to append to. A journal is opened as in the app: created if missing, and today's
 /// starts from the journal template.
 fn append_target(g: &Graph, s: &str) -> Result<Page, ToolError> {
@@ -1310,7 +1295,7 @@ pub fn delete_block(g: &Graph, p: &DeleteBlockParams) -> ToolResult {
 
 /// `set_page_type`.
 pub fn set_page_type(g: &Graph, p: &SetPageTypeParams) -> ToolResult {
-    let page = classified_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     let ty = p.page_type.as_deref().filter(|t| !t.trim().is_empty());
     let page = g.set_page_type(page.id, ty)?;
     Ok(match page.page_type() {
@@ -1321,7 +1306,7 @@ pub fn set_page_type(g: &Graph, p: &SetPageTypeParams) -> ToolResult {
 
 /// `set_page_tags`: replace, add and/or remove explicit tags.
 pub fn set_page_tags(g: &Graph, p: &SetPageTagsParams) -> ToolResult {
-    let page = classified_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     let mut tags = match &p.tags {
         Some(_) => clean_list(&p.tags),
         None => page.tags.clone(),
@@ -1339,7 +1324,7 @@ pub fn set_page_tags(g: &Graph, p: &SetPageTagsParams) -> ToolResult {
 
 /// `set_page_hub`: move a page into a hub, or out of its hub.
 pub fn set_page_hub(g: &Graph, p: &SetPageHubParams) -> ToolResult {
-    let page = classified_page(g, &p.page)?;
+    let page = curated_page(g, &p.page)?;
     match p.hub.as_deref().filter(|h| !h.trim().is_empty()) {
         Some(h) => {
             let hub = resolve_hub(g, h)?;

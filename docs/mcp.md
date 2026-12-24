@@ -96,7 +96,7 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `set_type` / `rename_type` / `delete_type` | Create types and icons, rename, delete |
 | `set_template` / `insert_template` | Mark templates, choose the journal one, copy one into a page |
 
-Templates take no type or tags and cannot change hub. Deleting has no undo here; the app's version history is the way back. Hub templates are
+Hub templates take no type or tags and cannot change hub. Deleting has no undo here; the app's version history is the way back. Hub templates are
 hidden from `search` and `list_pages`; `hubs` with a hub shows the id of its template page,
 whose blocks the block tools can edit.
 
