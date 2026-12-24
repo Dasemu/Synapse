@@ -1052,3 +1052,70 @@ fn templates_are_listed_inserted_and_hidden() {
     let templates = read(&g, |g| tools::list_templates(g, &ListParams::default()));
     assert!(templates.contains("Reading (hub)"), "{templates}");
 }
+
+#[test]
+fn property_lines_stay_visible_in_the_text() {
+    let (_d, g) = fixture();
+    append(
+        &g,
+        "2026-03-09",
+        "despliegue:: LXC\n\n- Server\n  puerto:: 8080",
+    )
+    .unwrap();
+    assert_eq!(
+        journal_text(&g, "2026-03-09"),
+        ["despliegue:: LXC", "Server\npuerto:: 8080"]
+    );
+    p(
+        &g,
+        tools::create_page,
+        CreatePageParams {
+            title: s("Infra"),
+            content: Some(s("- despliegue:: systemd")),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let page = g.page_by_title("Infra").unwrap().unwrap();
+    assert!(page.properties.is_empty());
+    let blocks = g.page_tree(page.id).unwrap();
+    assert_eq!(blocks[0].1.content, "despliegue:: systemd");
+}
+
+#[test]
+fn a_hub_template_can_be_written() {
+    let (_d, g) = fixture();
+    let ask = || {
+        p(
+            &g,
+            tools::hub_template,
+            HubTemplateParams { hub: s("Reading") },
+        )
+        .unwrap()
+    };
+    let out = ask();
+    let id = out
+        .split("page ")
+        .nth(1)
+        .and_then(|x| x.split('.').next())
+        .unwrap()
+        .to_string();
+    append(&g, &id, "- estado:: pendiente").unwrap();
+    assert!(ask().contains("estado:: pendiente"));
+}
+
+#[test]
+fn a_hub_default_type_replaces_the_types_of_its_notes() {
+    let (_d, g) = fixture();
+    p(
+        &g,
+        tools::set_hub_default_type,
+        SetHubDefaultTypeParams {
+            hub: s("Reading"),
+            page_type: Some(s("Novel")),
+        },
+    )
+    .unwrap();
+    let dune = g.page_by_title("Dune").unwrap().unwrap();
+    assert_eq!(dune.page_type(), Some("Novel"));
+}

@@ -595,7 +595,7 @@ impl SynapseMcp {
     }
 
     #[tool(
-        description = "Set or remove page properties (key:: value).",
+        description = "Set or remove page properties (metadata the app does not show; to write a visible key:: value line use append_blocks).",
         annotations(read_only_hint = false, destructive_hint = true)
     )]
     async fn set_page_properties(
@@ -689,6 +689,31 @@ impl SynapseMcp {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&ctx, move |g| tools::set_hub_description(g, &p))
+            .await
+    }
+
+    #[tool(
+        description = "The template of a hub (its page id and blocks), creating an empty one if needed. To write in it use append_blocks, update_block and delete_block; note templates are ordinary pages.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    async fn hub_template(
+        &self,
+        Parameters(p): Parameters<HubTemplateParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::hub_template(g, &p)).await
+    }
+
+    #[tool(
+        description = "Set a hub's default type: it replaces the type of every note in the hub and of notes added later. null stops applying one. Only when the user asks.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    async fn set_hub_default_type(
+        &self,
+        Parameters(p): Parameters<SetHubDefaultTypeParams>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.write(&ctx, move |g| tools::set_hub_default_type(g, &p))
             .await
     }
 

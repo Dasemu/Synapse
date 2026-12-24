@@ -1132,14 +1132,15 @@ fn strip_links(s: &str) -> String {
 // ------------------------------------------------------------------- writes
 
 /// Inserts a Markdown outline under `parent` (or at the page's end). Returns the new
-/// top-level blocks and the total count. Logseq `id::` properties are ignored (new ids).
+/// top-level blocks and the total count. `key:: value` lines stay in the text, which is what
+/// the app shows; Logseq `id::` properties are ignored (new ids).
 fn insert_outline(
     g: &Graph,
     page: PageId,
     parent: Option<BlockId>,
     text: &str,
-) -> Result<(Vec<BlockId>, usize, synapse_core::Properties), ToolError> {
-    let outline = synapse_import::outline::parse_markdown(text);
+) -> Result<(Vec<BlockId>, usize), ToolError> {
+    let outline = synapse_import::outline::parse_markdown_verbatim(text);
     let mut ids: Vec<BlockId> = Vec::with_capacity(outline.blocks.len());
     let mut top = Vec::new();
     for b in &outline.blocks {
@@ -1148,9 +1149,6 @@ fn insert_outline(
             None => parent,
         };
         let blk = g.insert_block(page, Placement::LastChildOf(under), &b.content)?;
-        if !b.properties.is_empty() {
-            g.set_block_properties(blk.id, b.properties.clone())?;
-        }
         if b.collapsed {
             g.set_collapsed(blk.id, true)?;
         }
@@ -1159,7 +1157,7 @@ fn insert_outline(
         }
         ids.push(blk.id);
     }
-    Ok((top, ids.len(), outline.page_props))
+    Ok((top, ids.len()))
 }
 
 fn clean_list(v: &Option<Vec<String>>) -> Vec<String> {
@@ -1211,11 +1209,7 @@ pub fn create_page(g: &Graph, p: &CreatePageParams) -> ToolResult {
     }
     let mut n = 0;
     if let Some(c) = p.content.as_deref().filter(|c| !c.trim().is_empty()) {
-        let (_, count, props) = insert_outline(g, page.id, None, c)?;
-        n = count;
-        if !props.is_empty() {
-            g.set_page_properties(page.id, props)?;
-        }
+        n = insert_outline(g, page.id, None, c)?.1;
     }
     let page = g.get_page(page.id)?.unwrap_or(page);
     let facets = page_facets(g, &page)?;
@@ -1249,17 +1243,8 @@ pub fn append_blocks(g: &Graph, p: &AppendBlocksParams) -> ToolResult {
     if p.content.trim().is_empty() {
         return Err(err("empty content"));
     }
-    let (top, n, props) = insert_outline(g, page.id, parent, &p.content)?;
-    let mut out = format!("Appended {n} blocks to [[{}]]", page.title);
-    if !props.is_empty() {
-        // Leading `key:: value` lines are page properties (Logseq): merge them.
-        let keys: Vec<String> = props.keys().cloned().collect();
-        let mut merged = page.properties.clone();
-        merged.extend(props);
-        g.set_page_properties(page.id, merged)?;
-        let _ = write!(out, " (page properties set: {})", keys.join(", "));
-    }
-    out.push_str(":\n");
+    let (top, n) = insert_outline(g, page.id, parent, &p.content)?;
+    let mut out = format!("Appended {n} blocks to [[{}]]:\n", page.title);
     for id in top {
         if let Some(b) = g.get_block(id)? {
             let _ = writeln!(out, "- {} (({id}))", truncate(&b.content, 80));
@@ -1641,6 +1626,31 @@ pub fn set_hub_description(g: &Graph, p: &SetHubDescriptionParams) -> ToolResult
     let hub = resolve_hub(g, &p.hub)?;
     g.set_hub_description(hub.id, &p.description)?;
     Ok(format!("Updated the description of [[{}]]\n", hub.title))
+}
+
+/// `hub_template`: the page new notes of a hub start from, created if missing.
+pub fn hub_template(g: &Graph, p: &HubTemplateParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let id = g.hub_template(hub.id)?;
+    let mut out = format!(
+        "Template of [[{}]]: page {id}. Write in it with append_blocks (page = that id).\n",
+        hub.title
+    );
+    for (depth, b) in g.page_tree(id)? {
+        render_block(&mut out, depth, &b, true);
+    }
+    Ok(out)
+}
+
+/// `set_hub_default_type`: the type of every note of the hub.
+pub fn set_hub_default_type(g: &Graph, p: &SetHubDefaultTypeParams) -> ToolResult {
+    let hub = resolve_hub(g, &p.hub)?;
+    let ty = p.page_type.as_deref().filter(|t| !t.trim().is_empty());
+    let hub = g.set_hub_default_type(hub.id, ty)?;
+    Ok(match hub.default_type() {
+        Some(t) => format!("Notes in [[{}]] are now of type {t}\n", hub.title),
+        None => format!("[[{}]] has no default type now\n", hub.title),
+    })
 }
 
 /// `list_templates`.

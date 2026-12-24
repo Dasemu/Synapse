@@ -64,6 +64,17 @@ fn is_fence(line: &str) -> bool {
 }
 
 pub fn parse_markdown(text: &str) -> Outline {
+    parse(text, false)
+}
+
+/// Like [`parse_markdown`], but `key:: value` lines stay in the text of their block, as the
+/// app keeps what is typed into it: only `id::` and `collapsed::` are taken out. There are no
+/// page properties.
+pub fn parse_markdown_verbatim(text: &str) -> Outline {
+    parse(text, true)
+}
+
+fn parse(text: &str, verbatim: bool) -> Outline {
     let mut pre: Vec<&str> = Vec::new();
     let mut raws: Vec<Raw> = Vec::new();
     let mut stack: Vec<usize> = Vec::new();
@@ -95,7 +106,11 @@ pub fn parse_markdown(text: &str) -> Outline {
     }
 
     let mut out = Outline::default();
-    let mut pre_text_lines = parse_pre(&pre, &mut out.page_props);
+    let mut pre_text_lines = if verbatim {
+        pre.iter().map(|s| s.to_string()).collect()
+    } else {
+        parse_pre(&pre, &mut out.page_props)
+    };
     // Plain Markdown without bullets: one root block per paragraph.
     let mut lead: Vec<Raw> = Vec::new();
     if raws.is_empty() {
@@ -127,7 +142,11 @@ pub fn parse_markdown(text: &str) -> Outline {
     let mut first_block_props = false;
     let first_has_kids = all.iter().any(|r| r.parent == Some(0));
     for (i, raw) in all.into_iter().enumerate() {
-        let (content, props) = split_props(raw.lines);
+        let (content, props) = if verbatim {
+            split_structural(raw.lines)
+        } else {
+            split_props(raw.lines)
+        };
         let (explicit_id, collapsed, props) = take_structural(props);
         if i == 0
             && raw.parent.is_none()
@@ -256,6 +275,28 @@ fn split_props(mut lines: Vec<String>) -> (String, Properties) {
     (lines.join("\n"), props)
 }
 
+/// Takes only the `id::` and `collapsed::` lines out of a block's text (not inside code).
+fn split_structural(lines: Vec<String>) -> (String, Properties) {
+    let mut props = Properties::new();
+    let mut text = Vec::with_capacity(lines.len());
+    let mut fence = false;
+    for l in lines {
+        if is_fence(&l) {
+            fence = !fence;
+        }
+        match property_split(&l) {
+            Some((k @ ("id" | "collapsed"), v)) if !fence => {
+                props.insert(k.to_string(), Value::String(v.to_string()));
+            }
+            _ => text.push(l),
+        }
+    }
+    while text.last().is_some_and(|l| l.trim().is_empty()) {
+        text.pop();
+    }
+    (text.join("\n"), props)
+}
+
 fn take_structural(mut props: Properties) -> (Option<Uuid>, bool, Properties) {
     let id = props
         .remove("id")
@@ -337,6 +378,18 @@ mod tests {
         assert_eq!(o.page_props["title"], "T");
         assert_eq!(o.blocks.len(), 2);
         assert_eq!(o.blocks[1].parent, Some(0));
+    }
+
+    #[test]
+    fn verbatim_keeps_property_lines_in_the_text() {
+        let o = parse_markdown_verbatim(
+            "- despliegue:: LXC\n  collapsed:: true\n- b\n  k:: v\n  ```\n  id:: code\n  ```\n",
+        );
+        assert!(o.page_props.is_empty());
+        assert_eq!(o.blocks[0].content, "despliegue:: LXC");
+        assert!(o.blocks[0].collapsed);
+        assert_eq!(o.blocks[1].content, "b\nk:: v\n```\nid:: code\n```");
+        assert!(o.blocks.iter().all(|b| b.properties.is_empty()));
     }
 
     #[test]

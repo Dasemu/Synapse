@@ -167,7 +167,7 @@ pub struct CreatePageParams {
     #[serde(default)]
     pub hub: Option<String>,
     /// Body as a Markdown outline ("- " bullets, 2-space indents for children; `key:: value`
-    /// lines are properties). Plain paragraphs become top-level blocks.
+    /// lines are kept as text). Plain paragraphs become top-level blocks.
     #[serde(default)]
     pub content: Option<String>,
     /// Journal day (YYYY-MM-DD) the page comes from; it is recorded as the day the page was
@@ -382,4 +382,19 @@ pub struct SetTemplateParams {
     /// true makes it the template new journals start from, false stops that.
     #[serde(default)]
     pub journal: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct HubTemplateParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetHubDefaultTypeParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+    /// Type every note of the hub gets, or null / "" to stop applying one.
+    #[serde(default, rename = "type")]
+    pub page_type: Option<String>,
 }
