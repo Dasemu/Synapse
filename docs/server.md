@@ -9,7 +9,7 @@ See `.env.example`.
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `SYNAPSE_DATA_DIR` | yes | Server graphs live in `<dir>/<graph_id>/` (`synapse.db` + `blobs/`) |
+| `SYNAPSE_DATA_DIR` | yes | Server graphs live in `<dir>/<graph_id>/` (`synapse.db`, or `encrypted.db` if end-to-end encrypted, + `blobs/`) |
 | `SYNAPSE_AUTH_TOKEN` | one of the three | Bearer token(s) with full access, comma separated, ≥ 16 chars. Compared in constant time |
 | `SYNAPSE_TOKENS` | one of the three | Named tokens limited to some graphs or to reading, see [Access tokens](#access-tokens) |
 | `SYNAPSE_TOKENS_FILE` | one of the three | Path of a JSON file with named tokens, stored hashed |
@@ -28,7 +28,34 @@ See `.env.example`.
 
 Graphs are created on first use by an authenticated client (`PUT /v1/graphs/{id}`). Each is a
 normal `synapse_core::Graph`, so a backup is a copy of its directory (use `sqlite3 .backup`
-or stop the service for a consistent copy of `synapse.db`).
+or stop the service for a consistent copy of `synapse.db`). End-to-end encrypted graphs
+(`docs/sync.md`, "Encrypted graphs") have an `encrypted.db` instead, which only the clients can
+read: the read API and MCP answer `409` for them. Back them up the same way. Never rename their
+directory: the graph ID is part of the encryption.
+
+## Restoring a backup
+Stop the service, put the whole directory of the graph back (the database without `-wal` and
+`-shm` files of the newer one, `blobs/`), and start it again. Then open Synapse on every device and
+let it sync. Each one notices that the server went back, also if others have written since, and
+uploads what the backup lacks (`docs/sync.md`, "Restored backups"). What only existed on a device that
+never syncs again is lost.
+
+Devices with Synapse 1.1 or older do not notice: update the server first, then them, before or after
+the restore. The first
+sync after the update uploads everything the server lacks.
+
+## Deleting a graph
+There is no endpoint for it, on purpose. Do it by hand, for example after moving to an encrypted
+graph. Make sure that no device uses it any more: one with a read-write token would create it
+again and upload its notes. As root:
+```bash
+systemctl stop synapse-server
+rm -rf /var/lib/synapse/<graph_id>     # check the id twice: there is no undo
+systemctl start synapse-server
+```
+Then delete it from every backup and snapshot of the server too, and remove the ID from the
+[tokens](#access-tokens). On an SSD, or with snapshots by the hosting provider, deleted data may
+remain readable: change the passwords and keys that were in the notes.
 
 ## Access tokens
 `SYNAPSE_AUTH_TOKEN` gives full access to every graph. To give a person, a device or an
@@ -72,6 +99,9 @@ Attachments (blobs) live in `<graph>/blobs/`, partial uploads in `<graph>/upload
   no text. The grace period exists because clients upload an attachment before the op that
   references it. An attachment that was ever registered is kept, even if no note uses it any
   more: the history of the graph still does.
+- The server cannot tell which attachments an end-to-end encrypted graph uses, so it only
+  deletes its abandoned partial uploads. Encrypted attachments take up to 12 % more space, which
+  counts for the limits.
 - Restoring an old `synapse.db` next to newer blobs makes those look unreferenced. Set the
   grace period to `0` first if you need them.
 
@@ -147,8 +177,12 @@ curl          -H "Authorization: Bearer $SYNAPSE_UPDATE_TOKEN" https://notes.exa
 - The script does not receive the token variables of the server.
 
 ## Encryption at rest
-The server stores notes and attachments in the clear: `synapse.db` is plain SQLite. Encrypt the
-volume of the data directory with LUKS; the server needs no change.
+Graphs with end-to-end encryption (Settings → Sync in the app; `docs/sync.md`, "Encrypted
+graphs") are unreadable for the server and for whoever controls it. It is the option for secrets.
+The rest of this section is about the others, which the server stores in the clear
+(`synapse.db` is plain SQLite), and still hides the metadata of the encrypted ones.
+
+Encrypt the volume of the data directory with LUKS; the server needs no change.
 
 On a VPS or a VM, with a spare disk or volume (`/dev/sdb` here; **this erases it**):
 ```bash
@@ -186,7 +220,7 @@ What it gives, and what it does not:
 - It protects a stolen, returned or resold disk, and copies of the raw volume made by the
   provider while it is locked.
 - It does not protect against someone who gets into the running server: the data is readable while
-  mounted. The server does not have end-to-end encryption.
+  mounted. Only end-to-end encrypted graphs are safe from that.
 - Somebody has to type the passphrase after each reboot. A key file on the same machine avoids
   it but gives up most of the protection; a TPM (`systemd-cryptenroll --tpm2-device=auto`) is a
   middle ground on real hardware.

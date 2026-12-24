@@ -12,8 +12,10 @@ The journal is the input; pages are the output. The assistant reads recent journ
 (`get_journal`, `journal_links`, `timeline`), then creates pages for things mentioned there
 (`create_page`, with `source_journal` to record the day they come from), types, tags and files
 them in hubs reusing the existing vocabulary (`list_types`, `list_tags`, `hubs`), and fills
-untyped/untagged pages (`list_pages` with `untyped` / `untagged`). **Journals are read-only
-through MCP**: every write tool refuses journal pages and blocks.
+untyped/untagged pages (`list_pages` with `untyped` / `untagged`). With
+write access it can also write in journals: `append_blocks` with `page` set to `today` or a
+date. The server's instructions tell it to edit or delete existing journal blocks only when
+asked, but nothing enforces that; journals have no type, tags or hub.
 
 ## Setup
 ### stdio (local graph)
@@ -41,7 +43,8 @@ Set `SYNAPSE_MCP_TOKEN` (own tokens, comma separated, ≥ 16 chars, never the sy
 named token limited to some graphs or to reading (`mcp-ro`/`mcp-rw`, see `docs/server.md`), and,
 behind a proxy, `SYNAPSE_MCP_ALLOWED_HOSTS=notes.example.com`. Add
 `SYNAPSE_MCP_ALLOW_WRITE=1` for the write tools. See `docs/server.md`. The graph must already
-exist on the server (created by a syncing client).
+exist on the server (created by a syncing client) and not be end-to-end encrypted: the server
+cannot read those and answers `409`. Use the stdio server on a device for them.
 
 Claude Code:
 ```bash
@@ -75,7 +78,7 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | Tool | What |
 |---|---|
 | `create_page` | Title, `type`, `tags`, `hub`, Markdown outline `content`, `source_journal` (existing day; the page is "born" there) |
-| `append_blocks` | Markdown outline at the end of a page or under a `parent` block |
+| `append_blocks` | Markdown outline at the end of a page or journal, or under a `parent` block. A missing journal is created; today's starts from the journal template |
 | `update_block` / `delete_block` | Replace a block's text / delete it with its children |
 | `set_page_type` | Set or clear (null) the single type |
 | `set_page_tags` | `tags` replaces; `add` / `remove` edit |
@@ -101,14 +104,14 @@ Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline with
   ops: logged, pushed to SSE subscribers, pulled by every client. Stateless JSON responses (no
   MCP sessions to keep).
 - **Search** is a scan of the core `pages`/`blocks`/`aliases` tables, not the tantivy index of
-  `synapse-search`: the app does not maintain that index yet, and a second process owning its
-  writer lock would block the app once it does. Fine for personal graphs (tens of thousands
-  of blocks); switch to a read-only tantivy reader when the app indexes.
+  `synapse-search`: the app owns that index, and a second process holding its writer lock would
+  block it. Fine for personal graphs (tens of thousands of blocks); a read-only tantivy reader
+  is the way out if it gets slow.
 - **Writes** use only the `Graph` API (`create_page`, `insert_block`, `set_page_type`, ...).
   Side effects inherited from the core: a page born today, or edited today, ensures today's
   journal page exists (empty if new; on the server "today" is the server's local date), and
   links in written content create their target pages, `[[YYYY-MM-DD]]` included (an empty
-  journal), as in the app. Existing journal content is never modified. `rename_page` is not exposed: it rewrites the
+  journal), as in the app. `rename_page` is not exposed: it rewrites the
   links in every referencing block, journals included.
 
 ## Security

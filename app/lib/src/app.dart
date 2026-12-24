@@ -79,6 +79,7 @@ class _SynapseAppState extends State<SynapseApp> {
               : buildTheme(t.brightness, colors: t.colors);
           return MaterialApp(
             title: 'Synapse',
+            navigatorKey: _state.capture.navigatorKey,
             debugShowCheckedModeBanner: false,
             theme: built ?? buildTheme(Brightness.light),
             darkTheme: built ?? buildTheme(Brightness.dark),

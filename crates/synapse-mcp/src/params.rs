@@ -178,7 +178,7 @@ pub struct CreatePageParams {
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct AppendBlocksParams {
-    /// Target page (title, alias or id). Journals are read-only.
+    /// Target page (title, alias or id) or journal (YYYY-MM-DD, "today", "yesterday").
     pub page: String,
     /// Markdown outline to append ("- " bullets, 2-space indents for children).
     pub content: String,

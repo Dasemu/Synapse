@@ -6,6 +6,7 @@ import '../editor/block_row.dart';
 import '../editor/markdown.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../views/query_block.dart';
 import 'module_ui.dart';
 
 /// Max width of the reading column.
@@ -136,6 +137,8 @@ class _StaticBlockState extends State<StaticBlock> {
               onBlockRefNewTab: (r) => app.openIdInNewTab(r.pageId),
               onUrl: openUrl,
               macro: (name, args) {
+                final own = reviewMacro(app, name, args);
+                if (own != null) return own;
                 final id = app.modules.macroOwner(name);
                 return id == null
                     ? null

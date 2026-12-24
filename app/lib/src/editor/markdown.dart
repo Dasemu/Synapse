@@ -65,6 +65,7 @@ class RenderContext {
     required this.onBlockRef,
     required this.onUrl,
     this.onToggleTodo,
+    this.onImage,
     this.onPageNewTab,
     this.onBlockRefNewTab,
     this.macro,
@@ -79,6 +80,9 @@ class RenderContext {
   final void Function(BlockRefDtoLike ref) onBlockRef;
   final void Function(String url) onUrl;
   final VoidCallback? onToggleTodo;
+
+  /// Tap on an image that could be shown.
+  final void Function(String src)? onImage;
 
   /// Middle-click on a page link or block ref.
   final void Function(String title)? onPageNewTab;
@@ -625,6 +629,12 @@ class BlockRenderer {
       );
     } else {
       img = _missing(alt.isEmpty ? src : alt);
+    }
+    if (ctx.onImage != null && img is Image) {
+      img = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: () => ctx.onImage!(src), child: img),
+      );
     }
     return WidgetSpan(
       child: Padding(

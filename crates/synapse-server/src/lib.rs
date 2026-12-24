@@ -9,10 +9,11 @@ mod error;
 mod gc;
 mod graphs;
 mod mcp;
+mod sealed;
 pub mod tokens;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, head, post};
+use axum::routing::{get, head, post, put};
 use axum::{Json, Router, middleware};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -87,6 +88,12 @@ pub fn router(state: AppState) -> Router {
         .route("/graphs/{id}", get(api::get_graph).put(api::put_graph))
         .route("/graphs/{id}/ops", get(api::pull_ops).post(api::push_ops))
         .route("/graphs/{id}/events", get(api::events))
+        .route("/graphs/{id}/encrypted", get(sealed::get).put(sealed::put))
+        .route("/graphs/{id}/encrypted/keyset", put(sealed::put_keyset))
+        .route(
+            "/graphs/{id}/encrypted/ops",
+            get(sealed::pull).post(sealed::push),
+        )
         .route(
             "/graphs/{id}/blobs/{hash}",
             head(blobs::head_blob)

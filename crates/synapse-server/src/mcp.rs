@@ -9,7 +9,7 @@ use crate::AppState;
 use crate::auth::{Authenticator, Principal, bearer};
 use crate::config::McpConfig;
 use crate::error::ApiError;
-use crate::graphs::GraphHandle;
+use crate::graphs::{ENCRYPTED, GraphHandle};
 use crate::tokens::{NamedToken, Service};
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
@@ -82,6 +82,10 @@ async fn guard(
         .get(&id)
         .await?
         .ok_or_else(|| ApiError::not_found("graph not found"))?;
+    // A clear answer for the whole endpoint, not one error per tool.
+    if handle.is_encrypted() {
+        return Err(ApiError::new(StatusCode::CONFLICT, ENCRYPTED));
+    }
     req.extensions_mut()
         .insert(HostRef(Arc::new(ServerHost(handle))));
     req.extensions_mut().insert(who);

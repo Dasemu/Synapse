@@ -19,6 +19,13 @@ pub enum Error {
     Status { status: u16, message: String },
     #[error("protocol: {0}")]
     Protocol(String),
+    #[error("wrong passphrase")]
+    WrongPassphrase,
+    /// Encrypted sync refused to go on: nothing was sent or accepted unencrypted.
+    #[error("{0}")]
+    Encryption(String),
+    #[error("encryption: {0}")]
+    Crypto(#[from] synapse_crypto::Error),
     #[error("background task failed: {0}")]
     Task(String),
 }

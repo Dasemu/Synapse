@@ -3584,6 +3584,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "uuid",
  "webpki-roots",
 ]
@@ -3603,14 +3604,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "synapse-crypto"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "chacha20poly1305",
+ "getrandom 0.4.3",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
 name = "synapse-ffi"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "flutter_rust_bridge",
+ "iana-time-zone",
  "serde_json",
+ "synapse-ai",
+ "synapse-caldav",
  "synapse-core",
+ "synapse-history",
+ "synapse-import",
  "synapse-modules",
  "synapse-search",
  "synapse-server",
@@ -3618,6 +3636,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -3641,6 +3660,7 @@ dependencies = [
 name = "synapse-import"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "rayon",
  "serde_json",
@@ -3670,18 +3690,15 @@ dependencies = [
 name = "synapse-modules"
 version = "0.1.0"
 dependencies = [
- "argon2",
  "base64 0.22.1",
- "chacha20poly1305",
- "getrandom 0.4.3",
  "serde",
  "serde_json",
  "synapse-core",
+ "synapse-crypto",
  "tempfile",
  "thiserror",
  "wasmi",
  "wat",
- "zeroize",
 ]
 
 [[package]]
@@ -3703,10 +3720,12 @@ name = "synapse-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "blake3",
  "chrono",
  "futures-util",
  "reqwest 0.12.28",
+ "rusqlite",
  "serde",
  "serde_json",
  "synapse-core",
@@ -3724,6 +3743,7 @@ dependencies = [
 name = "synapse-sync"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "chrono",
  "futures-util",
@@ -3732,11 +3752,13 @@ dependencies = [
  "serde",
  "serde_json",
  "synapse-core",
+ "synapse-crypto",
  "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]

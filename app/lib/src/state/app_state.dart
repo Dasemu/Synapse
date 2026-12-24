@@ -12,6 +12,7 @@ import '../widgets/dates.dart';
 import 'ai_controller.dart';
 import 'app_service.dart';
 import 'calendar_controller.dart';
+import 'capture_controller.dart';
 import 'history_controller.dart';
 import 'importer_controller.dart';
 import 'keymap.dart';
@@ -20,6 +21,7 @@ import 'review_controller.dart';
 import 'search_controller.dart';
 import 'settings.dart';
 import 'sync_controller.dart';
+import 'undo_controller.dart';
 import 'write_queue.dart';
 
 sealed class AppRoute {
@@ -268,6 +270,7 @@ class AppState extends ChangeNotifier {
        secrets = secrets ?? MemorySecretStore(),
        _settings = settings ?? MemorySettings() {
     this.queue.onError = _writeFailed;
+    undo; // hooks into the queue before the first write
     final saved = _settings.load();
     final custom = saved['customThemes'];
     if (custom is List) {
@@ -303,11 +306,13 @@ class AppState extends ChangeNotifier {
   /// JSON-encodable preference of a feature, e.g. `history.enabled`. Never for secrets.
   Object? pref(String key) => _prefs[key];
 
-  /// Saves a preference (null removes it).
-  void setPref(String key, Object? value) {
+  /// Saves a preference (null removes it). `false` if it could not be written: it is lost when
+  /// the app closes.
+  bool setPref(String key, Object? value) {
     value == null ? _prefs.remove(key) : _prefs[key] = value;
-    _saveSettings();
+    final saved = _saveSettings();
     notifyListeners();
+    return saved;
   }
 
   late final history = HistoryController(this);
@@ -317,6 +322,8 @@ class AppState extends ChangeNotifier {
   late final calendar = CalendarController(this);
   late final importer = ImporterController(this);
   late final review = ReviewController(this);
+  late final capture = CaptureController(this);
+  late final undo = UndoController(this);
 
   late final List<AppService> services = [
     history,
@@ -326,6 +333,8 @@ class AppState extends ChangeNotifier {
     calendar,
     importer,
     review,
+    capture,
+    undo,
   ];
 
   /// Installed modules, their views, macros and effects.
@@ -340,8 +349,8 @@ class AppState extends ChangeNotifier {
   /// The user's own themes, in creation order.
   final List<AppTheme> customThemes = [];
 
-  void _saveSettings() {
-    _settings.save({
+  bool _saveSettings() {
+    return _settings.save({
       'theme': themeId,
       'prefs': _prefs,
       'customThemes': [for (final t in customThemes) t.toJson()],
@@ -526,6 +535,14 @@ class AppState extends ChangeNotifier {
 
   /// Last write error, shown once by the shell.
   String? writeError;
+
+  /// A message shown once by the shell.
+  String? notice;
+
+  void showNotice(String message) {
+    notice = message;
+    notifyListeners();
+  }
 
   AppTab get tab => _tabs[_active];
   List<AppTab> get tabs => List.unmodifiable(_tabs);

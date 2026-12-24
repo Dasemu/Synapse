@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-const MAX_COUNTER: u32 = 99_999;
+pub(crate) const MAX_COUNTER: u32 = 99_999;
 
 #[derive(Debug)]
 pub struct HlcClock {

@@ -7,6 +7,7 @@ app/ (Flutter, Dart)  ──FFI──▶  synapse-ffi  ──▶  synapse-core  
                                      ├──▶ synapse-modules (WASM sandbox, host crypto)
                                      ├──▶ synapse-ai ──┘ (Embedder) synapse-caldav
                                      └──▶ synapse-sync ──HTTP──▶ synapse-server (axum)
+synapse-crypto (Argon2id, XChaCha20-Poly1305) ◀── synapse-modules, synapse-sync
 AI assistant ──MCP stdio──▶ synapse-mcp ──▶ synapse-core        │
 AI assistant ──MCP HTTP───────────────────▶ /v1/graphs/{id}/mcp ┘ (synapse-mcp tools)
 ```
@@ -96,7 +97,7 @@ Two orthogonal ways to organise pages.
     `hub_template` returns it (creating one for older hubs). Templates are hidden from
     `hub_members`, `list_pages` and `structure`, cannot be deleted alone and go with their hub
     (`convert_to_note` deletes it). `create_page_from_template(hub, title)` makes a note in the
-    hub with a copy of the template's blocks.
+    hub with a copy of the template's blocks. Page, block and journal templates: `editing.md`.
   - API: `set_page_hubs`, `add_to_hub`, `remove_from_hub`, `hub_members` (sub-hubs first, then
     by title), `hubs_of`. Rules: the target must be a hub, no self-membership, no journals, no
     cycles (checked locally); duplicates dropped. Readers ignore ids that dangle or point at a

@@ -56,7 +56,7 @@ async fn discovery_and_calendar_listing() {
     let m = Mock::start().await;
     let (_d, g) = graph();
     let c = client(&m);
-    let cals = refresh_calendars(&g, &c).await.unwrap();
+    let cals = refresh_calendars(&g, &c, "default").await.unwrap();
     assert_eq!(cals.len(), 2);
     let tasks = cals.iter().find(|c| c.href == TASKS).unwrap();
     assert!(tasks.supports_tasks && !tasks.supports_events);
@@ -364,4 +364,31 @@ async fn deletions_both_ways_and_ctag_fallback() {
     assert_eq!(rep.tasks_deleted_remote, 1);
     assert!(page_blocks(&g, "Tasks").is_empty());
     assert!(m.paths(TASKS).is_empty());
+}
+
+#[tokio::test]
+async fn undo_skips_what_a_sync_writes() {
+    let m = Mock::start().await;
+    m.set(
+        &format!("{TASKS}t.ics"),
+        &vtodo("t", "SUMMARY:Buy milk\r\nSTATUS:NEEDS-ACTION\r\n"),
+    );
+    let (_d, g) = graph();
+    g.enable_undo(10);
+    sync(&g, &client(&m), &Config::new(Madrid)).await.unwrap();
+    assert_eq!(page_blocks(&g, "Tasks").len(), 1);
+    assert!(!g.can_undo());
+
+    // Through the shared handle the app uses, too.
+    let shared = std::sync::Mutex::new(g);
+    m.set(
+        &format!("{TASKS}t.ics"),
+        &vtodo("t", "SUMMARY:Buy bread\r\nSTATUS:NEEDS-ACTION\r\n"),
+    );
+    sync(&shared, &client(&m), &Config::new(Madrid))
+        .await
+        .unwrap();
+    let g = shared.into_inner().unwrap();
+    assert!(page_blocks(&g, "Tasks")[0].1.content.contains("bread"));
+    assert!(!g.can_undo());
 }

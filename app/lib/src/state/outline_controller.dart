@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../backend/editing_backend.dart';
 import '../backend/graph_backend.dart';
+import 'held_key.dart';
 import 'outline_ops.dart';
 import 'write_queue.dart';
 
@@ -20,7 +22,15 @@ class OutlineController extends ChangeNotifier {
     required this.pageId,
     required List<BlockDto> blocks,
     this.saveDelay = const Duration(milliseconds: 350),
-  }) : nodes = blocks.map(OutlineNode.fromDto).toList();
+  }) : nodes = blocks.map(OutlineNode.fromDto).toList() {
+    queue.outlines.add(this);
+    if (nodes.any((n) => n.content.contains(imageMark))) {
+      loadAnnotations().ignore();
+    }
+  }
+
+  /// Start of a Markdown image: only such blocks can have annotations.
+  static const imageMark = '![';
 
   final GraphBackend backend;
   final WriteQueue queue;
@@ -33,6 +43,10 @@ class OutlineController extends ChangeNotifier {
 
   /// Caret requested for the focused block; consumed by the row once applied.
   int? pendingCaret;
+
+  /// Keys pressed while the editor could not take them yet, oldest first. They live here because
+  /// Enter and other keys hand editing over to another row, which goes on with the rest.
+  final heldKeys = <HeldKey>[];
 
   final _timers = <OutlineNode, Timer>{};
   Timer? _reconcile;
@@ -49,6 +63,25 @@ class OutlineController extends ChangeNotifier {
   OutlineNode? byId(String id) {
     final i = indexOf(id);
     return i < 0 ? null : nodes[i];
+  }
+
+  /// Image annotations of this page by their block id (loaded after the outline).
+  Map<String, ImageAnnotation> annotations = const {};
+
+  Future<void> loadAnnotations() async {
+    final editing = backend.services.editing;
+    if (editing == null) return;
+    try {
+      final all = await queue.run(
+        () => editing.pageAnnotations(pageId),
+        report: false,
+      );
+      if (_disposed) return;
+      annotations = {for (final a in all) a.blockId: a};
+      notifyListeners();
+    } catch (e, st) {
+      debugPrint('loading annotations failed: $e\n$st');
+    }
   }
 
   bool hasChildren(OutlineNode n) =>
@@ -79,6 +112,7 @@ class OutlineController extends ChangeNotifier {
     if (focusedId == id) {
       focusedId = null;
       pendingCaret = null;
+      heldKeys.clear();
       notifyListeners();
     }
   }
@@ -144,13 +178,14 @@ class OutlineController extends ChangeNotifier {
         RegExp(r'^(TODO|DOING|DONE|LATER|NOW) ').hasMatch(before)) {
       after = 'TODO ';
     }
-    setText(n, before);
+    // What was typed so far is its own undo step; the split is another one.
     _flush(n);
+    n.content = before;
     final intoChildren = !n.collapsed && OutlineOps.hasChildren(nodes, i);
     final kind = intoChildren ? PlaceKind.firstChildOf : PlaceKind.after;
     final node = _newNode(after);
     OutlineOps.insert(nodes, node, kind, i);
-    _sendInsert(node, kind, n);
+    _sendInsert(node, kind, n, anchorText: before == text ? null : before);
     focus(node.id, caret: after == 'TODO ' ? after.length : 0);
   }
 
@@ -284,9 +319,18 @@ class OutlineController extends ChangeNotifier {
   OutlineNode _newNode(String content) =>
       OutlineNode(id: '_tmp${_tmpSeq++}', depth: 0, content: content);
 
-  void _sendInsert(OutlineNode node, PlaceKind kind, OutlineNode? anchor) {
+  /// [anchorText]: new text of the anchor, saved in the same step (a split).
+  void _sendInsert(
+    OutlineNode node,
+    PlaceKind kind,
+    OutlineNode? anchor, {
+    String? anchorText,
+  }) {
     final content = node.content;
     _enqueue(() async {
+      if (anchorText != null) {
+        await backend.updateBlock(anchor!.id, anchorText);
+      }
       final b = await backend.insertBlock(
         pageId,
         Place(kind: kind, anchor: anchor?.id),
@@ -356,6 +400,67 @@ class OutlineController extends ChangeNotifier {
     });
   }
 
+  /// Re-reads the page and adopts it, text included, after the graph was changed outside this
+  /// editor (an undo, a template, a calendar sync). Text typed since stays: it is still to be
+  /// saved.
+  Future<void> refresh() async {
+    flushAll();
+    final seen = _structuralEdits;
+    final before = {for (final n in nodes) n: n.content};
+    var stale = false;
+    await queue.run(() async {
+      final server = await backend.outline(pageId);
+      if (_disposed) return;
+      if (seen != _structuralEdits) {
+        stale = true; // `server` may miss blocks that are still being written
+        return;
+      }
+      final local = {for (final n in nodes) n.id: n};
+      final adopted = server.map((b) {
+        final n = local[b.id];
+        if (n == null) return OutlineNode.fromDto(b);
+        final typed = _timers.containsKey(n) || n.content != before[n];
+        if (!typed) n.content = b.content;
+        return n
+          ..depth = b.depth
+          ..parentId = b.parentId
+          ..collapsed = b.collapsed;
+      }).toList();
+      for (final n in _timers.keys.toList()) {
+        if (!adopted.contains(n)) _timers.remove(n)!.cancel();
+      }
+      nodes
+        ..clear()
+        ..addAll(adopted);
+      if (focusedId != null && byId(focusedId!) == null) {
+        focusedId = null;
+        pendingCaret = null;
+      }
+      notifyListeners();
+    }, report: false);
+    if (_disposed) return;
+    if (stale) return refresh();
+    if (annotations.isNotEmpty ||
+        nodes.any((n) => n.content.contains(imageMark))) {
+      await loadAnnotations();
+    }
+  }
+
+  /// Copies a template at `n` (see [EditingBackend.insertTemplate]) and focuses the copy.
+  Future<void> insertTemplate(OutlineNode n, String templateId) async {
+    final editing = backend.services.editing;
+    if (editing == null) return;
+    flushAll();
+    final first = await queue.run(
+      () => editing.insertTemplate(templateId, n.id),
+    );
+    if (_disposed) return;
+    await refresh();
+    if (_disposed || first == null) return;
+    final node = byId(first);
+    if (node != null) focus(first, caret: node.content.length);
+  }
+
   void _enqueue(Future<void> Function() task) {
     queue.run(task).ignore();
   }
@@ -363,6 +468,7 @@ class OutlineController extends ChangeNotifier {
   @override
   void dispose() {
     flushAll();
+    queue.outlines.remove(this);
     _reconcile?.cancel();
     _disposed = true;
     super.dispose();

@@ -147,7 +147,14 @@ void main() {
     expect(app.themeId, 'sweet');
 
     final bind = find.byKey(const ValueKey('bind-bold'));
+    // The settings list is lazy: scroll until the row is built.
+    await tester.scrollUntilVisible(
+      bind,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(bind);
+    await tester.pump();
     await tester.tap(bind);
     await tester.pump();
     expect(find.text('Press keys…'), findsOneWidget);
