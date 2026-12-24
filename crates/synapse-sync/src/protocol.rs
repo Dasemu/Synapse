@@ -325,3 +325,37 @@ mod tests {
         assert!(validate_op("0000000001000-00000-a", &bad, 1000, 0).is_err());
     }
 }
+
+// ---------------------------------------------------------------------- admin
+
+/// State of the server's self-update (`/admin/update`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateState {
+    /// Nothing has run since the server started.
+    Idle,
+    Running,
+    UpToDate,
+    /// Installed: the server is about to restart into the new version.
+    Succeeded,
+    Failed,
+}
+
+/// `GET/POST /admin/update`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateStatus {
+    pub state: UpdateState,
+    pub started_at_ms: Option<i64>,
+    pub finished_at_ms: Option<i64>,
+    pub exit_code: Option<i32>,
+    /// Last bytes of the script output, also while it is running.
+    pub log_tail: String,
+}
+
+/// `GET /healthz` (public).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Health {
+    pub status: String,
+    pub version: String,
+    pub protocol: u32,
+}

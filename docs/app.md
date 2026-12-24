@@ -181,13 +181,13 @@ Both are plain names with no page, shown as one row of pills under the title.
   with its emoji, page count and seeded suggestions; the emoji button opens a picker (curated
   grid by category, a field to paste any single emoji, "Remove emoji"); "New type" creates a
   type with no pages; the `⋯` menu renames (keeps the emoji) or deletes (confirms how many
-  pages lose it). "Tags" lists every tag with its count and sources (listed, type, hub);
-  explicit tags can be renamed or deleted, tags that only come from a type or a hub show a
-  lock explaining where to change them. Tapping a name opens its tag view.
+  pages lose it). "Tags" lists tags with their page count;
+  only tags listed on some page appear (the ones a type or a hub implies are redundant here),
+  and can be renamed or deleted. Tapping a name opens its tag view.
 - In the graph every tag is a virtual node drawn as a hollow accent ring and linked to its
   pages with a separate edge kind (TAGGED); tapping one opens its tag view.
   A hub's implicit tag (or a tag named like a hub) has no ring of its own: the hub node
-  stands for it.
+  stands for it. Likewise a type that is the default of exactly one hub is that hub's node.
 - The mouse's back/forward side buttons move through the tab's history, like the arrows.
 
 ## Hubs, namespaces and cleanup
@@ -197,14 +197,19 @@ Both are plain names with no page, shown as one row of pills under the title.
   titles; `A/B` is the parent of `A/B/C` even when it does not exist yet.
 - Hubs never appear in the sidebar's "RECENT" list (they are folders, not pages).
 - Sidebar "HUBS" (always shown, "+" creates a hub): tree of root hubs, collapsed by default;
-  unfolding a hub lists only its sub-hubs (notes live on the hub screen), above "RECENT";
-  reloads after edits settle.
+  unfolding a hub lists its sub-hubs, or, when it has none, its first five pages and an "N more…"
+  row (the rest live on the hub screen), above "RECENT"; reloads after edits settle.
 - Hub screen ends with the local graph panel (same as the page sidebar on notes).
-- Every hub has a template (a hidden note, possibly empty): "Template" on the hub screen opens
-  it for editing, and notes created from "Add" start as a copy of it.
+- Every hub has a template (a special page, possibly empty): "Template" on the hub screen opens
+  it for editing, and pages created from "Add" start as a copy of it. Templates are reached only
+  from their hub: they are not in recents, All pages, search, `[[` completion or linked
+  references, and have no type, tags or hub actions (their hub is fixed).
 - Hub screen: editable title and description (saved on blur), members listed sub-hubs first
-  then by title, "Add" (pick a page, or create a note / sub-hub), × on hover or long-press
+  then by title, "Add" (new page, new sub-hub or an existing page), × on hover or long-press
   to remove, `⋯` ▸ "Convert to note" (description and members become blocks and links).
+- Hubs have no type or tags. They can have a **default type**: setting it gives that type to all
+  the hub's notes (replacing theirs), and every note later put in the hub takes it. Sub-hubs have
+  their own setting; clearing it leaves the notes as they are.
 - Notes: namespace breadcrumb, "In: ..." chips with a × to leave a hub, and a `⋯` menu
   with "Convert to hub…" (dialog: shortened title, description, member checklist, optional
   note that keeps the original outline; title clashes are shown inline) and "Add to hub…".

@@ -72,6 +72,7 @@ tool errors with a hint (e.g. "did you mean [[Dune]]?").
 | `hubs` | Hub tree with note counts, or one hub's members |
 | `timeline` | Per day (≤ 92 days): journal, pages born, pages edited |
 | `journal_links` | Per journal day: linked pages with status (type, tags, untyped, untagged, empty) and existing pages mentioned without a link |
+| `list_templates` | Note, block and hub templates |
 
 Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise not listed):
 
@@ -83,9 +84,30 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `set_page_type` | Set or clear (null) the single type |
 | `set_page_tags` | `tags` replaces; `add` / `remove` edit |
 | `set_page_hub` | Move into a hub, or out with null |
+| `create_hub` | New empty hub: title, `description`, parent `hub` |
+| `convert_to_hub` | Note into hub, with the defaults of the app's dialog: suggested title, description and `members`; prose moves to a `<title> (notes)` member (or `notes_title`), blocks with only links or headings are removed |
+| `convert_to_page` | Hub back into a note: description and member links become blocks, the hub template is deleted |
+| `set_hub_description` | Change a hub's description |
+| `set_hub_default_type` | The type of every note in a hub (replaces theirs) |
+| `delete_page` | Delete a page, journal or hub with its blocks; hub members stay |
+| `rename_page` | Rename and rewrite the links to it, journals included |
+| `set_page_aliases` / `set_page_properties` | Add and remove aliases / set and remove `key:: value` |
+| `move_block` | Move a subtree within or across pages (indent, outdent, reorder) |
+| `rename_tag` / `delete_tag` | On every page |
+| `set_type` / `rename_type` / `delete_type` | Create types and icons, rename, delete |
+| `hub_template` | A hub's template page and blocks, to edit with the block tools |
+| `set_template` / `insert_template` | Mark templates, choose the journal one, copy one into a page |
 
-Markdown outlines use `- ` bullets with 2-space indents; `key:: value` lines are block
-properties (leading ones are page properties); plain paragraphs become top-level blocks.
+Hub templates take no type or tags and cannot change hub. Deleting has no undo here; the app's version history is the way back. Hub templates are
+hidden from `search` and `list_pages`; `hubs` with a hub shows the id of its template page,
+whose blocks the block tools can edit.
+
+Not exposed: attachments, calendar events, annotations, flashcards, modules, sync and
+settings, version history.
+
+Markdown outlines use `- ` bullets with 2-space indents; `key:: value` lines stay in the
+block text, as when typed in the app (use `set_page_properties` for page properties, which the
+app does not show); plain paragraphs become top-level blocks.
 Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline without ids).
 
 ## Design decisions
@@ -111,8 +133,7 @@ Resources: `synapse://page/{title}` and `synapse://journal/{date}` (outline with
   Side effects inherited from the core: a page born today, or edited today, ensures today's
   journal page exists (empty if new; on the server "today" is the server's local date), and
   links in written content create their target pages, `[[YYYY-MM-DD]]` included (an empty
-  journal), as in the app. `rename_page` is not exposed: it rewrites the
-  links in every referencing block, journals included.
+  journal), as in the app.
 
 ## Security
 - The assistant sees everything the tools return, including any secret written in plain text

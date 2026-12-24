@@ -971,7 +971,8 @@ fn hydrate(graph: &Graph, raw: impl Iterator<Item = (bool, Uuid, f32)>) -> Resul
     let mut out = Vec::new();
     for (is_page, id, score) in raw {
         if is_page {
-            let Some(p) = graph.get_page(id)? else {
+            // Templates are reached through their hub, never found by search.
+            let Some(p) = graph.get_page(id)?.filter(|p| !p.is_template()) else {
                 continue;
             };
             out.push(SearchHit {
@@ -988,7 +989,10 @@ fn hydrate(graph: &Graph, raw: impl Iterator<Item = (bool, Uuid, f32)>) -> Resul
             };
             let title = titles
                 .entry(b.page_id)
-                .or_insert_with(|| graph.get_page(b.page_id).ok().flatten().map(|p| p.title))
+                .or_insert_with(|| {
+                    let page = graph.get_page(b.page_id).ok().flatten();
+                    page.filter(|p| !p.is_template()).map(|p| p.title)
+                })
                 .clone();
             let Some(page_title) = title else { continue };
             out.push(SearchHit {

@@ -48,7 +48,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1001374055;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1148866728;
 
 // Section: executor
 
@@ -7206,6 +7206,63 @@ fn wire__crate__api__graph__SynapseGraph_set_collapsed_impl(
         },
     )
 }
+fn wire__crate__api__graph__SynapseGraph_set_hub_default_type_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SynapseGraph_set_hub_default_type",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SynapseGraph>,
+            >>::sse_decode(&mut deserializer);
+            let api_hub_id = <String>::sse_decode(&mut deserializer);
+            let api_name = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::graph::SynapseGraph::set_hub_default_type(
+                            &*api_that_guard,
+                            api_hub_id,
+                            api_name,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -8516,6 +8573,61 @@ fn wire__crate__api__sync__SyncService_open_impl(
         },
     )
 }
+fn wire__crate__api__sync__SyncService_server_version_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SyncService_server_version",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_url = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::sync::SyncService::server_version(
+                            &*api_that_guard,
+                            api_url,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__sync__SyncService_set_passphrase_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -8571,6 +8683,63 @@ fn wire__crate__api__sync__SyncService_set_passphrase_impl(
                             api_token,
                             api_key,
                             api_passphrase,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sync__SyncService_start_update_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SyncService_start_update",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::sync::SyncService::start_update(
+                            &*api_that_guard,
+                            api_url,
+                            api_token,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),
@@ -8837,6 +9006,63 @@ fn wire__crate__api__sync__SyncService_unlock_impl(
                             api_graph_id,
                             api_token,
                             api_passphrase,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sync__SyncService_update_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SyncService_update_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::sync::SyncService::update_status(
+                            &*api_that_guard,
+                            api_url,
+                            api_token,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),
@@ -9407,6 +9633,7 @@ impl SseDecode for crate::api::dto::BlockDto {
         let mut var_content = <String>::sse_decode(deserializer);
         let mut var_collapsed = <bool>::sse_decode(deserializer);
         let mut var_hasChildren = <bool>::sse_decode(deserializer);
+        let mut var_properties = <Vec<String>>::sse_decode(deserializer);
         return crate::api::dto::BlockDto {
             id: var_id,
             parent_id: var_parentId,
@@ -9414,6 +9641,7 @@ impl SseDecode for crate::api::dto::BlockDto {
             content: var_content,
             collapsed: var_collapsed,
             has_children: var_hasChildren,
+            properties: var_properties,
         };
     }
 }
@@ -10794,9 +11022,12 @@ impl SseDecode for crate::api::dto::PageDto {
         let mut var_createdAt = <i64>::sse_decode(deserializer);
         let mut var_updatedAt = <i64>::sse_decode(deserializer);
         let mut var_isHub = <bool>::sse_decode(deserializer);
+        let mut var_isTemplate = <bool>::sse_decode(deserializer);
+        let mut var_defaultType = <Option<String>>::sse_decode(deserializer);
         let mut var_description = <String>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
         let mut var_pageType = <Option<String>>::sse_decode(deserializer);
+        let mut var_properties = <Vec<String>>::sse_decode(deserializer);
         return crate::api::dto::PageDto {
             id: var_id,
             title: var_title,
@@ -10805,9 +11036,12 @@ impl SseDecode for crate::api::dto::PageDto {
             created_at: var_createdAt,
             updated_at: var_updatedAt,
             is_hub: var_isHub,
+            is_template: var_isTemplate,
+            default_type: var_defaultType,
             description: var_description,
             tags: var_tags,
             page_type: var_pageType,
+            properties: var_properties,
         };
     }
 }
@@ -10980,6 +11214,37 @@ impl SseDecode for crate::api::search_service::SearchStemming {
             1 => crate::api::search_service::SearchStemming::English,
             2 => crate::api::search_service::SearchStemming::Spanish,
             _ => unreachable!("Invalid variant for SearchStemming: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::sync::ServerUpdate {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_phase = <crate::api::sync::ServerUpdatePhase>::sse_decode(deserializer);
+        let mut var_logTail = <String>::sse_decode(deserializer);
+        return crate::api::sync::ServerUpdate {
+            phase: var_phase,
+            log_tail: var_logTail,
+        };
+    }
+}
+
+impl SseDecode for crate::api::sync::ServerUpdatePhase {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::sync::ServerUpdatePhase::Idle,
+            1 => crate::api::sync::ServerUpdatePhase::Running,
+            2 => crate::api::sync::ServerUpdatePhase::UpToDate,
+            3 => crate::api::sync::ServerUpdatePhase::Succeeded,
+            4 => crate::api::sync::ServerUpdatePhase::Failed,
+            5 => crate::api::sync::ServerUpdatePhase::Disabled,
+            6 => crate::api::sync::ServerUpdatePhase::Unauthorized,
+            7 => crate::api::sync::ServerUpdatePhase::RateLimited,
+            8 => crate::api::sync::ServerUpdatePhase::Unreachable,
+            _ => unreachable!("Invalid variant for ServerUpdatePhase: {}", inner),
         };
     }
 }
@@ -11767,124 +12032,145 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        128 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
+        128 => wire__crate__api__graph__SynapseGraph_set_hub_default_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__graph__SynapseGraph_set_journal_template_impl(
+        129 => wire__crate__api__graph__SynapseGraph_set_hub_description_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
+        130 => wire__crate__api__graph__SynapseGraph_set_journal_template_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        131 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
+        131 => wire__crate__api__graph__SynapseGraph_set_module_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__graph__SynapseGraph_set_page_template_impl(
+        132 => wire__crate__api__graph__SynapseGraph_set_page_tags_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        133 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
+        133 => wire__crate__api__graph__SynapseGraph_set_page_template_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        134 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
+        134 => wire__crate__api__graph__SynapseGraph_set_page_type_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        135 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
+        135 => wire__crate__api__graph__SynapseGraph_set_type_icon_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
+        136 => wire__crate__api__graph__SynapseGraph_stop_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => {
+        137 => wire__crate__api__graph__SynapseGraph_tag_catalog_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        138 => {
             wire__crate__api__graph__SynapseGraph_templates_impl(port, ptr, rust_vec_len, data_len)
         }
-        138 => {
+        139 => {
             wire__crate__api__graph__SynapseGraph_timeline_impl(port, ptr, rust_vec_len, data_len)
         }
-        140 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
+        141 => wire__crate__api__graph__SynapseGraph_type_catalog_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        141 => wire__crate__api__graph__SynapseGraph_undo_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__graph__SynapseGraph_undo_group_begin_impl(
+        142 => wire__crate__api__graph__SynapseGraph_undo_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__graph__SynapseGraph_undo_group_begin_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__graph__SynapseGraph_undo_group_end_impl(
+        144 => wire__crate__api__graph__SynapseGraph_undo_group_end_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
+        145 => wire__crate__api__graph__SynapseGraph_uninstall_module_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        145 => wire__crate__api__graph__SynapseGraph_update_block_impl(
+        146 => wire__crate__api__graph__SynapseGraph_update_block_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        146 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__sync__SyncService_connect_encrypted_impl(
+        147 => wire__crate__api__sync__SyncService_connect_impl(port, ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__sync__SyncService_connect_encrypted_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        148 => wire__crate__api__sync__SyncService_create_encrypted_impl(
+        149 => wire__crate__api__sync__SyncService_create_encrypted_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => {
+        150 => {
             wire__crate__api__sync__SyncService_disconnect_impl(port, ptr, rust_vec_len, data_len)
         }
-        152 => wire__crate__api__sync__SyncService_set_passphrase_impl(
+        153 => wire__crate__api__sync__SyncService_server_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        154 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
-        155 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__crate__api__sync__SyncService_unlock_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__sync__SyncService_set_passphrase_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        155 => {
+            wire__crate__api__sync__SyncService_start_update_impl(port, ptr, rust_vec_len, data_len)
+        }
+        157 => wire__crate__api__sync__SyncService_sync_now_impl(port, ptr, rust_vec_len, data_len),
+        158 => wire__crate__api__sync__SyncService_test_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__sync__SyncService_unlock_impl(port, ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__sync__SyncService_update_status_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        162 => wire__crate__api__ai__ai_ask_event_default_impl(port, ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__ai__ai_tokens_default_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -11905,13 +12191,13 @@ fn pde_ffi_dispatcher_sync_impl(
         47 => wire__crate__api__importer__ImportService_open_impl(ptr, rust_vec_len, data_len),
         71 => wire__crate__api__graph__SynapseGraph_asset_path_impl(ptr, rust_vec_len, data_len),
         81 => wire__crate__api__graph__SynapseGraph_dir_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
-        150 => {
+        140 => wire__crate__api__graph__SynapseGraph_today_impl(ptr, rust_vec_len, data_len),
+        151 => {
             wire__crate__api__sync__SyncService_encrypted_graph_impl(ptr, rust_vec_len, data_len)
         }
-        151 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__sync__SyncService_open_impl(ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__sync__SyncService_status_impl(ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__sync__SyncService_trigger_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -12357,6 +12643,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::dto::BlockDto {
             self.content.into_into_dart().into_dart(),
             self.collapsed.into_into_dart().into_dart(),
             self.has_children.into_into_dart().into_dart(),
+            self.properties.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13278,9 +13565,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::dto::PageDto {
             self.created_at.into_into_dart().into_dart(),
             self.updated_at.into_into_dart().into_dart(),
             self.is_hub.into_into_dart().into_dart(),
+            self.is_template.into_into_dart().into_dart(),
+            self.default_type.into_into_dart().into_dart(),
             self.description.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
             self.page_type.into_into_dart().into_dart(),
+            self.properties.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13524,6 +13814,55 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::search_service::SearchStemmin
     for crate::api::search_service::SearchStemming
 {
     fn into_into_dart(self) -> crate::api::search_service::SearchStemming {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sync::ServerUpdate {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.phase.into_into_dart().into_dart(),
+            self.log_tail.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sync::ServerUpdate
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sync::ServerUpdate>
+    for crate::api::sync::ServerUpdate
+{
+    fn into_into_dart(self) -> crate::api::sync::ServerUpdate {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sync::ServerUpdatePhase {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Idle => 0.into_dart(),
+            Self::Running => 1.into_dart(),
+            Self::UpToDate => 2.into_dart(),
+            Self::Succeeded => 3.into_dart(),
+            Self::Failed => 4.into_dart(),
+            Self::Disabled => 5.into_dart(),
+            Self::Unauthorized => 6.into_dart(),
+            Self::RateLimited => 7.into_dart(),
+            Self::Unreachable => 8.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sync::ServerUpdatePhase
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sync::ServerUpdatePhase>
+    for crate::api::sync::ServerUpdatePhase
+{
+    fn into_into_dart(self) -> crate::api::sync::ServerUpdatePhase {
         self
     }
 }
@@ -14183,6 +14522,7 @@ impl SseEncode for crate::api::dto::BlockDto {
         <String>::sse_encode(self.content, serializer);
         <bool>::sse_encode(self.collapsed, serializer);
         <bool>::sse_encode(self.has_children, serializer);
+        <Vec<String>>::sse_encode(self.properties, serializer);
     }
 }
 
@@ -15184,9 +15524,12 @@ impl SseEncode for crate::api::dto::PageDto {
         <i64>::sse_encode(self.created_at, serializer);
         <i64>::sse_encode(self.updated_at, serializer);
         <bool>::sse_encode(self.is_hub, serializer);
+        <bool>::sse_encode(self.is_template, serializer);
+        <Option<String>>::sse_encode(self.default_type, serializer);
         <String>::sse_encode(self.description, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
         <Option<String>>::sse_encode(self.page_type, serializer);
+        <Vec<String>>::sse_encode(self.properties, serializer);
     }
 }
 
@@ -15327,6 +15670,37 @@ impl SseEncode for crate::api::search_service::SearchStemming {
                 crate::api::search_service::SearchStemming::None => 0,
                 crate::api::search_service::SearchStemming::English => 1,
                 crate::api::search_service::SearchStemming::Spanish => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::sync::ServerUpdate {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::sync::ServerUpdatePhase>::sse_encode(self.phase, serializer);
+        <String>::sse_encode(self.log_tail, serializer);
+    }
+}
+
+impl SseEncode for crate::api::sync::ServerUpdatePhase {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::sync::ServerUpdatePhase::Idle => 0,
+                crate::api::sync::ServerUpdatePhase::Running => 1,
+                crate::api::sync::ServerUpdatePhase::UpToDate => 2,
+                crate::api::sync::ServerUpdatePhase::Succeeded => 3,
+                crate::api::sync::ServerUpdatePhase::Failed => 4,
+                crate::api::sync::ServerUpdatePhase::Disabled => 5,
+                crate::api::sync::ServerUpdatePhase::Unauthorized => 6,
+                crate::api::sync::ServerUpdatePhase::RateLimited => 7,
+                crate::api::sync::ServerUpdatePhase::Unreachable => 8,
                 _ => {
                     unimplemented!("");
                 }

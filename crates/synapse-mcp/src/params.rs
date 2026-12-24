@@ -167,7 +167,7 @@ pub struct CreatePageParams {
     #[serde(default)]
     pub hub: Option<String>,
     /// Body as a Markdown outline ("- " bullets, 2-space indents for children; `key:: value`
-    /// lines are properties). Plain paragraphs become top-level blocks.
+    /// lines are kept as text). Plain paragraphs become top-level blocks.
     #[serde(default)]
     pub content: Option<String>,
     /// Journal day (YYYY-MM-DD) the page comes from; it is recorded as the day the page was
@@ -233,4 +233,168 @@ pub struct SetPageHubParams {
     /// from its hub.
     #[serde(default)]
     pub hub: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct CreateHubParams {
+    /// Title of the new hub (not a date; must not exist yet).
+    pub title: String,
+    /// Short description shown with the hub.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Existing hub to nest the new one in (default: top level).
+    #[serde(default)]
+    pub hub: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct ConvertToHubParams {
+    /// Note to turn into a hub (title, alias or id).
+    pub page: String,
+    /// New title; links are rewritten. Default: the current one without its namespace.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Hub description. Default: taken from the first prose block.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Pages that become members. Default: the pages the note links or that point at it.
+    /// `[]` for none. Journals are never members.
+    #[serde(default)]
+    pub members: Option<Vec<String>>,
+    /// Title of the note that receives the outline. Passing it always keeps the outline.
+    /// By default it is kept, as "<title> (notes)", only when it has text besides links and
+    /// headings; otherwise those blocks are removed.
+    #[serde(default)]
+    pub notes_title: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct ConvertToPageParams {
+    /// Hub to turn back into a note (title, alias or id).
+    pub hub: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct DeletePageParams {
+    /// Page or hub to delete (title, alias, id or journal date).
+    pub page: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct RenamePageParams {
+    /// Page or hub to rename (title, alias or id). Journals keep their date.
+    pub page: String,
+    /// New title; `[[links]]` and `#tags` to the old one are rewritten.
+    pub title: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetPageAliasesParams {
+    /// Page title, alias or id.
+    pub page: String,
+    /// Aliases to add.
+    #[serde(default)]
+    pub add: Option<Vec<String>>,
+    /// Aliases to remove.
+    #[serde(default)]
+    pub remove: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetPagePropertiesParams {
+    /// Page title, alias or id.
+    pub page: String,
+    /// Properties to set (merged with the current ones).
+    #[serde(default)]
+    pub set: Option<std::collections::BTreeMap<String, String>>,
+    /// Property names to remove.
+    #[serde(default)]
+    pub remove: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct MoveBlockParams {
+    /// Block id to move, with its children.
+    pub block: String,
+    /// Destination page or journal date (default: the block's own page).
+    #[serde(default)]
+    pub page: Option<String>,
+    /// Become the last child of this block.
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// Go right before this block.
+    #[serde(default)]
+    pub before: Option<String>,
+    /// Go right after this block.
+    #[serde(default)]
+    pub after: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct RenameParams {
+    /// Current name.
+    pub name: String,
+    /// New name.
+    pub new_name: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct NameParams {
+    /// Name.
+    pub name: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetTypeParams {
+    /// Type name; created when it does not exist.
+    pub name: String,
+    /// Emoji icon; "" removes it, omit to leave it.
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetHubDescriptionParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+    /// New description ("" clears it).
+    pub description: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct InsertTemplateParams {
+    /// Template name or id (see list_templates).
+    pub template: String,
+    /// Page or journal date to insert it into.
+    pub page: String,
+    /// Insert as children of this block id (default: at the end).
+    #[serde(default)]
+    pub parent: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetTemplateParams {
+    /// Note title, alias or id.
+    pub page: String,
+    /// true marks the note as a template, false unmarks it.
+    #[serde(default)]
+    pub template: Option<bool>,
+    /// true makes it the template new journals start from, false stops that.
+    #[serde(default)]
+    pub journal: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct HubTemplateParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct SetHubDefaultTypeParams {
+    /// Hub title, alias or id.
+    pub hub: String,
+    /// Type every note of the hub gets, or null / "" to stop applying one.
+    #[serde(default, rename = "type")]
+    pub page_type: Option<String>,
 }

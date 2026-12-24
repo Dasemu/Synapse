@@ -119,6 +119,29 @@ class FakeSync implements SyncBackend {
     );
   }
 
+  String version = '1.2.1';
+
+  /// What the update requests answer, in order; the last one repeats.
+  final updates = <ServerUpdate>[];
+
+  ServerUpdate _update() => updates.length > 1
+      ? updates.removeAt(0)
+      : updates.firstOrNull ??
+            const ServerUpdate(phase: ServerUpdatePhase.idle, logTail: '');
+
+  @override
+  Future<String> serverVersion(String url) async => version;
+
+  @override
+  Future<ServerUpdate> startUpdate(String url, String token) async {
+    calls.add('startUpdate $url $token');
+    return _update();
+  }
+
+  @override
+  Future<ServerUpdate> updateStatus(String url, String token) async =>
+      _update();
+
   @override
   Future<void> syncNow() async => calls.add('syncNow');
 

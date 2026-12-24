@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../backend/graph_backend.dart';
+import '../editor/block_row.dart';
 import '../editor/outline_view.dart';
 import '../state/app_state.dart';
 import '../state/outline_controller.dart';
@@ -21,7 +22,7 @@ class JournalsView extends StatefulWidget {
 
 class _Day {
   _Day(this.view, this.controller);
-  final PageData view;
+  PageData view;
   final OutlineController controller;
 }
 
@@ -32,12 +33,17 @@ class _JournalsViewState extends State<JournalsView> {
   bool _exhausted = false;
   Object? _error;
   late final ValueNotifier<int> _synced;
+  late final ValueNotifier<int> _outside;
+
+  /// Outside changes arrived while something was loading.
+  bool _again = false;
 
   @override
   void initState() {
     super.initState();
-    _synced = AppScope.read(context).calendar.graphChanged
-      ..addListener(_refresh);
+    final app = AppScope.read(context);
+    _synced = app.calendar.graphChanged..addListener(_refresh);
+    _outside = app.outsideChanges..addListener(_reread);
     _loadMore();
   }
 
@@ -50,6 +56,7 @@ class _JournalsViewState extends State<JournalsView> {
   @override
   void dispose() {
     _synced.removeListener(_refresh);
+    _outside.removeListener(_reread);
     for (final d in _days) {
       d.controller.dispose();
     }
@@ -70,17 +77,7 @@ class _JournalsViewState extends State<JournalsView> {
       if (!mounted) return;
       setState(() {
         for (final v in views) {
-          _days.add(
-            _Day(
-              v,
-              OutlineController(
-                backend: app.backend,
-                queue: app.queue,
-                pageId: v.page.id,
-                blocks: v.blocks,
-              ),
-            ),
-          );
+          _days.add(_day(app, v));
         }
         _exhausted = views.length < _batch;
         _loading = false;
@@ -93,6 +90,77 @@ class _JournalsViewState extends State<JournalsView> {
         });
       }
     }
+    if (mounted && _again) await _reread();
+  }
+
+  _Day _day(AppState app, PageData v) => _Day(
+    v,
+    OutlineController(
+      backend: app.backend,
+      queue: app.queue,
+      pageId: v.page.id,
+      blocks: v.blocks,
+    ),
+  );
+
+  /// Reads the days shown again and updates them in place: days may also have appeared or
+  /// gone.
+  Future<void> _reread() async {
+    if (_loading) {
+      _again = true;
+      return;
+    }
+    _again = false;
+    _loading = true;
+    final app = AppScope.read(context);
+    try {
+      final oldest = _days.lastOrNull?.view.page.journalDate;
+      final views = <PageData>[];
+      var end = false;
+      while (!end &&
+          (views.length < _batch ||
+              (oldest != null &&
+                  views.last.page.journalDate!.compareTo(oldest) > 0))) {
+        final before = views.isEmpty ? null : views.last.page.journalDate;
+        final more = await app.queue.run(
+          () => app.backend.journals(before: before, limit: _batch),
+          report: false,
+        );
+        if (!mounted) return;
+        views.addAll(more);
+        end = more.length < _batch;
+      }
+      final known = {for (final d in _days) d.view.page.id: d};
+      final kept = <_Day>[];
+      final days = <_Day>[];
+      for (final v in views) {
+        final d = known.remove(v.page.id);
+        if (d != null) kept.add(d..view = v);
+        days.add(d ?? _day(app, v));
+      }
+      await Future.wait([for (final d in kept) d.controller.refresh()]);
+      if (!mounted) {
+        for (final d in days) {
+          if (!kept.contains(d)) d.controller.dispose();
+        }
+        return;
+      }
+      setState(() {
+        _days
+          ..clear()
+          ..addAll(days);
+        _exhausted = end;
+        _error = null;
+      });
+      for (final d in known.values) {
+        d.controller.dispose();
+      }
+    } catch (e, st) {
+      // The days shown stay; the next change tries again.
+      debugPrint('refreshing the journals failed: $e\n$st');
+    }
+    _loading = false;
+    if (mounted && _again) await _reread();
   }
 
   @override
@@ -116,6 +184,7 @@ class _JournalsViewState extends State<JournalsView> {
               ),
               for (final d in _days)
                 SliverPadding(
+                  key: ValueKey(d.view.page.id),
                   padding: EdgeInsets.symmetric(horizontal: pad),
                   sliver: SliverMainAxisGroup(
                     slivers: [
@@ -206,6 +275,8 @@ class _JournalHeader extends StatelessWidget {
             ],
           ),
           CalendarDayEvents(day: date),
+          if (view.page.properties.isNotEmpty)
+            PropertyLines(view.page.properties),
           // No previous/next links here: the list itself is the chain (scroll up or
           // down). A journal opened on its own (PageScreen) keeps them.
         ],

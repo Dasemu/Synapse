@@ -12,8 +12,10 @@ use anyhow::{Context, Result, anyhow, bail};
 use flutter_rust_bridge::frb;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use synapse_core::Graph;
+use synapse_sync::protocol::UpdateState;
 use synapse_sync::{
-    GraphKey, Remote, RemoteConfig, SyncClient, SyncConfig, SyncHandle, SyncStatus,
+    AdminReply, GraphKey, Remote, RemoteConfig, ServerAdmin, SyncClient, SyncConfig, SyncHandle,
+    SyncStatus,
 };
 use tokio::runtime::{Builder, Runtime};
 
@@ -62,6 +64,33 @@ pub struct SyncProbe {
     pub read_only: bool,
     /// The graph is end-to-end encrypted: it can only be joined with its passphrase.
     pub encrypted: bool,
+}
+
+/// How the server's self-update goes, or why it cannot be asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerUpdatePhase {
+    /// Nothing has run since the server started.
+    Idle,
+    Running,
+    UpToDate,
+    /// Installed: the server is about to restart.
+    Succeeded,
+    Failed,
+    /// The server has no update token configured.
+    Disabled,
+    /// Wrong update token.
+    Unauthorized,
+    RateLimited,
+    /// No answer: normal while the server restarts.
+    Unreachable,
+}
+
+/// Answer of [`SyncService::start_update`] and [`SyncService::update_status`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerUpdate {
+    pub phase: ServerUpdatePhase,
+    /// End of the output of the update script.
+    pub log_tail: String,
 }
 
 /// One connection. Field order matters: the loop stops before the runtime, and dropping the
@@ -201,6 +230,24 @@ impl SyncService {
         })
     }
 
+    /// The version the server runs.
+    pub fn server_version(&self, url: String) -> Result<String> {
+        let admin = server_admin(&url)?;
+        run(admin.version())
+    }
+
+    /// Asks the server to update itself (`docs/server.md`, "Authenticated update endpoint").
+    /// `token` is the server's update token, not a sync token.
+    pub fn start_update(&self, url: String, token: String) -> Result<ServerUpdate> {
+        let admin = server_admin(&url)?;
+        Ok(server_update(run(admin.start(&token))?))
+    }
+
+    pub fn update_status(&self, url: String, token: String) -> Result<ServerUpdate> {
+        let admin = server_admin(&url)?;
+        Ok(server_update(run(admin.status(&token))?))
+    }
+
     /// Creates an end-to-end encrypted graph on the server and returns its key, which must be
     /// stored before connecting. If the graph exists and `passphrase` opens it, returns its key.
     pub fn create_encrypted(
@@ -327,11 +374,43 @@ fn parse_key(graph_id: &str, key: &str) -> Result<GraphKey> {
     })
 }
 
-fn remote_config(url: &str, graph_id: &str, token: String) -> Result<RemoteConfig> {
+fn server_admin(url: &str) -> Result<ServerAdmin> {
+    Ok(ServerAdmin::new(checked_url(url)?)?)
+}
+
+fn server_update(reply: AdminReply) -> ServerUpdate {
+    let phase = match &reply {
+        AdminReply::Status(s) => match s.state {
+            UpdateState::Idle => ServerUpdatePhase::Idle,
+            UpdateState::Running => ServerUpdatePhase::Running,
+            UpdateState::UpToDate => ServerUpdatePhase::UpToDate,
+            UpdateState::Succeeded => ServerUpdatePhase::Succeeded,
+            UpdateState::Failed => ServerUpdatePhase::Failed,
+        },
+        AdminReply::Disabled => ServerUpdatePhase::Disabled,
+        AdminReply::Unauthorized => ServerUpdatePhase::Unauthorized,
+        AdminReply::RateLimited => ServerUpdatePhase::RateLimited,
+        AdminReply::Unreachable => ServerUpdatePhase::Unreachable,
+    };
+    ServerUpdate {
+        phase,
+        log_tail: match reply {
+            AdminReply::Status(s) => s.log_tail,
+            _ => String::new(),
+        },
+    }
+}
+
+fn checked_url(url: &str) -> Result<&str> {
     let url = url.trim();
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         bail!("the server URL must start with https:// or http://");
     }
+    Ok(url)
+}
+
+fn remote_config(url: &str, graph_id: &str, token: String) -> Result<RemoteConfig> {
+    let url = checked_url(url)?;
     if token.is_empty() {
         bail!("the token is empty");
     }

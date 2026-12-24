@@ -1,6 +1,6 @@
 //! Installed modules of a graph: `<graph>/modules/<id>.wasm` plus `<graph>/modules/modules.json`
-//! (enabled flag and granted permissions). Installation is local to each device; module data
-//! (`module_data`) syncs with the graph.
+//! (enabled flag and granted permissions). Which modules are installed syncs with the graph
+//! (see `shared`), as does module data (`module_data`); the enabled flag is per device.
 
 use crate::host::{self, Running};
 use crate::manifest::{Manifest, Permission};
@@ -14,9 +14,12 @@ use synapse_core::Graph;
 use wasmi::{Engine, Module};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Entry {
-    enabled: bool,
-    granted: Vec<Permission>,
+pub(crate) struct Entry {
+    pub(crate) enabled: bool,
+    pub(crate) granted: Vec<Permission>,
+    /// blake3 of the installed file; `None` if installed before modules were shared.
+    #[serde(default)]
+    pub(crate) hash: Option<String>,
 }
 
 /// An installed module as the app sees it.
@@ -36,7 +39,7 @@ struct Loaded {
 
 pub struct Registry {
     dir: PathBuf,
-    graph: Arc<Mutex<Graph>>,
+    pub(crate) graph: Arc<Mutex<Graph>>,
     engine: Engine,
     /// Serialises installs and the state file.
     state: Mutex<BTreeMap<String, Entry>>,
@@ -65,11 +68,11 @@ impl Registry {
         }
     }
 
-    fn wasm_path(&self, id: &str) -> PathBuf {
+    pub(crate) fn wasm_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.wasm"))
     }
 
-    fn save(&self, state: &BTreeMap<String, Entry>) -> Result<()> {
+    pub(crate) fn save(&self, state: &BTreeMap<String, Entry>) -> Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         let tmp = self.dir.join("modules.json.tmp");
         std::fs::write(&tmp, serde_json::to_vec_pretty(state)?)?;
@@ -77,7 +80,7 @@ impl Registry {
         Ok(())
     }
 
-    fn lock_state(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Entry>> {
+    pub(crate) fn lock_state(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Entry>> {
         self.state.lock().unwrap_or_else(|p| p.into_inner())
     }
 
@@ -97,8 +100,9 @@ impl Registry {
         Ok(manifest)
     }
 
-    /// Installs or updates a module. `granted` must contain every permission the manifest
-    /// asks for (the user saw and accepted them). An update keeps the enabled flag.
+    /// Installs or updates a module, here and (through sync) on every device of the graph.
+    /// `granted` must contain every permission the manifest asks for (the user saw and
+    /// accepted them). An update keeps the enabled flag.
     pub fn install(&self, wasm: &[u8], granted: &[Permission]) -> Result<ModuleInfo> {
         let manifest = self.inspect(wasm)?;
         if let Some(p) = manifest.permissions.iter().find(|p| !granted.contains(p)) {
@@ -108,9 +112,29 @@ impl Registry {
             )));
         }
         let mut state = self.lock_state();
-        // A block macro belongs to one module: another installed module claiming the same
-        // name would silently receive (and could spoof) its blocks.
-        for other in self.list_locked(&state) {
+        self.check_macros(&state, &manifest)?;
+        let hash = self.publish(&manifest, wasm)?;
+        let enabled = self.write(&mut state, &manifest, wasm, hash)?;
+        // Never wait for a module slot while holding the state lock: `call` takes them in
+        // the opposite order.
+        drop(state);
+        // Drop a running older version.
+        self.stop(&manifest.id);
+        Ok(ModuleInfo {
+            manifest,
+            enabled,
+            size: wasm.len() as u64,
+        })
+    }
+
+    /// A block macro belongs to one module: another installed module claiming the same name
+    /// would silently receive (and could spoof) its blocks.
+    pub(crate) fn check_macros(
+        &self,
+        state: &BTreeMap<String, Entry>,
+        manifest: &Manifest,
+    ) -> Result<()> {
+        for other in self.list_locked(state) {
             if other.manifest.id == manifest.id {
                 continue;
             }
@@ -125,6 +149,17 @@ impl Registry {
                 )));
             }
         }
+        Ok(())
+    }
+
+    /// Writes the module file and its state entry. Returns the enabled flag.
+    pub(crate) fn write(
+        &self,
+        state: &mut BTreeMap<String, Entry>,
+        manifest: &Manifest,
+        wasm: &[u8],
+        hash: String,
+    ) -> Result<bool> {
         std::fs::create_dir_all(&self.dir)?;
         let path = self.wasm_path(&manifest.id);
         let tmp = path.with_extension("wasm.tmp");
@@ -136,22 +171,11 @@ impl Registry {
             Entry {
                 enabled,
                 granted: manifest.permissions.clone(),
+                hash: Some(hash),
             },
         );
-        self.save(&state)?;
-        // Never wait for a module slot while holding the state lock: `call` takes them in
-        // the opposite order.
-        drop(state);
-        // Drop a running older version.
-        *self
-            .slot(&manifest.id)
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = None;
-        Ok(ModuleInfo {
-            manifest,
-            enabled,
-            size: wasm.len() as u64,
-        })
+        self.save(state)?;
+        Ok(enabled)
     }
 
     /// Installed modules, by name. A module whose file is missing or broken is skipped.
@@ -167,7 +191,7 @@ impl Registry {
         Ok(g.module_data_usage(id)?.0 > 0)
     }
 
-    fn list_locked(&self, state: &BTreeMap<String, Entry>) -> Vec<ModuleInfo> {
+    pub(crate) fn list_locked(&self, state: &BTreeMap<String, Entry>) -> Vec<ModuleInfo> {
         let mut out: Vec<ModuleInfo> = state
             .iter()
             .filter_map(|(id, e)| {
@@ -198,13 +222,16 @@ impl Registry {
         Ok(())
     }
 
-    /// Removes the module file. Its synced data is deleted too only when `delete_data` (that
-    /// deletion syncs to every device).
+    /// Removes the module from every device of the graph. Its data is deleted too only when
+    /// `delete_data`.
     pub fn uninstall(&self, id: &str, delete_data: bool) -> Result<()> {
         let mut state = self.lock_state();
-        if state.remove(id).is_none() {
+        if !state.contains_key(id) {
             return Err(Error::NotFound(id.to_string()));
         }
+        // Under the state lock, so a concurrent `reconcile` cannot bring it back.
+        self.unpublish(id)?;
+        state.remove(id);
         self.save(&state)?;
         drop(state);
         self.stop(id);

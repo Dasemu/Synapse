@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `new`, `new`
+// These functions are ignored because they are not marked as `pub`: `new`, `new`, `property_lines`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 class AssetDto {
@@ -85,6 +85,9 @@ class BlockDto {
   final bool collapsed;
   final bool hasChildren;
 
+  /// Stored block properties as `key:: value` lines (not part of `content`).
+  final List<String> properties;
+
   const BlockDto({
     required this.id,
     this.parentId,
@@ -92,6 +95,7 @@ class BlockDto {
     required this.content,
     required this.collapsed,
     required this.hasChildren,
+    required this.properties,
   });
 
   @override
@@ -101,7 +105,8 @@ class BlockDto {
       depth.hashCode ^
       content.hashCode ^
       collapsed.hashCode ^
-      hasChildren.hashCode;
+      hasChildren.hashCode ^
+      properties.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -113,7 +118,8 @@ class BlockDto {
           depth == other.depth &&
           content == other.content &&
           collapsed == other.collapsed &&
-          hasChildren == other.hasChildren;
+          hasChildren == other.hasChildren &&
+          properties == other.properties;
 }
 
 /// A block matching a search (`((` autocomplete, quick switcher content results).
@@ -704,6 +710,12 @@ class PageDto {
   /// The page is a hub (no blocks; members list instead of an outline).
   final bool isHub;
 
+  /// The page is a hub's template: reached only from its hub.
+  final bool isTemplate;
+
+  /// Default type of this hub's notes.
+  final String? defaultType;
+
   /// Hub description (empty for notes).
   final String description;
 
@@ -714,6 +726,9 @@ class PageDto {
   /// the same name.
   final String? pageType;
 
+  /// Stored page properties as `key:: value` lines, without the app's own.
+  final List<String> properties;
+
   const PageDto({
     required this.id,
     required this.title,
@@ -722,9 +737,12 @@ class PageDto {
     required this.createdAt,
     required this.updatedAt,
     required this.isHub,
+    required this.isTemplate,
+    this.defaultType,
     required this.description,
     required this.tags,
     this.pageType,
+    required this.properties,
   });
 
   @override
@@ -736,9 +754,12 @@ class PageDto {
       createdAt.hashCode ^
       updatedAt.hashCode ^
       isHub.hashCode ^
+      isTemplate.hashCode ^
+      defaultType.hashCode ^
       description.hashCode ^
       tags.hashCode ^
-      pageType.hashCode;
+      pageType.hashCode ^
+      properties.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -752,9 +773,12 @@ class PageDto {
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt &&
           isHub == other.isHub &&
+          isTemplate == other.isTemplate &&
+          defaultType == other.defaultType &&
           description == other.description &&
           tags == other.tags &&
-          pageType == other.pageType;
+          pageType == other.pageType &&
+          properties == other.properties;
 }
 
 /// Hub and namespace context of one page.

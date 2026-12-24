@@ -7,6 +7,7 @@
 
 use super::dto::{GraphData, GraphNode, edge_kind};
 use super::graph::SynapseGraph;
+use super::graph::parse_id;
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -303,7 +304,8 @@ pub(crate) fn build(g: &Graph, seq: i64) -> Result<GraphData> {
 
 /// Tags are virtual nodes (`tag:<key>`, appended after the pages): every page carrying a tag,
 /// listed or implied by a type, gets one `TAGGED` edge to it. A tag named like a hub already
-/// in the graph (a hub's implicit tag) uses the hub's node instead of a second one.
+/// in the graph (a hub's implicit tag), or like a hub's default type, uses the hub's node
+/// instead of a second one.
 fn tagged(
     g: &Graph,
     index: &HashMap<String, u32>,
@@ -325,6 +327,9 @@ fn tagged(
         .filter(|(_, n)| n.is_hub)
         .map(|(i, n)| (title_key(&n.title), i as u32))
         .collect();
+    for (key, hub) in default_type_hubs(g, nodes)? {
+        tag_index.entry(key).or_insert(hub);
+    }
     for row in rows {
         let (key, page) = row?;
         let Some(&s) = index.get(&page) else {
@@ -355,6 +360,26 @@ fn tagged(
         }
     }
     Ok(())
+}
+
+/// Type key → hub node, for the types that are the default of exactly one hub: that hub and
+/// its type are one node in the graph. A type shared by several hubs keeps its own.
+fn default_type_hubs(g: &Graph, nodes: &[GraphNode]) -> Result<Vec<(String, u32)>> {
+    let mut found: HashMap<String, Vec<u32>> = HashMap::new();
+    for (i, n) in nodes.iter().enumerate().filter(|(_, n)| n.is_hub) {
+        if let Some(t) = g
+            .get_page(parse_id(&n.id)?)?
+            .as_ref()
+            .and_then(|p| p.default_type())
+        {
+            found.entry(title_key(t)).or_default().push(i as u32);
+        }
+    }
+    Ok(found
+        .into_iter()
+        .filter(|(_, hubs)| hubs.len() == 1)
+        .map(|(k, hubs)| (k, hubs[0]))
+        .collect())
 }
 
 /// Unlinked references: a non-journal page title (or alias) appearing as whole words in a

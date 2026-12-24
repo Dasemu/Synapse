@@ -731,3 +731,391 @@ fn a_write_sorts_after_the_app_edits_it_did_not_see() {
     assert_eq!(app.get_block(id).unwrap().unwrap().content, "mcp");
     assert_eq!(replica.get_block(id).unwrap().unwrap().content, "mcp");
 }
+
+#[test]
+fn hubs_can_be_created_and_converted() {
+    let (_d, g) = fixture();
+    let out = write(&g, |g| {
+        tools::create_hub(
+            g,
+            &CreateHubParams {
+                title: "Sci-fi".into(),
+                description: Some("Space".into()),
+                hub: Some("Reading".into()),
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("in [[Reading]]"), "{out}");
+    let hub = g.page_by_title("Sci-fi").unwrap().unwrap();
+    assert!(hub.is_hub());
+
+    // Prose is kept in a member note; linked pages join.
+    write(&g, |g| {
+        tools::create_page(
+            g,
+            &CreatePageParams {
+                title: "Films".into(),
+                content: Some("- Things to watch\n- [[Dune]]".into()),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let out = write(&g, |g| {
+        tools::convert_to_hub(
+            g,
+            &ConvertToHubParams {
+                page: "Films".into(),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("outline moved to [[Films (notes)]]"), "{out}");
+    let films = g.page_by_title("Films").unwrap().unwrap();
+    assert!(films.is_hub());
+    assert_eq!(g.hub_members(films.id).unwrap().len(), 2);
+
+    let out = write(&g, |g| {
+        tools::convert_to_page(
+            g,
+            &ConvertToPageParams {
+                hub: "Films".into(),
+            },
+        )
+    })
+    .unwrap();
+    assert!(out.contains("2 members"), "{out}");
+    assert!(!g.page_by_title("Films").unwrap().unwrap().is_hub());
+}
+
+#[test]
+fn hub_tools_refuse_bad_input_without_writing() {
+    let (_d, g) = fixture();
+    write(&g, |g| {
+        tools::create_hub(
+            g,
+            &CreateHubParams {
+                title: "Inner".into(),
+                hub: Some("Reading".into()),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let seq = g.last_seq().unwrap();
+    let convert = |page: &str, members: Option<Vec<String>>| {
+        let page = page.to_string();
+        write(&g, move |g| {
+            tools::convert_to_hub(
+                g,
+                &ConvertToHubParams {
+                    page: page.clone(),
+                    members: members.clone(),
+                    ..Default::default()
+                },
+            )
+        })
+    };
+    for e in [
+        convert("2026-03-08", None),
+        convert("Reading", None),
+        convert("Dune", Some(vec!["Nope".into()])),
+        convert("Dune", Some(vec!["2026-03-08".into()])),
+        write(&g, |g| {
+            tools::create_hub(
+                g,
+                &CreateHubParams {
+                    title: "2026-04-01".into(),
+                    ..Default::default()
+                },
+            )
+        }),
+        write(&g, |g| {
+            tools::create_hub(
+                g,
+                &CreateHubParams {
+                    title: "Orphan".into(),
+                    hub: Some("Dune".into()),
+                    ..Default::default()
+                },
+            )
+        }),
+        write(&g, |g| {
+            tools::convert_to_page(g, &ConvertToPageParams { hub: "Dune".into() })
+        }),
+    ] {
+        assert!(e.is_err(), "{e:?}");
+    }
+    assert_eq!(g.last_seq().unwrap(), seq, "nothing written");
+}
+
+fn p<T: Send + Sync + 'static>(
+    g: &Graph,
+    tool: fn(&Graph, &T) -> ToolResult,
+    params: T,
+) -> ToolResult {
+    write(g, move |g| tool(g, &params))
+}
+
+fn s(v: &str) -> String {
+    v.to_string()
+}
+
+#[test]
+fn pages_can_be_renamed_described_and_deleted() {
+    let (_d, g) = fixture();
+    let out = p(
+        &g,
+        tools::rename_page,
+        RenamePageParams {
+            page: s("Dune"),
+            title: s("Dune (novel)"),
+        },
+    )
+    .unwrap();
+    assert!(out.contains("[[Dune (novel)]]"), "{out}");
+    p(
+        &g,
+        tools::set_page_aliases,
+        SetPageAliasesParams {
+            page: s("Dune (novel)"),
+            add: Some(vec![s("Arrakis")]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let taken = p(
+        &g,
+        tools::set_page_aliases,
+        SetPageAliasesParams {
+            page: s("Dune (novel)"),
+            add: Some(vec![s("Reading")]),
+            ..Default::default()
+        },
+    );
+    assert!(taken.is_err(), "{taken:?}");
+    let out = p(
+        &g,
+        tools::set_page_properties,
+        SetPagePropertiesParams {
+            page: s("Arrakis"),
+            set: Some([(s("author"), s("Herbert"))].into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(out.contains("Herbert"), "{out}");
+    let out = p(
+        &g,
+        tools::delete_page,
+        DeletePageParams { page: s("Reading") },
+    )
+    .unwrap();
+    assert!(out.contains("1 members left"), "{out}");
+    let out = p(
+        &g,
+        tools::delete_page,
+        DeletePageParams { page: s("Arrakis") },
+    )
+    .unwrap();
+    assert!(out.contains("still link to it"), "{out}");
+    assert!(g.page_by_title("Dune (novel)").unwrap().is_none());
+}
+
+#[test]
+fn blocks_move_between_pages_and_levels() {
+    let (_d, g) = fixture();
+    append(&g, "2026-03-09", "- one\n- two").unwrap();
+    let day9 = synapse_core::store::journal_id(day("2026-03-09"));
+    let ids: Vec<String> = g
+        .page_tree(day9)
+        .unwrap()
+        .iter()
+        .map(|(_, b)| b.id.to_string())
+        .collect();
+    let mv = |params| p(&g, tools::move_block, params);
+    mv(MoveBlockParams {
+        block: ids[1].clone(),
+        parent: Some(ids[0].clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(g.page_tree(day9).unwrap()[1].0, 1);
+    mv(MoveBlockParams {
+        block: ids[0].clone(),
+        page: Some(s("Dune")),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(g.page_tree(day9).unwrap().is_empty());
+    let into_itself = mv(MoveBlockParams {
+        block: ids[0].clone(),
+        parent: Some(ids[1].clone()),
+        ..Default::default()
+    });
+    assert!(into_itself.is_err(), "{into_itself:?}");
+}
+
+#[test]
+fn tags_and_types_are_managed() {
+    let (_d, g) = fixture();
+    let rename = |name, new_name| RenameParams {
+        name: s(name),
+        new_name: s(new_name),
+    };
+    p(&g, tools::rename_tag, rename("scifi", "sf")).unwrap();
+    p(&g, tools::delete_tag, NameParams { name: s("sf") }).unwrap();
+    p(
+        &g,
+        tools::set_type,
+        SetTypeParams {
+            name: s("Film"),
+            icon: Some(s("🎬")),
+        },
+    )
+    .unwrap();
+    p(&g, tools::rename_type, rename("Book", "Novel")).unwrap();
+    let out = p(&g, tools::delete_type, NameParams { name: s("Novel") }).unwrap();
+    assert!(out.contains("1 pages"), "{out}");
+    let dune = g.page_by_title("Dune").unwrap().unwrap();
+    assert!(dune.tags.is_empty() && dune.types.is_empty());
+    assert!(p(&g, tools::delete_type, NameParams { name: s("Nope") }).is_err());
+    assert!(p(&g, tools::rename_tag, rename("nope", "x")).is_err());
+}
+
+#[test]
+fn templates_are_listed_inserted_and_hidden() {
+    let (_d, g) = fixture();
+    p(
+        &g,
+        tools::create_page,
+        CreatePageParams {
+            title: s("Meeting"),
+            content: Some(s("- Agenda")),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    p(
+        &g,
+        tools::set_template,
+        SetTemplateParams {
+            page: s("Meeting"),
+            template: Some(true),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    p(
+        &g,
+        tools::insert_template,
+        InsertTemplateParams {
+            template: s("Meeting"),
+            page: s("2026-03-09"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(journal_text(&g, "2026-03-09"), ["Agenda"]);
+
+    // The hub's own template takes blocks and stays out of lists and search.
+    let out = read(&g, |g| {
+        tools::hubs(
+            g,
+            &HubsParams {
+                hub: Some(s("Reading")),
+                ..Default::default()
+            },
+        )
+    });
+    let id = out
+        .lines()
+        .find_map(|l| l.strip_prefix("Template page for new notes: "))
+        .unwrap()
+        .to_string();
+    append(&g, &id, "- Zanzibar").unwrap();
+    let list = read(&g, |g| tools::list_pages(g, &ListPagesParams::default()));
+    assert!(!list.contains("Template: Reading"), "{list}");
+    let found = read(&g, |g| {
+        tools::search(
+            g,
+            &SearchParams {
+                query: s("Zanzibar"),
+                ..Default::default()
+            },
+        )
+    });
+    assert!(!found.contains("Zanzibar (("), "{found}");
+    assert!(!found.contains("Template:"), "{found}");
+    let templates = read(&g, |g| tools::list_templates(g, &ListParams::default()));
+    assert!(templates.contains("Reading (hub)"), "{templates}");
+}
+
+#[test]
+fn property_lines_stay_visible_in_the_text() {
+    let (_d, g) = fixture();
+    append(
+        &g,
+        "2026-03-09",
+        "despliegue:: LXC\n\n- Server\n  puerto:: 8080",
+    )
+    .unwrap();
+    assert_eq!(
+        journal_text(&g, "2026-03-09"),
+        ["despliegue:: LXC", "Server\npuerto:: 8080"]
+    );
+    p(
+        &g,
+        tools::create_page,
+        CreatePageParams {
+            title: s("Infra"),
+            content: Some(s("- despliegue:: systemd")),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let page = g.page_by_title("Infra").unwrap().unwrap();
+    assert!(page.properties.is_empty());
+    let blocks = g.page_tree(page.id).unwrap();
+    assert_eq!(blocks[0].1.content, "despliegue:: systemd");
+}
+
+#[test]
+fn a_hub_template_can_be_written() {
+    let (_d, g) = fixture();
+    let ask = || {
+        p(
+            &g,
+            tools::hub_template,
+            HubTemplateParams { hub: s("Reading") },
+        )
+        .unwrap()
+    };
+    let out = ask();
+    let id = out
+        .split("page ")
+        .nth(1)
+        .and_then(|x| x.split('.').next())
+        .unwrap()
+        .to_string();
+    append(&g, &id, "- estado:: pendiente").unwrap();
+    assert!(ask().contains("estado:: pendiente"));
+}
+
+#[test]
+fn a_hub_default_type_replaces_the_types_of_its_notes() {
+    let (_d, g) = fixture();
+    p(
+        &g,
+        tools::set_hub_default_type,
+        SetHubDefaultTypeParams {
+            hub: s("Reading"),
+            page_type: Some(s("Novel")),
+        },
+    )
+    .unwrap();
+    let dune = g.page_by_title("Dune").unwrap().unwrap();
+    assert_eq!(dune.page_type(), Some("Novel"));
+}
