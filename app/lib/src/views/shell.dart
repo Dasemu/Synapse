@@ -162,7 +162,7 @@ class _ShellState extends State<Shell> {
                                     key: ValueKey((
                                       app.tab.uid,
                                       route,
-                                      app.generation,
+                                      app.viewGeneration,
                                     )),
                                     child: switch (route) {
                                       JournalsRoute() => const JournalsView(),

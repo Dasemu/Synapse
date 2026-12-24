@@ -2,18 +2,68 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse/src/app.dart';
+import 'package:synapse/src/backend/graph_backend.dart';
+import 'package:synapse/src/backend/sync_backend.dart';
 import 'package:synapse/src/platform/secret_store.dart';
 import 'package:synapse/src/state/app_state.dart';
 import 'package:synapse/src/state/settings.dart';
 import 'package:synapse/src/state/sync_controller.dart';
 import 'package:synapse/src/theme/theme.dart';
+import 'package:synapse/src/views/journals_view.dart';
+import 'package:synapse/src/views/page_screen.dart';
 import 'package:synapse/src/views/settings_view.dart';
+import 'package:synapse/src/views/shell.dart';
 
 import 'support/memory_backend.dart';
 import 'support/sync_fake.dart';
 
 MemoryBackend backendWith(FakeSync fake) =>
     MemoryBackend()..services.sync = fake;
+
+void changesOf(FakeSync fake, SyncController sync, int n) {
+  fake.current = snapshot(remoteChanges: n, phase: SyncPhase.syncing);
+  sync.poll();
+}
+
+class _Refs extends MemoryBackend {
+  String text = 'old';
+
+  @override
+  Future<BlockRefDto?> blockRef(String id) async =>
+      BlockRefDto(id: id, content: text, pageId: 'p', pageTitle: 'P');
+}
+
+final journalList = find.descendant(
+  of: find.byType(JournalsView),
+  matching: find.byType(CustomScrollView),
+);
+
+double scrollOffset(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find.descendant(of: journalList, matching: find.byType(Scrollable)).first,
+    )
+    .position
+    .pixels;
+
+Future<(AppState, FakeSync, MemoryBackend)> pumpShell(
+  WidgetTester tester,
+) async {
+  final fake = FakeSync();
+  final backend = backendWith(fake);
+  final app = AppState(backend);
+  await app.sync.enable('https://h.example', 'g', 't');
+  await tester.pumpWidget(
+    AppScope(
+      state: app,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const Shell(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (app, fake, backend);
+}
 
 void main() {
   test('warns about unencrypted public addresses only', () {
@@ -133,6 +183,130 @@ void main() {
     sync.poll();
     expect(app.generation, start + 2);
     sync.dispose();
+    app.dispose();
+  });
+
+  test('a long download reloads the views only now and then', () async {
+    final fake = FakeSync();
+    final app = AppState(backendWith(fake));
+    final sync = SyncController(app, isEditing: () => false);
+    await sync.enable('https://h.example', 'g', 't');
+    final start = app.generation;
+    void changes(int n, SyncPhase phase) {
+      fake.current = snapshot(remoteChanges: n, phase: phase);
+      sync.poll();
+    }
+
+    changes(500, SyncPhase.syncing);
+    expect(app.generation, start + 1);
+    changes(1000, SyncPhase.syncing);
+    changes(1500, SyncPhase.syncing);
+    expect(app.generation, start + 1);
+    // Everything arrived: shown at once.
+    changes(1500, SyncPhase.idle);
+    expect(app.generation, start + 2);
+    changes(1500, SyncPhase.idle);
+    expect(app.generation, start + 2);
+    sync.dispose();
+    app.dispose();
+
+    final often = AppState(backendWith(fake));
+    final eager = SyncController(
+      often,
+      isEditing: () => false,
+      reloadEvery: Duration.zero,
+    );
+    await eager.enable('https://h.example', 'g', 't');
+    final before = often.generation;
+    changesOf(fake, eager, 2000);
+    changesOf(fake, eager, 2500);
+    expect(often.generation, before + 2);
+    eager.dispose();
+    often.dispose();
+  });
+
+  test('block references keep their text while they are read again', () async {
+    final backend = _Refs();
+    final refs = BlockRefCache(backend);
+    refs.get('b');
+    await pumpEventQueue();
+    expect(refs.get('b')!.content, 'old');
+    backend.text = 'new';
+    refs.refresh();
+    expect(refs.get('b')!.content, 'old');
+    await pumpEventQueue();
+    expect(refs.get('b')!.content, 'new');
+    refs.dispose();
+  });
+
+  testWidgets('remote changes update the journals in place', (tester) async {
+    final (app, fake, backend) = await pumpShell(tester);
+    final today = 'j-${backend.todayDate}';
+    backend.seed(today, [for (var i = 0; i < 60; i++) (0, 'line $i')]);
+    app.reload();
+    await tester.pumpAndSettle();
+    await tester.drag(journalList, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final view = tester.state(find.byType(JournalsView));
+    final offset = scrollOffset(tester);
+    expect(offset, greaterThan(0));
+
+    backend.createPage('2020-01-02', journalDate: '2020-01-02');
+    backend.seed('j-2020-01-02', [(0, 'an older day')]);
+    backend.outlines[today]![20].content = 'changed elsewhere';
+    fake.current = snapshot(remoteChanges: 1);
+    app.sync.poll();
+    // Not even one frame without the notes.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+      expect(find.textContaining('line 2'), findsWidgets);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(JournalsView)), same(view));
+    expect(scrollOffset(tester), offset);
+    expect(find.textContaining('changed elsewhere'), findsOneWidget);
+    await tester.drag(journalList, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('an older day'), findsOneWidget);
+
+    // A day deleted elsewhere goes away.
+    backend.pages.remove('j-2020-01-02');
+    fake.current = snapshot(remoteChanges: 2);
+    app.sync.poll();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('an older day'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
+  testWidgets('remote changes update a page in place', (tester) async {
+    final (app, fake, backend) = await pumpShell(tester);
+    final id = backend.createPage('Alpha').id;
+    backend.seed(id, [(0, 'first')]);
+    app.openId(id);
+    await tester.pumpAndSettle();
+    final view = tester.state(find.byType(PageScreen));
+
+    await backend.renamePage(id, 'Beta');
+    backend.outlines[id]![0].content = 'second';
+    fake.current = snapshot(remoteChanges: 1);
+    app.sync.poll();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+      expect(find.textContaining(RegExp('first|second')), findsOneWidget);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(PageScreen)), same(view));
+    expect(find.textContaining('second'), findsOneWidget);
+    expect(find.widgetWithText(TitleField, 'Beta'), findsOneWidget);
+    expect(app.tab.label, 'Beta');
+
+    backend.pages.remove(id);
+    fake.current = snapshot(remoteChanges: 2);
+    app.sync.poll();
+    await tester.pumpAndSettle();
+    expect(find.text('This page no longer exists.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
     app.dispose();
   });
 
