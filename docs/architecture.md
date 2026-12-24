@@ -74,7 +74,7 @@ Sandboxed WebAssembly extensions (`docs/modules.md`). The core only knows their 
 `module_data(module, key, value, hlc)` (schema v9), one synced op `PutModuleData` per entry
 (LWW, NULL value = tombstone), never interpreted by the core. `synapse-modules` runs modules
 (wasmi, fuel and memory limits), checks permissions on every host call, keeps keys for the
-`crypto` host functions, and manages installation (`<graph>/modules/`, per device). The FFI
+`crypto` host functions, and manages installation (`<graph>/modules/`, shared between devices through the graph). The FFI
 exposes install/list/enable/uninstall and JSON requests; the app renders their UI trees.
 
 ## Hubs and namespaces (`synapse-core::structure`)

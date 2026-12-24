@@ -15,9 +15,25 @@ inherit its data), and the dialog warns when the graph already holds data under 
 (synced from another device), since the module will be able to read it. A block macro name
 belongs to one installed module: installing another module that claims it is refused.
 Installed modules live in `<graph>/modules/<id>.wasm` with `modules.json` (enabled flag and
-granted permissions), so installation is per device. A file swapped on disk cannot gain
-permissions: they are checked against `modules.json` on every start. Removing a module keeps
-its data unless "also delete its data" is ticked (that deletion syncs).
+granted permissions). A file swapped on disk cannot gain permissions: they are checked against
+`modules.json` on every start. Removing a module keeps its data unless "also delete its data"
+is ticked.
+
+## Sharing between devices
+Installing, updating or removing a module on one device does it on every device that syncs the
+graph; only the enabled switch is per device. The graph holds, for each installed module, a
+record with the file's hash and the accepted permissions (module data of the reserved id
+`_modules`) and the file as an asset, so the server stores and distributes them like any other
+content, encrypted in encrypted graphs. It never runs them. No server update is needed.
+
+- Each device applies the records when it loads its modules and when sync brings changes.
+  Last writer wins, also between two versions of a module.
+- The permissions are accepted once, on the device that installs: the others do not ask.
+  Whoever can write to the graph (your devices, a write token, and in unencrypted graphs the
+  server) can therefore put a module on your devices. The sandbox and its permissions still
+  apply (no network or file access).
+- A module installed before this was shared is published the first time the app loads it.
+- Devices on an older version of the app ignore the records: update them all.
 
 ## Writing a module
 Use the SDK in `modules/sdk` (Rust, `wasm32-unknown-unknown`); `modules/secrets` is a complete

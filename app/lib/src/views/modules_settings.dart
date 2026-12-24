@@ -58,8 +58,8 @@ class ModulesSettings extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Modules extend Synapse. Each one runs in a sandbox and can only do what you '
-              'allow when you install it. Installed modules are per device; their data '
-              'syncs with the graph.',
+              'allow when you install it. Modules and their data sync with the graph: '
+              'installing or removing one does it on all your devices.',
               style: TextStyle(color: colors.muted),
             ),
             const SizedBox(height: 14),

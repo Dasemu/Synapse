@@ -53,6 +53,18 @@ impl Graph {
             .flatten())
     }
 
+    /// Whether `key` of `module` was set and then deleted (on this device or another one).
+    pub fn module_data_deleted(&self, module: &str, key: &str) -> Result<bool> {
+        Ok(self
+            .row(
+                "SELECT value IS NULL FROM module_data WHERE module=?1 AND key=?2",
+                params![module, key],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(false))
+    }
+
     /// Live entries of `module` whose key starts with `prefix`, sorted by key.
     pub fn module_data_list(&self, module: &str, prefix: &str) -> Result<Vec<(String, String)>> {
         let mut st = self.conn().prepare_cached(

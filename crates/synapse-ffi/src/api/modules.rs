@@ -26,8 +26,10 @@ impl SynapseGraph {
         Ok(ModuleDto::new(&info.manifest, info.enabled, info.size))
     }
 
-    /// Installed modules, by name.
+    /// Installed modules, by name. First applies what other devices installed or removed.
     pub fn modules(&self) -> Vec<ModuleDto> {
+        // A failure leaves this device's modules as they were; the next call tries again.
+        let _ = self.modules.reconcile();
         self.modules
             .list()
             .iter()
@@ -39,8 +41,7 @@ impl SynapseGraph {
         Ok(self.modules.set_enabled(&id, enabled)?)
     }
 
-    /// Removes a module from this device; `delete_data` also deletes its synced data on every
-    /// device.
+    /// Removes a module from every device; `delete_data` also deletes its synced data.
     pub fn uninstall_module(&self, id: String, delete_data: bool) -> Result<()> {
         Ok(self.modules.uninstall(&id, delete_data)?)
     }
