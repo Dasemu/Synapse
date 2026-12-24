@@ -12,7 +12,8 @@ Linux and Windows (Rust core + Flutter UI, no webviews).
 - Journals chained in time, graph views and a timeline.
 - Full-text and semantic search, `{{query}}` blocks and link suggestions.
 - Automatic snapshots with page history and restore.
-- Sync through your own server, attachments included; everything also works offline.
+- Sync through your own server, attachments included; everything also works offline. The
+  server can be updated from the app.
 - CalDAV calendars and tasks in the journals, synced both ways.
 - AI with your own keys (Anthropic, OpenAI, Gemini, Ollama): ask your notes, summarize, extract
   tasks. Notes are sent only when you use them or turn on automatic indexing.
