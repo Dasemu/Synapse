@@ -10,7 +10,7 @@
 //! tombstone that hides the type (even a seeded suggestion).
 
 use crate::error::{Error, Result};
-use crate::model::{Op, Page, PageId, TypeDef, title_key};
+use crate::model::{DEFAULT_TYPE_PROP, Op, Page, PageId, TypeDef, title_key};
 use crate::store::Graph;
 use crate::tags::{MAX_TAG_CHARS, TagInfo, normalize_tag};
 use crate::undo::Key;
@@ -76,9 +76,9 @@ impl Graph {
             tx.commit()?;
             return Ok(p);
         }
-        if (p.is_journal() || p.is_template()) && !next.is_empty() {
+        if (p.is_journal() || p.is_template() || p.is_hub()) && !next.is_empty() {
             return Err(Error::Invalid(
-                "journals and templates cannot have a type".into(),
+                "journals, templates and hubs cannot have a type".into(),
             ));
         }
         p.types = next;
@@ -94,7 +94,7 @@ impl Graph {
     pub fn type_catalog(&self) -> Result<Vec<TagInfo>> {
         let defs = self.type_defs()?;
         let mut st = self.conn().prepare_cached(
-            "SELECT types FROM pages WHERE types != '[]' ORDER BY created_at, id",
+            "SELECT types FROM pages WHERE types != '[]' AND kind != 'hub' ORDER BY created_at, id",
         )?;
         let rows = st.query_map([], |r| r.get::<_, String>(0))?;
         let mut used: HashMap<String, (String, u32)> = HashMap::new();
@@ -159,7 +159,7 @@ impl Graph {
     pub fn all_page_types(&self) -> Result<HashMap<PageId, String>> {
         let mut st = self
             .conn()
-            .prepare_cached("SELECT id, types FROM pages WHERE types != '[]'")?;
+            .prepare_cached("SELECT id, types FROM pages WHERE types != '[]' AND kind != 'hub'")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         let mut out = HashMap::new();
         for row in rows {
@@ -308,6 +308,7 @@ impl Graph {
                 changed += 1;
             }
         }
+        self.retarget_default_types(&key, None)?;
         let name = self.type_def(&name)?.map_or(name, |d| d.name);
         self.put_type_def(TypeDef {
             name,
@@ -333,6 +334,37 @@ impl Graph {
     /// Moves the definition of type `old_key` to `new` (used by `rename_tag`): `new` keeps its
     /// own icon if it has one, else takes the old one; the old name becomes a tombstone (only
     /// the spelling changes when the keys match). No-op when `old_key` has no live definition.
+    /// Moves the hubs whose default type is `old_key` to `new` (`None`: they lose it).
+    pub(crate) fn retarget_default_types(&self, old_key: &str, new: Option<&str>) -> Result<()> {
+        let ids: Vec<String> = {
+            let mut st = self.conn().prepare_cached(
+                "SELECT id FROM pages WHERE kind='hub' AND instr(properties, ?1) > 0",
+            )?;
+            st.query_map([format!("\"{DEFAULT_TYPE_PROP}\"")], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        for id in ids {
+            let Some(mut p) = self.get_page(crate::store::parse_id(&id)?)? else {
+                continue;
+            };
+            if p.default_type().is_none_or(|t| title_key(t) != old_key) {
+                continue;
+            }
+            match new {
+                Some(n) if p.default_type() == Some(n) => continue,
+                Some(n) => {
+                    p.properties.insert(DEFAULT_TYPE_PROP.into(), n.into());
+                }
+                None => {
+                    p.properties.remove(DEFAULT_TYPE_PROP);
+                }
+            }
+            p.updated_at = self.now_ms();
+            self.write_page(&p, &self.tick())?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn rename_type_def(&self, old_key: &str, new: &str) -> Result<()> {
         let Some(old) = self.type_def(old_key)?.filter(|d| !d.removed) else {
             return Ok(());

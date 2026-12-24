@@ -1195,3 +1195,61 @@ fn v7_databases_gain_type_definitions() {
     g.set_type_icon("persona", Some("🧑")).unwrap();
     assert_eq!(type_row(&g, "persona").unwrap().2.as_deref(), Some("🧑"));
 }
+
+#[test]
+fn a_hubs_default_type_applies_to_all_its_notes() {
+    let (_d, g) = graph();
+    let work = hub(&g, "Projects");
+    let sub = hub(&g, "Archive");
+    let old = page(&g, "Old", &[]);
+    g.set_page_type(old, Some("idea")).unwrap();
+    g.add_to_hub(old, work).unwrap();
+    g.add_to_hub(sub, work).unwrap();
+
+    g.set_hub_default_type(work, Some("project")).unwrap();
+    let type_of = |id| {
+        let p = g.get_page(id).unwrap().unwrap();
+        p.page_type().map(String::from)
+    };
+    assert_eq!(type_of(old).as_deref(), Some("project"));
+    assert_eq!(type_of(sub), None);
+
+    let moved = page(&g, "Moved", &[]);
+    g.set_page_type(moved, Some("idea")).unwrap();
+    g.add_to_hub(moved, work).unwrap();
+    assert_eq!(type_of(moved).as_deref(), Some("project"));
+    let new = g.create_page_from_template(work, "New").unwrap();
+    assert_eq!(new.page_type(), Some("project"));
+
+    g.rename_type("project", "work").unwrap();
+    assert_eq!(
+        g.get_page(work).unwrap().unwrap().default_type(),
+        Some("work")
+    );
+    g.remove_type("work").unwrap();
+    assert_eq!(g.get_page(work).unwrap().unwrap().default_type(), None);
+    assert_eq!(type_of(old), None);
+}
+
+#[test]
+fn hubs_have_no_type_nor_tags_and_templates_are_not_matched_by_name() {
+    let (_d, g) = graph();
+    let h = hub(&g, "Anime");
+    assert!(invalid(g.set_page_type(h, Some("x"))));
+    assert!(invalid(g.set_page_tags(h, vec!["x".into()])));
+    let t = g.hub_template(h).unwrap();
+    assert!(g.all_titles().unwrap().iter().all(|(_, id)| *id != t));
+    let note = page(&g, "Note", &["x"]);
+    g.set_page_tags(note, vec!["kept".into()]).unwrap();
+    g.set_page_type(note, Some("seen")).unwrap();
+    let converted = g
+        .convert_to_hub(
+            note,
+            &synapse_core::HubConversion {
+                title: "Note".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(converted.tags.is_empty() && converted.types.is_empty());
+}

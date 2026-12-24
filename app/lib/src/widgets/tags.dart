@@ -7,6 +7,22 @@ import 'common.dart';
 import 'pickers.dart';
 import 'type_icon.dart';
 
+/// Asks for a type. Returns null when cancelled, else the choice (`name` null: no type).
+Future<({String? name})?> pickType(
+  BuildContext context, {
+  required String? current,
+  String heading = 'Type',
+}) async {
+  final catalog = await AppScope.read(context).backend.typeCatalog();
+  if (!context.mounted) return null;
+  final picked = await showDialog<_TypeChoice>(
+    context: context,
+    builder: (_) =>
+        _TypePicker(catalog: catalog, current: current, heading: heading),
+  );
+  return picked == null ? null : (name: picked.name);
+}
+
 /// The page's metadata as one compact wrapping line: the type pill, the tag chips (sorted;
 /// tapping one opens its [TagRoute]) and a "+ tag" link. A page has at most one type; tags
 /// are names, not pages.
@@ -29,13 +45,7 @@ class TagBar extends StatelessWidget {
   }
 
   Future<void> _pickType(BuildContext context) async {
-    final app = AppScope.read(context);
-    final catalog = await app.backend.typeCatalog();
-    if (!context.mounted) return;
-    final picked = await showDialog<_TypeChoice>(
-      context: context,
-      builder: (_) => _TypePicker(catalog: catalog, current: page.pageType),
-    );
+    final picked = await pickType(context, current: page.pageType);
     if (picked == null || !context.mounted) return;
     await _run(context, (b) => b.setPageType(page.id, picked.name));
   }
@@ -233,7 +243,12 @@ class _TypeChoice {
 /// Single-select type picker: types in use (with counts), suggestions, free text and
 /// "Remove type".
 class _TypePicker extends StatefulWidget {
-  const _TypePicker({required this.catalog, required this.current});
+  const _TypePicker({
+    required this.catalog,
+    required this.current,
+    required this.heading,
+  });
+  final String heading;
   final List<TagDto> catalog;
   final String? current;
 
@@ -263,7 +278,7 @@ class _TypePickerState extends State<_TypePicker> {
     ];
     final exact = widget.catalog.any((t) => t.name.toLowerCase() == q);
     return AlertDialog(
-      title: const Text('Type'),
+      title: Text(widget.heading),
       content: SizedBox(
         width: 360,
         child: Column(
