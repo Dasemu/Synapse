@@ -172,6 +172,11 @@ class NetworkCanvasState extends State<NetworkCanvas>
   @visibleForTesting
   int get nodeCount => widget.sub.length;
 
+  /// Where node `k` of the subgraph is drawn.
+  @visibleForTesting
+  Offset screenPosition(int k) =>
+      Offset(_pos[2 * k], _pos[2 * k + 1]) * _scale + _offset;
+
   /// Whether the layout has cooled down.
   bool get settled => _alpha == 0;
 
@@ -685,17 +690,6 @@ class _NetworkPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       );
     }
-    // Tag nodes are hollow rings (a name, not a page).
-    if (brain == null) {
-      for (var k = 0; k < sub.length; k++) {
-        if (!visible(k) || !g.isTag(sub.nodes[k])) continue;
-        canvas.drawCircle(
-          Offset(pos[2 * k], pos[2 * k + 1]),
-          s._radius[k] * 0.5,
-          Paint()..color = colors.paper,
-        );
-      }
-    }
     // Activation glow (brain), highlighted and focused nodes on top.
     if (brain != null) {
       for (var k = 0; k < sub.length; k++) {
@@ -724,13 +718,31 @@ class _NetworkPainter extends CustomPainter {
         }
       }
     }
+    // Highlighting brings a node to full strength; it keeps the colour of its kind.
     for (final k in highlight) {
+      final i = sub.nodes[k];
       final ci = s._colorIndex[k];
       canvas.drawCircle(
         Offset(pos[2 * k], pos[2 * k + 1]),
         s._radius[k],
-        Paint()..color = ci < 0 ? colors.ink : groupColor(palette, ci),
+        Paint()
+          ..color = g.isTag(i)
+              ? colors.accent
+              : g.isJournal(i)
+              ? journalColor
+              : (ci < 0 ? colors.ink : groupColor(palette, ci)),
       );
+    }
+    // Tag nodes are hollow rings (a name, not a page).
+    if (brain == null) {
+      for (var k = 0; k < sub.length; k++) {
+        if (!visible(k) || !g.isTag(sub.nodes[k])) continue;
+        canvas.drawCircle(
+          Offset(pos[2 * k], pos[2 * k + 1]),
+          s._radius[k] * 0.5,
+          Paint()..color = colors.paper,
+        );
+      }
     }
     if (focusLocal != null) {
       canvas.drawCircle(

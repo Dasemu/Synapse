@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'dart:typed_data';
 
@@ -68,6 +70,50 @@ void main() {
     await tester.tap(find.text('Orphans'));
     await settle(tester);
     expect(canvas(tester).nodeCount, 5);
+  });
+
+  testWidgets('a type or tag stays a hollow ring while highlighted', (
+    tester,
+  ) async {
+    final b = demo();
+    await b.setPageType(b.createPage('Idea').id, 'concept');
+    await pumpGraph(tester, b);
+    final state = canvas(tester);
+    final sub = state.widget.sub;
+    final tag = sub.nodes.indexWhere(sub.model.isTag);
+    final at = state.screenPosition(tag);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find
+          .ancestor(
+            of: find.byType(NetworkCanvas),
+            matching: find.byType(RepaintBoundary),
+          )
+          .first,
+    );
+    final origin = tester.getTopLeft(find.byType(NetworkCanvas));
+    Future<Color> centre() async {
+      final p = boundary.globalToLocal(origin + at);
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = (await image.toByteData())!;
+        final o = (p.dy.round() * image.width + p.dx.round()) * 4;
+        image.dispose();
+        return Color.fromARGB(
+          255,
+          bytes.getUint8(o),
+          bytes.getUint8(o + 1),
+          bytes.getUint8(o + 2),
+        );
+      }))!;
+    }
+
+    final hollow = await centre();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: origin);
+    await mouse.moveTo(origin + at);
+    await settle(tester);
+    expect(await centre(), hollow);
+    await mouse.removePointer();
   });
 
   testWidgets('filters are kept until changed back', (tester) async {
