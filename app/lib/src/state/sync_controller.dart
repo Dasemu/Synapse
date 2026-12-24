@@ -350,7 +350,7 @@ class SyncController extends AppService {
       _seenChanges = next.remoteChanges;
       _stale = true;
       // Another device may have installed or removed a module.
-      unawaited(app.modules.load());
+      unawaited(app.modules.load(onlyIfChanged: true));
     }
     if (next != snapshot) {
       snapshot = next;

@@ -65,17 +65,24 @@ class ModulesController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> load() async {
+  /// With `onlyIfChanged`, nothing is redrawn unless the installed modules differ: sync
+  /// calls this on every batch of remote changes.
+  Future<void> load({bool onlyIfChanged = false}) async {
+    final before = _signature();
     try {
       installed = await backend.modules();
     } catch (_) {
       installed = const [];
     }
-    if (_disposed) return;
+    if (_disposed || (onlyIfChanged && _signature() == before)) return;
     _restartTimers();
     macroVersion++;
     notifyListeners();
   }
+
+  String _signature() => [
+    for (final m in installed) '${m.id} ${m.version} ${m.size} ${m.enabled}',
+  ].join('\n');
 
   Future<ModuleDto> inspect(Uint8List wasm) => backend.inspectModule(wasm);
 
