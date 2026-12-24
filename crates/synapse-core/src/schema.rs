@@ -136,13 +136,13 @@ CREATE TABLE IF NOT EXISTS ops (
 CREATE INDEX IF NOT EXISTS ops_hlc ON ops(hlc);
 "#;
 
-/// Every page's tag sources: `tags`, `types` and the title of its direct hub (an implicit tag,
+/// Every page's tag sources (hubs have none): `tags`, `types` and the title of its direct hub (an implicit tag,
 /// only for notes: hubs, templates and journals get none). Joined through `page_hubs`, which
 /// holds at most one row per page. `?1` limits the result to one page id (NULL: all pages).
 pub const TAG_SOURCES_SQL: &str = "SELECT p.id, p.tags, p.types, h.title FROM pages p
      LEFT JOIN page_hubs ph ON ph.page_id = p.id AND p.kind = 'note' AND p.journal_date IS NULL
      LEFT JOIN pages h ON h.id = ph.hub_id AND h.kind = 'hub'
-     WHERE (?1 IS NULL OR p.id = ?1)";
+     WHERE (?1 IS NULL OR p.id = ?1) AND p.kind != 'hub'";
 
 /// One page's tag sources, see [`TAG_SOURCES_SQL`]. Malformed JSON values count as empty.
 pub struct TagSource {

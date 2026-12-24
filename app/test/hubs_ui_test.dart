@@ -6,6 +6,7 @@ import 'package:synapse/src/state/app_state.dart';
 import 'package:synapse/src/theme/theme.dart';
 import 'package:synapse/src/views/all_pages_view.dart';
 import 'package:synapse/src/views/graph_view.dart';
+import 'package:synapse/src/views/hubs_tree.dart';
 import 'package:synapse/src/views/shell.dart';
 
 import 'support/memory_backend.dart';
@@ -102,6 +103,65 @@ void main() {
     // Notes are never children in the sidebar.
     expect(find.text('Games'), findsNothing);
     expect(find.text('Anime'), findsNothing);
+  });
+
+  testWidgets('Add creates a page in the hub and opens it', (tester) async {
+    final b = demo();
+    final fun = byTitle(b, 'Fun');
+    await b.setHubDefaultType(fun.id, 'hobby');
+    final app = await pump(tester, b, route: PageTarget(id: fun.id));
+    await tester.tap(find.text('Add'));
+    await settle(tester);
+    await tester.tap(find.text('New page'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'Chess');
+    await tester.tap(find.text('Create'));
+    await settle(tester);
+    final chess = byTitle(b, 'Chess');
+    expect(b.hubsOfPage[chess.id], {fun.id});
+    expect(chess.pageType, 'hobby');
+    expect((app.route as PageTarget).id, chess.id);
+  });
+
+  testWidgets('hub screen has no type or tags, only a default type', (
+    tester,
+  ) async {
+    final b = demo();
+    await pump(tester, b, route: PageTarget(id: byTitle(b, 'Fun').id));
+    expect(find.byKey(const ValueKey('add-type')), findsNothing);
+    expect(find.byKey(const ValueKey('add-tag')), findsNothing);
+    expect(find.byKey(const ValueKey('hub-default-type')), findsOneWidget);
+  });
+
+  testWidgets('a template never shows up in recents', (tester) async {
+    final b = demo();
+    final t = await b.hubTemplate(byTitle(b, 'Fun').id);
+    final app = await pump(tester, b);
+    app.openId(t);
+    await settle(tester);
+    expect(app.recent.any((p) => p.id == t), isFalse);
+    expect(find.byKey(const ValueKey('add-tag')), findsNothing);
+  });
+
+  testWidgets('a hub without sub-hubs unfolds up to five of its pages', (
+    tester,
+  ) async {
+    final b = MemoryBackend();
+    final hub = b.addHub('Work');
+    for (var i = 1; i <= 7; i++) {
+      b.hubsOfPage[b.createPage('Task $i').id] = {hub.id};
+    }
+    await pump(
+      tester,
+      b,
+      home: Scaffold(body: HubsSection(onOpen: (_) {})),
+    );
+    expect(find.text('Task 1'), findsNothing);
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await settle(tester);
+    expect(find.text('Task 5'), findsOneWidget);
+    expect(find.text('Task 6'), findsNothing);
+    expect(find.text('2 more…'), findsOneWidget);
   });
 
   testWidgets('new note from a hub starts from its template', (tester) async {
@@ -206,6 +266,8 @@ void main() {
     await pump(tester, b, route: PageTarget(id: fun.id));
     await tester.tap(find.text('Add'));
     await settle(tester);
+    await tester.tap(find.text('Existing page…'));
+    await settle(tester);
     await tester.enterText(find.byType(TextField).last, 'Lone');
     await settle(tester);
     await tester.tap(find.byKey(ValueKey('pick-${lone.id}')));
@@ -213,9 +275,10 @@ void main() {
     expect(b.hubsOfPage[lone.id], {fun.id});
     await tester.tap(find.text('Add'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField).last, 'Music');
+    await tester.tap(find.text('New sub-hub'));
     await settle(tester);
-    await tester.tap(find.text('Create hub "Music"'));
+    await tester.enterText(find.byType(TextField).last, 'Music');
+    await tester.tap(find.text('Create'));
     await settle(tester);
     final music = byTitle(b, 'Music');
     expect(music.isHub, isTrue);

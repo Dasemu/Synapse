@@ -8,9 +8,8 @@ import '../widgets/emoji_picker.dart';
 import '../widgets/pickers.dart';
 
 /// Manages the vocabulary. Types: emoji (shown before the names of their pages), name and
-/// page count; create, rename, delete. Tags: name, page count and where they come from
-/// (listed on pages, a type, a hub); explicit ones can be renamed or removed. Tapping a name
-/// opens its tag view.
+/// page count; create, rename, delete. Tags: the ones listed on some page, with their page
+/// count; rename or remove them. Tapping a name opens its tag view.
 class TagsTypesView extends StatefulWidget {
   const TagsTypesView({super.key});
 
@@ -280,57 +279,31 @@ class _TagsTypesViewState extends State<TagsTypesView> {
     }
   }
 
-  Iterable<Widget> _tagRows(List<TagDto> tags) sync* {
+  /// Only the tags some page lists: the ones a type or a hub implies are redundant here.
+  Iterable<Widget> _tagRows(List<TagDto> all) sync* {
     final colors = context.colors;
     final app = AppScope.read(context);
+    final tags = all.where((t) => t.explicit > 0).toList();
     if (tags.isEmpty) {
       yield Text('No tags yet.', style: TextStyle(color: colors.muted));
     }
     for (final t in tags) {
-      final sources = [
-        if (t.explicit > 0) 'listed on ${t.explicit}',
-        if (t.typed > 0) 'type',
-        if (t.fromHub > 0) 'hub',
-      ];
-      final String? locked = t.explicit > 0
-          ? null
-          : t.fromHub > 0
-          ? 'Comes from the hub “${t.name}”: rename or delete the hub instead.'
-          : 'Comes from the type “${t.name}”: manage it under Types.';
       yield _Row(
         key: ValueKey('tag-row-${t.name}'),
         leading: Icon(Icons.sell_outlined, size: 17, color: colors.faint),
         name: '#${t.name}',
-        detail: '${_pages(t.count)} · ${sources.join(', ')}',
+        detail: _pages(t.count),
         onOpen: () => app.navigate(TagRoute(t.name)),
-        menu: locked != null
-            ? Tooltip(
-                key: ValueKey('tag-locked-${t.name}'),
-                message: locked,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(
-                    Icons.lock_outline_rounded,
-                    size: 17,
-                    color: colors.faint,
-                  ),
-                ),
-              )
-            : PopupMenuButton<String>(
-                key: ValueKey('tag-menu-${t.name}'),
-                tooltip: 'Tag actions',
-                icon: Icon(
-                  Icons.more_horiz_rounded,
-                  color: colors.muted,
-                  size: 20,
-                ),
-                onSelected: (v) =>
-                    v == 'rename' ? _renameTag(t) : _deleteTag(t),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename…')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete…')),
-                ],
-              ),
+        menu: PopupMenuButton<String>(
+          key: ValueKey('tag-menu-${t.name}'),
+          tooltip: 'Tag actions',
+          icon: Icon(Icons.more_horiz_rounded, color: colors.muted, size: 20),
+          onSelected: (v) => v == 'rename' ? _renameTag(t) : _deleteTag(t),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'rename', child: Text('Rename…')),
+            PopupMenuItem(value: 'delete', child: Text('Delete…')),
+          ],
+        ),
       );
     }
   }

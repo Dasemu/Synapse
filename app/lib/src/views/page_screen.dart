@@ -304,8 +304,10 @@ class _Header extends StatelessWidget {
                 _Aliases(page: page, initial: view.aliases),
               ],
             ),
-            const SizedBox(height: 8),
-            TagBar(page: page),
+            if (!page.isTemplate) ...[
+              const SizedBox(height: 8),
+              TagBar(page: page),
+            ],
           ],
         ],
       ),
@@ -812,12 +814,14 @@ class PageMenu extends StatelessWidget {
     },
     itemBuilder: (_) => [
       ...undoMenuItems(AppScope.read(context)),
-      if (!page.isHub) TemplateMenuItem(page: page),
-      if (!page.isHub)
+      // A hub's template only lives in its hub: no conversion, membership or deletion.
+      if (!page.isHub && !page.isTemplate) TemplateMenuItem(page: page),
+      if (!page.isHub && !page.isTemplate)
         const PopupMenuItem(value: 'hub', child: Text('Convert to hub…')),
       if (page.isHub)
         const PopupMenuItem(value: 'note', child: Text('Convert to note')),
-      const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
+      if (!page.isTemplate)
+        const PopupMenuItem(value: 'add', child: Text('Add to hub…')),
       if (AppScope.read(context).ai.backend != null)
         const PopupMenuItem(
           value: 'ai',

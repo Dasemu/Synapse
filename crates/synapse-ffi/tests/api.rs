@@ -619,3 +619,20 @@ fn modules_install_and_answer_requests_over_ffi() {
     g.uninstall_module(m.id, true).unwrap();
     assert!(g.modules().is_empty());
 }
+
+#[test]
+fn a_hub_and_its_default_type_are_one_graph_node() {
+    let (_d, g) = open();
+    let hub = g.create_hub("Proyectos".into(), String::new()).unwrap().id;
+    let (member, _) = page_with(&g, "Synapse", &["x"]);
+    let (loose, _) = page_with(&g, "Otro", &["x"]);
+    g.add_to_hub(member, hub.clone()).unwrap();
+    g.set_hub_default_type(hub, Some("proyecto".into()))
+        .unwrap();
+    g.set_page_type(loose, Some("proyecto".into())).unwrap();
+    let data = g.graph_data().unwrap();
+    assert!(
+        data.nodes.iter().all(|n| !n.is_tag),
+        "no separate type node"
+    );
+}

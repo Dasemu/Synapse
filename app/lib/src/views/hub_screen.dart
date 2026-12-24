@@ -64,17 +64,38 @@ class _HubScreenState extends State<HubScreen> {
         .ignore();
   }
 
-  Future<void> _add() async {
+  /// Creates a page (from the hub's template) or a sub-hub inside this hub and opens it.
+  Future<void> _create({required bool hub}) async {
+    final app = AppScope.read(context);
+    final parent = widget.page.id;
+    final created = await showNameDialog<PageDto>(
+      context,
+      heading: hub
+          ? 'New sub-hub of ${widget.page.title}'
+          : 'New page in ${widget.page.title}',
+      confirm: 'Create',
+      submit: (title) => app.queue.run(() async {
+        if (!hub) {
+          return app.backend.createPageFromTemplate(parent, title);
+        }
+        final p = await app.backend.createHub(title, '');
+        await app.backend.addToHub(p.id, parent);
+        return p;
+      }, report: false),
+    );
+    if (created == null) return;
+    app.reload();
+    app.openId(created.id);
+  }
+
+  Future<void> _addExisting() async {
     final app = AppScope.read(context);
     final hub = widget.page;
-    final st = widget.structure;
-    final taken = {hub.id, ...?st?.members.map((m) => m.id)};
+    final taken = {hub.id, ...?widget.structure?.members.map((m) => m.id)};
     final messenger = ScaffoldMessenger.of(context);
     final r = await showPagePicker(
       context,
       heading: 'Add to ${hub.title}',
-      canCreateNote: true,
-      canCreateHub: true,
       search: (q) async {
         if (q.isEmpty) {
           final l = await app.backend.listPages(limit: 20);
@@ -94,20 +115,30 @@ class _HubScreenState extends State<HubScreen> {
     );
     if (r == null || !mounted) return;
     try {
-      await app.queue.run(() async {
-        final String id;
-        if (r.item != null) {
-          id = r.item!.id;
-        } else if (r.newHub) {
-          id = (await app.backend.createHub(r.newTitle!, '')).id;
-        } else {
-          id = (await app.backend.createPageFromTemplate(
-            hub.id,
-            r.newTitle!,
-          )).id;
-        }
-        await app.backend.addToHub(id, hub.id);
-      }, report: false);
+      await app.queue.run(
+        () => app.backend.addToHub(r.item!.id, hub.id),
+        report: false,
+      );
+      app.reload();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
+
+  Future<void> _pickDefaultType() async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await pickType(
+      context,
+      current: widget.page.defaultType,
+      heading: 'Default type of its pages',
+    );
+    if (picked == null) return;
+    try {
+      await app.queue.run(
+        () => app.backend.setHubDefaultType(widget.page.id, picked.name),
+        report: false,
+      );
       app.reload();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
@@ -189,10 +220,17 @@ class _HubScreenState extends State<HubScreen> {
                     onTap: () => app.openTitle(page.originJournal!),
                     style: const TextStyle(fontSize: 12),
                   ),
+                TextLink(
+                  page.defaultType == null
+                      ? 'Set a default type'
+                      : 'Default type: ${page.defaultType}',
+                  key: const ValueKey('hub-default-type'),
+                  icon: Icons.category_outlined,
+                  onTap: _pickDefaultType,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            TagBar(page: page),
             const SizedBox(height: 28),
             Row(
               children: [
@@ -212,11 +250,33 @@ class _HubScreenState extends State<HubScreen> {
                   style: const TextStyle(fontSize: 12.5),
                 ),
                 const SizedBox(width: 14),
-                TextLink(
-                  'Add',
-                  icon: Icons.add_rounded,
-                  onTap: _add,
-                  style: const TextStyle(fontSize: 12.5),
+                PopupMenuButton<String>(
+                  key: const ValueKey('hub-add'),
+                  tooltip: 'Add to this hub',
+                  onSelected: (v) => switch (v) {
+                    'page' => _create(hub: false),
+                    'hub' => _create(hub: true),
+                    _ => _addExisting(),
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'page', child: Text('New page')),
+                    PopupMenuItem(value: 'hub', child: Text('New sub-hub')),
+                    PopupMenuItem(
+                      value: 'existing',
+                      child: Text('Existing page…'),
+                    ),
+                  ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 15, color: colors.accent),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Add',
+                        style: TextStyle(fontSize: 12.5, color: colors.accent),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
