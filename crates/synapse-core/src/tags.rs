@@ -75,9 +75,9 @@ impl Graph {
             }
         }
         next.sort_by_cached_key(|t| title_key(t));
-        if (p.is_journal() || p.is_template()) && !next.is_empty() {
+        if (p.is_journal() || p.is_template() || p.is_hub()) && !next.is_empty() {
             return Err(Error::Invalid(
-                "journals and templates cannot have tags".into(),
+                "journals, templates and hubs cannot have tags".into(),
             ));
         }
         if next == p.tags {
@@ -116,7 +116,7 @@ impl Graph {
     pub fn pages_with_tag(&self, tag: &str) -> Result<Vec<PageId>> {
         let mut st = self.conn().prepare_cached(
             "SELECT p.id FROM page_tags t JOIN pages p ON p.id = t.page_id
-             WHERE t.tag_key=?1 ORDER BY p.updated_at DESC, p.id",
+             WHERE t.tag_key=?1 AND p.kind != 'hub' ORDER BY p.updated_at DESC, p.id",
         )?;
         let rows = st.query_map([title_key(tag)], |r| r.get::<_, String>(0))?;
         rows.map(|r| parse_id(&r?)).collect()
@@ -202,6 +202,7 @@ impl Graph {
             }
         }
         self.rename_type_def(&key, &new)?;
+        self.retarget_default_types(&key, Some(&new))?;
         tx.commit()?;
         Ok(changed)
     }

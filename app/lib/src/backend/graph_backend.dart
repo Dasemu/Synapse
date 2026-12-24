@@ -108,6 +108,9 @@ abstract class GraphBackend {
 
   /// Creates a note in the hub, starting from a copy of the hub's template.
   Future<PageDto> createPageFromTemplate(String hubId, String title);
+
+  /// Type of the pages created in the hub from now on; null clears it.
+  Future<PageDto> setHubDefaultType(String hubId, String? name);
   Future<PageDto> setHubDescription(String hubId, String description);
 
   /// Membership is stored on the member: it lists the hub among its parents.
@@ -338,6 +341,10 @@ class FfiGraphBackend implements GraphBackend {
   @override
   Future<PageDto> createPageFromTemplate(String hubId, String title) =>
       _g.createPageFromTemplate(hubId: hubId, title: title);
+
+  @override
+  Future<PageDto> setHubDefaultType(String hubId, String? name) =>
+      _g.setHubDefaultType(hubId: hubId, name: name);
 
   @override
   Future<PageDto> createHub(String title, String description) =>

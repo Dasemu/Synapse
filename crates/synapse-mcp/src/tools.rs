@@ -282,7 +282,7 @@ fn page_facets(g: &Graph, p: &Page) -> Result<Vec<String>, ToolError> {
     if let Some(t) = p.page_type() {
         parts.push(format!("type: {t}"));
     }
-    if !p.tags.is_empty() {
+    if !p.tags.is_empty() && !p.is_hub() {
         parts.push(format!("tags: {}", p.tags.join(", ")));
     }
     if let Some(h) = hub_title(g, p)? {
