@@ -312,9 +312,10 @@ unencrypted.
   Credential Manager on Windows.
 - `SyncService` (`synapse-ffi/src/api/sync.rs`) runs one client on its own tokio runtime. The
   app triggers it after local writes and on resume, and polls its state while visible.
-- When remote changes arrive the open view is reloaded from the graph, but not while a text
-  field has focus, a write is queued or the settings are open: it waits. A reload returns the
-  view to the top.
+- When remote changes arrive the open view is refreshed from the graph, but not while a text
+  field has focus, a write is queued or the settings are open: it waits. While a sync is still
+  downloading, it refreshes at most every 10 seconds, and once more at the end. The journals and
+  pages (hubs included) update in place; the other views are rebuilt and return to the top.
 
 ## Op kinds
 `upsert_page`, `delete_page`, `upsert_block`, `delete_block`, `put_asset`, `set_alias` and

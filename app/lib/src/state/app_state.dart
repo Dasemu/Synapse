@@ -480,6 +480,10 @@ class AppState extends ChangeNotifier {
   /// Bumped to make the current view reload from the core (failed writes, renames).
   int generation = 0;
 
+  /// The [generation] the current view was built for: unlike it, it stays the same when the
+  /// view takes the changes in place (see [graphChangedElsewhere]).
+  int viewGeneration = 0;
+
   /// Emoji of each type, by lower-cased type name (types are names; see [typeIcon]).
   final Map<String, String> typeIcons = {};
 
@@ -519,6 +523,7 @@ class AppState extends ChangeNotifier {
   /// Views reload from the core: so do the type icons (they may have changed elsewhere).
   void _bumpGeneration() {
     generation++;
+    viewGeneration = generation;
     loadTypeIcons().ignore();
   }
 
@@ -562,6 +567,20 @@ class AppState extends ChangeNotifier {
   /// Rebuilds the current view from the core (after queued writes have run).
   void reload() {
     _bumpGeneration();
+    notifyListeners();
+  }
+
+  /// Bumped to make the journals and page views read the graph again in place.
+  final outsideChanges = ValueNotifier<int>(0);
+
+  /// The graph changed outside this app (sync). The journals and pages take the changes
+  /// without going blank or losing the scroll position; other views are rebuilt.
+  void graphChangedElsewhere() {
+    refs.refresh();
+    if (route is! JournalsRoute && route is! PageTarget) return reload();
+    generation++;
+    loadTypeIcons().ignore();
+    outsideChanges.value++;
     notifyListeners();
   }
 
@@ -809,6 +828,7 @@ class AppState extends ChangeNotifier {
       s.dispose();
     }
     modules.dispose();
+    outsideChanges.dispose();
     super.dispose();
   }
 }
@@ -820,11 +840,13 @@ class BlockRefCache extends ChangeNotifier {
   final GraphBackend _backend;
   final _cache = <String, BlockRefDto?>{};
   final _loading = <String>{};
+  final _stale = <String>{};
 
   /// Cached target, or null while loading / when missing ([isMissing] tells them apart).
   BlockRefDto? get(String id) {
-    if (_cache.containsKey(id)) return _cache[id];
+    if (_cache.containsKey(id) && !_stale.contains(id)) return _cache[id];
     if (_loading.add(id)) {
+      _stale.remove(id);
       _backend
           .blockRef(id)
           .then(
@@ -840,7 +862,7 @@ class BlockRefCache extends ChangeNotifier {
             },
           );
     }
-    return null;
+    return _cache[id];
   }
 
   bool isMissing(String id) => _cache.containsKey(id) && _cache[id] == null;
@@ -849,9 +871,12 @@ class BlockRefCache extends ChangeNotifier {
     if (_cache.remove(id) != null) notifyListeners();
   }
 
-  /// Forgets every target (the graph changed under the app).
-  void clear() {
-    _cache.clear();
+  /// Reads every target again when next used (the graph changed under the app). The known
+  /// text is shown meanwhile.
+  void refresh() {
+    _stale
+      ..addAll(_cache.keys)
+      ..addAll(_loading);
     notifyListeners();
   }
 }

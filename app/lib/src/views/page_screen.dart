@@ -39,12 +39,16 @@ class _PageScreenState extends State<PageScreen> {
   Map<String, int> _hubSizes = const {};
   Object? _error;
   late final ValueNotifier<int> _synced;
+  late final ValueNotifier<int> _outside;
+  bool _loading = false;
+  bool _again = false;
 
   @override
   void initState() {
     super.initState();
-    _synced = AppScope.read(context).calendar.graphChanged
-      ..addListener(_refresh);
+    final app = AppScope.read(context);
+    _synced = app.calendar.graphChanged..addListener(_refresh);
+    _outside = app.outsideChanges..addListener(_load);
     _load();
   }
 
@@ -53,20 +57,35 @@ class _PageScreenState extends State<PageScreen> {
   @override
   void dispose() {
     _synced.removeListener(_refresh);
+    _outside.removeListener(_load);
     _outline?.dispose();
     super.dispose();
   }
 
+  /// Loads the page, or updates it in place if it is already shown.
   Future<void> _load() async {
+    _again = true;
+    if (_loading) return;
+    _loading = true;
+    while (_again && mounted) {
+      _again = false;
+      await _read();
+    }
+    _loading = false;
+  }
+
+  Future<void> _read() async {
     final app = AppScope.read(context);
     try {
       final t = widget.target;
       // Read after the previous view's pending saves (flushed when it is disposed at the
       // end of this frame) have reached the core.
-      await WidgetsBinding.instance.endOfFrame;
+      if (_view == null) await WidgetsBinding.instance.endOfFrame;
+      // Once known, by id: its title may have changed.
+      final id = _view?.page.id ?? t.id;
       final v = await app.queue.run(
-        () => t.id != null
-            ? app.backend.page(t.id!)
+        () => id != null
+            ? app.backend.page(id)
             : app.backend.openPage(t.title!).then<PageData?>((p) => p),
         report: false,
       );
@@ -76,9 +95,12 @@ class _PageScreenState extends State<PageScreen> {
         return;
       }
       final view = v;
+      await _outline?.refresh();
+      if (!mounted) return;
       setState(() {
+        _error = null;
         _view = view;
-        _outline = OutlineController(
+        _outline ??= OutlineController(
           backend: app.backend,
           queue: app.queue,
           pageId: view.page.id,
@@ -142,6 +164,8 @@ class _PageScreenState extends State<PageScreen> {
     if (view == null) return const SizedBox.shrink();
     if (view.page.isHub) {
       return HubScreen(
+        // Its fields hold the title and description: new ones need a new state.
+        key: ValueKey((view.page.title, view.page.description)),
         page: view.page,
         aliases: view.aliases,
         structure: _structure,
@@ -269,7 +293,9 @@ class _Header extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: TypeIcon(page.pageType, size: 26, gap: 10),
                 ),
-                Expanded(child: TitleField(page: page)),
+                Expanded(
+                  child: TitleField(key: ValueKey(page.title), page: page),
+                ),
                 IconButton(
                   key: const ValueKey('page-sidebar-toggle'),
                   tooltip: AppScope.of(context).pageSidebar
@@ -301,7 +327,11 @@ class _Header extends StatelessWidget {
                     onTap: () => app.openTitle(page.originJournal!),
                     style: const TextStyle(fontSize: 12),
                   ),
-                _Aliases(page: page, initial: view.aliases),
+                _Aliases(
+                  key: ValueKey(view.aliases.join('\n')),
+                  page: page,
+                  initial: view.aliases,
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -373,7 +403,7 @@ class TitleFieldState extends State<TitleField> {
 }
 
 class _Aliases extends StatefulWidget {
-  const _Aliases({required this.page, required this.initial});
+  const _Aliases({super.key, required this.page, required this.initial});
   final PageDto page;
   final List<String> initial;
 
