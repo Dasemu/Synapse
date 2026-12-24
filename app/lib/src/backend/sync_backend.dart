@@ -1,7 +1,8 @@
 import '../rust/api/graph.dart';
 import '../rust/api/sync.dart';
 
-export '../rust/api/sync.dart' show SyncPhase, SyncProbe, SyncSnapshot;
+export '../rust/api/sync.dart'
+    show ServerUpdate, ServerUpdatePhase, SyncPhase, SyncProbe, SyncSnapshot;
 
 /// Replication with a self-hosted server (`synapse-sync`). Null in [GraphServices] when unavailable.
 abstract class SyncBackend {
@@ -59,6 +60,14 @@ abstract class SyncBackend {
 
   /// Checks the server and the token without changing anything.
   Future<SyncProbe> test(String url, String graphId, String token);
+
+  /// The version the server runs.
+  Future<String> serverVersion(String url);
+
+  /// Asks the server to update itself. [token] is its update token, not a sync token.
+  Future<ServerUpdate> startUpdate(String url, String token);
+
+  Future<ServerUpdate> updateStatus(String url, String token);
 
   /// Runs a full cycle now and waits for it.
   Future<void> syncNow();
@@ -144,6 +153,14 @@ class FfiSyncBackend implements SyncBackend {
   @override
   Future<SyncProbe> test(String url, String graphId, String token) =>
       _service.test(url: url, graphId: graphId, token: token);
+  @override
+  Future<String> serverVersion(String url) => _service.serverVersion(url: url);
+  @override
+  Future<ServerUpdate> startUpdate(String url, String token) =>
+      _service.startUpdate(url: url, token: token);
+  @override
+  Future<ServerUpdate> updateStatus(String url, String token) =>
+      _service.updateStatus(url: url, token: token);
   @override
   Future<void> syncNow() => _service.syncNow();
   @override

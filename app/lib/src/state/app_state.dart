@@ -18,6 +18,7 @@ import 'importer_controller.dart';
 import 'keymap.dart';
 import 'modules.dart';
 import 'review_controller.dart';
+import 'server_update_controller.dart';
 import 'search_controller.dart';
 import 'settings.dart';
 import 'sync_controller.dart';
@@ -317,6 +318,7 @@ class AppState extends ChangeNotifier {
 
   late final history = HistoryController(this);
   late final sync = SyncController(this);
+  late final serverUpdate = ServerUpdateController(this);
   late final search = NoteSearchController(this);
   late final ai = AiController(this);
   late final calendar = CalendarController(this);
@@ -328,6 +330,7 @@ class AppState extends ChangeNotifier {
   late final List<AppService> services = [
     history,
     sync,
+    serverUpdate,
     search,
     ai,
     calendar,

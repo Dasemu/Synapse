@@ -7,6 +7,7 @@ import '../state/sync_controller.dart';
 import '../theme/theme.dart';
 import '../widgets/dates.dart';
 import '../widgets/pickers.dart' show errorText;
+import 'server_update.dart';
 
 /// Sync section of the settings view.
 class SyncSettings extends StatelessWidget {
@@ -320,6 +321,13 @@ class _SyncFormState extends State<_SyncForm> {
           if (sync.snapshot case final s?) ...[
             const SizedBox(height: 14),
             ..._status(s, muted, warning),
+          ],
+          if (sync.url.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            ServerUpdateSection(
+              AppScope.read(context).serverUpdate,
+              url: sync.url,
+            ),
           ],
           const SizedBox(height: 36),
         ],

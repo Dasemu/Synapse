@@ -8,9 +8,9 @@ import 'graph.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `connection`, `graph`, `parse_key`, `remote_config`, `run`, `start`
+// These functions are ignored because they are not marked as `pub`: `checked_url`, `connection`, `graph`, `parse_key`, `remote_config`, `run`, `server_admin`, `server_update`, `start`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Connection`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SyncService>>
 abstract class SyncService implements RustOpaqueInterface {
@@ -58,6 +58,9 @@ abstract class SyncService implements RustOpaqueInterface {
   static SyncService open({required SynapseGraph graph}) =>
       RustLib.instance.api.crateApiSyncSyncServiceOpen(graph: graph);
 
+  /// The version the server runs.
+  Future<String> serverVersion({required String url});
+
   /// Changes the passphrase of an encrypted graph. The key stays the same, so nothing is
   /// uploaded again and the other devices go on. Also creates the graph again if the server
   /// lost it.
@@ -67,6 +70,13 @@ abstract class SyncService implements RustOpaqueInterface {
     required String token,
     required String key,
     required String passphrase,
+  });
+
+  /// Asks the server to update itself (`docs/server.md`, "Authenticated update endpoint").
+  /// `token` is the server's update token, not a sync token.
+  Future<ServerUpdate> startUpdate({
+    required String url,
+    required String token,
   });
 
   SyncSnapshot status();
@@ -91,6 +101,54 @@ abstract class SyncService implements RustOpaqueInterface {
     required String token,
     required String passphrase,
   });
+
+  Future<ServerUpdate> updateStatus({
+    required String url,
+    required String token,
+  });
+}
+
+/// Answer of [`SyncService::start_update`] and [`SyncService::update_status`].
+class ServerUpdate {
+  final ServerUpdatePhase phase;
+
+  /// End of the output of the update script.
+  final String logTail;
+
+  const ServerUpdate({required this.phase, required this.logTail});
+
+  @override
+  int get hashCode => phase.hashCode ^ logTail.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServerUpdate &&
+          runtimeType == other.runtimeType &&
+          phase == other.phase &&
+          logTail == other.logTail;
+}
+
+/// How the server's self-update goes, or why it cannot be asked.
+enum ServerUpdatePhase {
+  /// Nothing has run since the server started.
+  idle,
+  running,
+  upToDate,
+
+  /// Installed: the server is about to restart.
+  succeeded,
+  failed,
+
+  /// The server has no update token configured.
+  disabled,
+
+  /// Wrong update token.
+  unauthorized,
+  rateLimited,
+
+  /// No answer: normal while the server restarts.
+  unreachable,
 }
 
 /// What the client is doing.

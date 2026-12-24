@@ -170,11 +170,18 @@ curl          -H "Authorization: Bearer $SYNAPSE_UPDATE_TOKEN" https://notes.exa
 - Asynchronous, one update at a time (`409` while running), at least 60 s between runs (`429`),
   and 20 admin requests/minute overall (`429`).
 - Status: `{state: idle|running|up_to_date|succeeded|failed, started_at_ms, finished_at_ms,
-  exit_code, log_tail}`.
+  exit_code, log_tail}`. `log_tail` is the end of the script output, also while it runs.
 - After a successful update (script exit 0) the server exits about 2 s later and systemd
   (`Restart=always`) starts the new binary, so no root privileges are needed. Open event streams are closed and
   other requests get up to 30 s to finish.
 - The script does not receive the token variables of the server.
+
+### From the app
+With sync on, **Settings → Sync → Server** shows the version of the server and has an
+**Update server** button. It asks once for `SYNAPSE_UPDATE_TOKEN` and keeps it in the OS
+keystore of that device. It then follows the update, the restart included, and shows the output
+of the script while it builds or if it fails. Devices can ask at the same time: they all see the
+same run. Use `https://` outside your own network, since the token travels with each request.
 
 ## Encryption at rest
 Graphs with end-to-end encryption (Settings → Sync in the app; `docs/sync.md`, "Encrypted

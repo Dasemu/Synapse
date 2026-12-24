@@ -680,6 +680,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchStemming dco_decode_search_stemming(dynamic raw);
 
   @protected
+  ServerUpdate dco_decode_server_update(dynamic raw);
+
+  @protected
+  ServerUpdatePhase dco_decode_server_update_phase(dynamic raw);
+
+  @protected
   SnippetPart dco_decode_snippet_part(dynamic raw);
 
   @protected
@@ -1421,6 +1427,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchStemming sse_decode_search_stemming(SseDeserializer deserializer);
+
+  @protected
+  ServerUpdate sse_decode_server_update(SseDeserializer deserializer);
+
+  @protected
+  ServerUpdatePhase sse_decode_server_update_phase(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SnippetPart sse_decode_snippet_part(SseDeserializer deserializer);
@@ -2331,6 +2345,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_search_stemming(
     SearchStemming self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_server_update(ServerUpdate self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_server_update_phase(
+    ServerUpdatePhase self,
     SseSerializer serializer,
   );
 

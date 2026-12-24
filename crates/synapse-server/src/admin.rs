@@ -12,35 +12,19 @@ use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
-use serde::Serialize;
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use synapse_sync::protocol::{UpdateState, UpdateStatus};
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 pub const EXIT_UP_TO_DATE: i32 = 10;
 const COOLDOWN: Duration = Duration::from_secs(60);
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 const RATE_MAX: usize = 20;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum UpdateState {
-    Idle,
-    Running,
-    UpToDate,
-    Succeeded,
-    Failed,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct UpdateStatus {
-    pub state: UpdateState,
-    pub started_at_ms: Option<i64>,
-    pub finished_at_ms: Option<i64>,
-    pub exit_code: Option<i32>,
-    /// Last bytes of the script output.
-    pub log_tail: String,
-}
+const LOG_FILE: &str = "update.log";
+const LOG_TAIL: u64 = 4096;
 
 pub struct Updater {
     status: Mutex<UpdateStatus>,
@@ -112,14 +96,38 @@ pub async fn admin_guard(
 }
 
 pub async fn status(State(state): State<AppState>) -> Json<UpdateStatus> {
-    Json(
+    let snapshot = || {
         state
             .updater
             .status
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .clone(),
-    )
+            .clone()
+    };
+    let mut st = snapshot();
+    if st.state == UpdateState::Running {
+        let tail = log_tail(&state.data_dir.join(LOG_FILE)).await;
+        // It may have finished while reading.
+        st = snapshot();
+        if st.state == UpdateState::Running {
+            st.log_tail = tail;
+        }
+    }
+    Json(st)
+}
+
+/// The last bytes of the script output; empty if there is none.
+async fn log_tail(log: &Path) -> String {
+    let read = async {
+        let mut file = tokio::fs::File::open(log).await?;
+        let len = file.metadata().await?.len();
+        file.seek(std::io::SeekFrom::Start(len.saturating_sub(LOG_TAIL)))
+            .await?;
+        let mut bytes = Vec::new();
+        file.take(LOG_TAIL).read_to_end(&mut bytes).await?;
+        std::io::Result::Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    read.await.unwrap_or_default()
 }
 
 pub async fn trigger(
@@ -142,6 +150,8 @@ pub async fn trigger(
             ));
         }
         *last = Some(Instant::now());
+        // The log of the previous run must not show up as the progress of this one.
+        let _ = std::fs::remove_file(state.data_dir.join(LOG_FILE));
         *st = UpdateStatus {
             state: UpdateState::Running,
             started_at_ms: Some(now_ms()),
@@ -157,7 +167,7 @@ pub async fn trigger(
 }
 
 async fn run_script(state: AppState) {
-    let log = state.data_dir.join("update.log");
+    let log = state.data_dir.join(LOG_FILE);
     let result = async {
         let out = std::fs::File::create(&log)?;
         let err = out.try_clone()?;
@@ -178,13 +188,7 @@ async fn run_script(state: AppState) {
             .await
     }
     .await;
-    let tail = tokio::fs::read(&log)
-        .await
-        .map(|b| {
-            let start = b.len().saturating_sub(4096);
-            String::from_utf8_lossy(&b[start..]).into_owned()
-        })
-        .unwrap_or_default();
+    let tail = log_tail(&log).await;
     let (new_state, code) = match result {
         Ok(s) if s.success() => (UpdateState::Succeeded, s.code()),
         Ok(s) if s.code() == Some(EXIT_UP_TO_DATE) => (UpdateState::UpToDate, s.code()),
@@ -200,7 +204,7 @@ async fn run_script(state: AppState) {
             .status
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        st.state = new_state.clone();
+        st.state = new_state;
         st.exit_code = code;
         st.finished_at_ms = Some(now_ms());
         st.log_tail = tail;

@@ -157,7 +157,7 @@ abstract class SynapseGraph implements RustOpaqueInterface {
   /// can read it; the consent dialog warns about it).
   Future<bool> moduleHasData({required String id});
 
-  /// Installed modules, by name.
+  /// Installed modules, by name. First applies what other devices installed or removed.
   Future<List<ModuleDto>> modules();
 
   /// Moves a block with its subtree (drag and drop), possibly to another page.
@@ -313,8 +313,7 @@ abstract class SynapseGraph implements RustOpaqueInterface {
 
   Future<UndoAvailable> undoGroupEnd();
 
-  /// Removes a module from this device; `delete_data` also deletes its synced data on every
-  /// device.
+  /// Removes a module from every device; `delete_data` also deletes its synced data.
   Future<void> uninstallModule({required String id, required bool deleteData});
 
   /// Replaces a block's Markdown (the debounced save while typing).
