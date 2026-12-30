@@ -7,6 +7,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         CaptureChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        ClipboardChannel.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         SecretStoreChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 }
