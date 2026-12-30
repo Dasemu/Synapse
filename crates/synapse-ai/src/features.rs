@@ -414,7 +414,7 @@ pub fn extract_tasks(graph: &Graph, block: BlockId) -> Result<Job<Vec<TaskSugges
                     priority: t["priority"]
                         .as_str()
                         .and_then(|p| p.chars().next())
-                        .filter(|c| matches!(c, 'A' | 'B' | 'C')),
+                        .filter(|c| matches!(c, 'A'..='C')),
                 })
             })
             .collect())
