@@ -63,6 +63,14 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
   indent/outdent (direct outdenting), Backspace at start merges into the previous
   block, Delete at end pulls the next one in, ↑/↓/←/→ cross block edges, Alt+Shift+↑/↓ move
   among siblings, Ctrl+↑/↓ collapse/expand, Ctrl+Enter cycles TODO/DONE, Esc leaves editing.
+- Block selection: Shift+↑/↓ on the first or last line of a block selects it, and again reaches
+  further (a block always takes its subtree). ↑/↓ select the neighbour, Tab/Shift+Tab indent and
+  outdent, Alt+Shift+↑/↓ move, Ctrl+C / Ctrl+X copy and cut as a Markdown list, Ctrl+V pastes
+  after the selection, Delete/Backspace delete, Enter edits, Esc clears.
+- Pasting keeps the formatting: the clipboard's HTML becomes Markdown (`editor/html_markdown.dart`,
+  read through the runners' `synapse/clipboard` channel), and list items and paragraphs become
+  blocks (`editor/paste.dart`). Ctrl+Shift+V pastes the plain text as it is. Inside a code fence
+  the paste is inserted as text.
 - `[[`, `((` auto-pair (skipped when typing outruns the app); typing `]]` or `))` goes over the
   closing brackets it added. `[[`, `#` and `((` open autocomplete (↑/↓, Enter/Tab, Esc).
 - Fast typing: the platform inserts a key only after the app has declined it, and a new block gets
@@ -110,6 +118,9 @@ Commit the regenerated `crates/synapse-ffi/src/frb_generated.rs` and `app/lib/sr
 - Open tabs (route type and page id/title, graph mode) and the active index are saved under
   `tabs` in the settings JSON and restored on start; history is not persisted. Deleting a page
   (`AppState.pagesDeleted`) sends tabs showing it back (or to Journals) and drops it from recents.
+- Deleting a page turns its links and tags elsewhere (also by alias) into plain text, so that
+  editing those blocks does not create it again (`Graph::delete_page`). Code and `#card` are
+  left alone. Undo restores both.
 
 ## Settings, themes and key bindings
 - Top-bar gear icon, next to the theme toggle (Ctrl+,): theme cards and the shortcut list. Click a shortcut, press the new
@@ -236,12 +247,15 @@ One view (sidebar "Graph", Ctrl+Shift+G) with a mode selector:
 - **Network**: force-directed graph of pages (journals shown by default). Edges: links, tags,
   property refs, block refs/embeds (aggregated per page) and dashed mentions (unlinked
   references: a page title appearing as whole words in another page's text). Node size by
-  degree + backlinks, colour by cluster, primary tag or home hub. Hubs (a page kind: folders of
+  degree + backlinks, colour by hub (default when the graph has hubs), cluster (default
+  otherwise) or primary tag. By hub, a root hub and everything under it share a colour and each
+  sub-hub takes a slight shade of it; the local graph panels colour the same way. Hubs (a page kind: folders of
   notes) are drawn larger with a ring in every mode including Synapses (one batched draw per
   size), connected to their members by thin solid "contains" edges (CONTAINS, structural, on by
   default), both marked in the legend. Filters: title, tag, created date
   range, min links, orphans, journals, mentions. Drag nodes, hover highlights neighbours,
-  wheel/pinch zoom, tap opens the page.
+  wheel/pinch zoom, tap opens the page. The filters (all but the search box), the colouring and
+  the cluster grouping are saved (`graph.view` preference) until changed back.
 - **Synapses**: `related()` spreading activation from a focus page; brightness/size =
   activation, edge thickness = Hebbian synapse weight, a pulse travels outward by hops.
 - **Clusters**: soft hulls grouped by "Hubs" (home hub, default when the graph has hubs; hull
@@ -249,7 +263,8 @@ One view (sidebar "Graph", Ctrl+Shift+G) with a mode selector:
   members to their hub), by "Tags" (each page goes to its most widely used tag, ties
   alphabetical; hull labelled with the tag name; springs pull pages to the best connected page
   of the tag; journals and untagged pages stay out) or by "Communities" (Louvain: groups found
-  automatically from link density, no names). Colours follow group size.
+  automatically from link density, no names). Colours follow group size; by hubs they follow
+  the hub families, as in the network.
 - **Tree**: every page appears exactly once. Hubs first (root hubs, then members
   recursively, cycle-safe, folder glyph; membership = CONTAINS edges; a page is in one hub),
   then namespaces (`a/b/c` titles, straight off the centre) for pages in no hub, then the

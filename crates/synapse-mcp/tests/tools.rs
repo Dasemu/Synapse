@@ -920,7 +920,7 @@ fn pages_can_be_renamed_described_and_deleted() {
         DeletePageParams { page: s("Arrakis") },
     )
     .unwrap();
-    assert!(out.contains("still link to it"), "{out}");
+    assert!(out.contains("now plain text"), "{out}");
     assert!(g.page_by_title("Dune (novel)").unwrap().is_none());
 }
 

@@ -326,7 +326,7 @@ fn drop_legacy_stubs(g: &Graph, before: &HashSet<PageId>) -> Result<()> {
         .collect();
     for id in stubs {
         if g.page_tree(id)?.is_empty() {
-            g.delete_page(id)?;
+            g.delete_page_keeping_links(id)?;
         }
     }
     Ok(())

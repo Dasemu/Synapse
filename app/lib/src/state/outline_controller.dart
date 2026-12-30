@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../backend/editing_backend.dart';
 import '../backend/graph_backend.dart';
+import '../editor/paste.dart';
 import 'held_key.dart';
 import 'outline_ops.dart';
 import 'write_queue.dart';
@@ -100,6 +101,7 @@ class OutlineController extends ChangeNotifier {
   // --------------------------------------------------------------- focus
 
   void focus(String id, {int? caret}) {
+    _anchor = _head = null;
     focusedId = id;
     pendingCaret = caret;
     notifyListeners();
@@ -115,6 +117,232 @@ class OutlineController extends ChangeNotifier {
       heldKeys.clear();
       notifyListeners();
     }
+  }
+
+  // ----------------------------------------------------------- selection
+
+  /// Ends of the block selection: where it started and where it reaches.
+  OutlineNode? _anchor;
+  OutlineNode? _head;
+
+  /// The end of the selection that the keys move.
+  OutlineNode? get selectionHead => hasSelection ? _head : null;
+
+  bool get hasSelection =>
+      _head != null && nodes.contains(_head) && nodes.contains(_anchor);
+
+  /// The top blocks of the selection: those between its two ends that are not inside another
+  /// one. Each stands for its whole subtree.
+  List<OutlineNode> get selectionRoots {
+    if (!hasSelection) return const [];
+    final a = nodes.indexOf(_anchor!);
+    final h = nodes.indexOf(_head!);
+    final roots = <OutlineNode>[];
+    var end = 0;
+    for (final i in visible) {
+      if (i < (a < h ? a : h) || i > (a < h ? h : a) || i < end) continue;
+      roots.add(nodes[i]);
+      end = OutlineOps.subtreeEnd(nodes, i);
+    }
+    return roots;
+  }
+
+  /// Every selected block, subtrees included.
+  Set<OutlineNode> get selection => {
+    for (final r in selectionRoots)
+      ...nodes.getRange(
+        nodes.indexOf(r),
+        OutlineOps.subtreeEnd(nodes, nodes.indexOf(r)),
+      ),
+  };
+
+  /// Selects `n`, which ends the editing of its text.
+  void select(OutlineNode n) {
+    flushAll();
+    focusedId = null;
+    pendingCaret = null;
+    heldKeys.clear();
+    _anchor = _head = n;
+    notifyListeners();
+  }
+
+  /// Shift+Up/Down: reaches one more block, or one less on the way back.
+  void extendSelection({required bool up}) {
+    if (!hasSelection) return;
+    final before = selection;
+    var head = _head!;
+    do {
+      final next = _visibleNeighbour(head, up ? -1 : 1);
+      if (next == null) return;
+      head = _head = next;
+    } while (setEquals(selection, before));
+    notifyListeners();
+  }
+
+  /// Up/Down: selects only the block above or below.
+  void stepSelection({required bool up}) {
+    if (!hasSelection) return;
+    final next = _visibleNeighbour(_head!, up ? -1 : 1);
+    if (next != null) _head = next;
+    _anchor = _head;
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    if (_head == null) return;
+    _anchor = _head = null;
+    notifyListeners();
+  }
+
+  /// The selected blocks as a Markdown list.
+  String selectionMarkdown() {
+    PasteBlock copy(int i) {
+      final block = PasteBlock(nodes[i].content);
+      final end = OutlineOps.subtreeEnd(nodes, i);
+      for (var j = i + 1; j < end; j = OutlineOps.subtreeEnd(nodes, j)) {
+        block.children.add(copy(j));
+      }
+      return block;
+    }
+
+    return blocksToMarkdown([
+      for (final r in selectionRoots) copy(nodes.indexOf(r)),
+    ]);
+  }
+
+  /// Deletes the selected blocks in one step and goes on editing the block above.
+  void deleteSelection() {
+    final roots = selectionRoots;
+    if (roots.isEmpty) return;
+    final prev = previousVisible(roots.first);
+    flushAll();
+    for (final r in roots) {
+      OutlineOps.delete(nodes, nodes.indexOf(r));
+    }
+    _anchor = _head = null;
+    _structural(() async {
+      var last = const <BlockDto>[];
+      for (final r in roots) {
+        last = await backend.deleteBlock(r.id);
+      }
+      return last;
+    });
+    if (prev != null) {
+      focus(prev.id, caret: prev.content.length);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Tab and Shift+Tab on the selection.
+  void shiftSelection({required bool outdent}) {
+    final roots = selectionRoots;
+    if (roots.isEmpty) return;
+    // Outdenting goes backwards, or each block would adopt the ones selected after it.
+    final moved = <OutlineNode>[];
+    for (final r in outdent ? roots.reversed : roots) {
+      final i = nodes.indexOf(r);
+      final ok = outdent
+          ? OutlineOps.outdent(nodes, i)
+          : OutlineOps.indent(nodes, i);
+      if (ok) {
+        moved.add(r);
+      } else if (!outdent && moved.isEmpty) {
+        return;
+      }
+    }
+    if (moved.isEmpty) return;
+    flushAll();
+    _structural(() async {
+      var last = const <BlockDto>[];
+      for (final r in moved) {
+        last = outdent
+            ? await backend.outdentBlock(r.id)
+            : await backend.indentBlock(r.id);
+      }
+      return last;
+    });
+    notifyListeners();
+  }
+
+  /// Alt+Shift+Up/Down on selected siblings: the sibling beyond them jumps over.
+  void moveSelection({required bool up}) {
+    final roots = selectionRoots;
+    if (roots.isEmpty) return;
+    final at = nodes.indexOf(up ? roots.first : roots.last);
+    final other = up
+        ? OutlineOps.prevSibling(nodes, at)
+        : OutlineOps.nextSibling(nodes, at);
+    if (other == null ||
+        roots.any((r) => r.parentId != nodes[other].parentId)) {
+      return;
+    }
+    moveTo(
+      nodes[other],
+      up ? PlaceKind.after : PlaceKind.before,
+      up ? roots.last : roots.first,
+    );
+  }
+
+  /// Inserts `blocks` after `n` in one step, then edits the last of them. An expanded `n`
+  /// takes them as its first children and an empty one becomes the first of them, unless
+  /// they are to be its `siblings`.
+  void pasteBlocks(
+    OutlineNode n,
+    List<PasteBlock> blocks, {
+    bool siblings = false,
+  }) {
+    if (blocks.isEmpty || !nodes.contains(n)) return;
+    flushAll();
+    var roots = blocks;
+    String? replaced;
+    final inserts = <(OutlineNode, PlaceKind, OutlineNode)>[];
+    late OutlineNode last;
+    OutlineNode add(PasteBlock b, PlaceKind kind, OutlineNode anchor) {
+      final node = _newNode(b.content);
+      OutlineOps.insert(nodes, node, kind, nodes.indexOf(anchor));
+      inserts.add((node, kind, anchor));
+      last = node;
+      for (final child in b.children) {
+        add(child, PlaceKind.lastChildOf, node);
+      }
+      return node;
+    }
+
+    var kind = !siblings && !n.collapsed && hasChildren(n)
+        ? PlaceKind.firstChildOf
+        : PlaceKind.after;
+    var anchor = n;
+    if (!siblings && n.content.isEmpty && !hasChildren(n)) {
+      replaced = n.content = blocks.first.content;
+      last = n;
+      for (final child in blocks.first.children) {
+        add(child, PlaceKind.lastChildOf, n);
+      }
+      roots = blocks.sublist(1);
+      kind = PlaceKind.after;
+    }
+    for (final b in roots) {
+      anchor = add(b, kind, anchor);
+      kind = PlaceKind.after;
+    }
+    _enqueue(() async {
+      if (replaced != null) await backend.updateBlock(n.id, replaced);
+      for (final (node, kind, anchor) in inserts) {
+        final b = await backend.insertBlock(
+          pageId,
+          Place(kind: kind, anchor: anchor.id),
+          node.content,
+        );
+        final wasFocused = focusedId == node.id;
+        node.id = b.id;
+        if (wasFocused) focusedId = b.id;
+      }
+      OutlineOps.fixParents(nodes);
+      if (!_disposed) notifyListeners();
+    });
+    _scheduleVerify();
+    focus(last.id, caret: last.content.length);
   }
 
   // ---------------------------------------------------------------- text

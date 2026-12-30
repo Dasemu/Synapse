@@ -89,7 +89,7 @@ Write tools (only with `--allow-write` / `SYNAPSE_MCP_ALLOW_WRITE=1`; otherwise 
 | `convert_to_page` | Hub back into a note: description and member links become blocks, the hub template is deleted |
 | `set_hub_description` | Change a hub's description |
 | `set_hub_default_type` | The type of every note in a hub (replaces theirs) |
-| `delete_page` | Delete a page, journal or hub with its blocks; hub members stay |
+| `delete_page` | Delete a page, journal or hub with its blocks; hub members stay, links to it become plain text |
 | `rename_page` | Rename and rewrite the links to it, journals included |
 | `set_page_aliases` / `set_page_properties` | Add and remove aliases / set and remove `key:: value` |
 | `move_block` | Move a subtree within or across pages (indent, outdent, reorder) |
