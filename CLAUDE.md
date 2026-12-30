@@ -35,6 +35,7 @@ roadmap in `docs/plan.md`.
 - `synapse-modules`: sandboxed WebAssembly modules (wasmi), permissions, host crypto
   (`docs/modules.md`); module sources and SDK in `modules/` (own workspace, wasm32 only).
 - `synapse-mcp`: MCP tools for AI assistants; stdio binary + HTTP service (`docs/mcp.md`).
+- `synapse-update`: new releases of the app: check, download, install (`docs/updates.md`).
 - `synapse-ffi`: the only API surface exposed to Flutter.
 
 ## Conventions

@@ -7,6 +7,7 @@ import 'importer_backend.dart';
 import 'review_backend.dart';
 import 'search_backend.dart';
 import 'sync_backend.dart';
+import 'update_backend.dart';
 
 /// Optional features on top of the notes graph, each behind its own interface so the UI can
 /// be tested with fakes. A null service hides its UI.
@@ -20,6 +21,7 @@ class GraphServices {
     this.importer,
     this.review,
     this.editing,
+    this.updates,
   });
 
   factory GraphServices.ffi(SynapseGraph g) => GraphServices(
@@ -41,4 +43,7 @@ class GraphServices {
   ImporterBackend? importer;
   ReviewBackend? review;
   EditingBackend? editing;
+
+  /// Updates of the app itself: not tied to the graph, so set by `main`.
+  UpdateBackend? updates;
 }

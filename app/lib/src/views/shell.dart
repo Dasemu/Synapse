@@ -24,6 +24,7 @@ import 'tab_strip.dart';
 import 'tag_view.dart';
 import 'tags_types_view.dart';
 import '../widgets/type_icon.dart';
+import '../widgets/update_banner.dart';
 
 /// App frame: sidebar (navigation, hubs, recents), top bar (history, search, theme,
 /// settings) and the current view.
@@ -188,6 +189,7 @@ class _ShellState extends State<Shell> {
                                       : setState(() => _sidebar = !_sidebar),
                                 ),
                                 if (!narrow) const TabStrip(),
+                                const UpdateBanner(),
                                 Expanded(
                                   child: KeyedSubtree(
                                     key: ValueKey((

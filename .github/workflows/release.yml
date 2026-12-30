@@ -44,7 +44,8 @@ jobs:
       - name: Build and attach
         run: |
           set -euo pipefail
-          (cd app && flutter pub get && flutter build linux --release --build-name "${GITHUB_REF_NAME#v}")
+          (cd app && flutter pub get && flutter build linux --release --build-name "${GITHUB_REF_NAME#v}" \
+            --dart-define=SYNAPSE_VERSION="${GITHUB_REF_NAME#v}")
           mkdir -p dist
           file="dist/synapse-$GITHUB_REF_NAME-linux-x86_64.tar.gz"
           tar -C app/build/linux/x64/release/bundle -czf "$file" .
@@ -128,7 +129,8 @@ jobs:
           IFS=. read -r major minor patch <<< "$version"
           code=$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))
           (cd app && flutter pub get && flutter build apk --release \
-            --target-platform android-arm64 --build-name "$version" --build-number "$code")
+            --target-platform android-arm64 --build-name "$version" --build-number "$code" \
+            --dart-define=SYNAPSE_VERSION="$version")
 
           apk=app/build/app/outputs/flutter-apk/app-release.apk
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
@@ -163,7 +165,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd app && flutter pub get && flutter build windows --release --build-name "${GITHUB_REF_NAME#v}")
+          (cd app && flutter pub get && flutter build windows --release --build-name "${GITHUB_REF_NAME#v}" \
+            --dart-define=SYNAPSE_VERSION="${GITHUB_REF_NAME#v}")
           mkdir -p dist
           file="dist/synapse-$GITHUB_REF_NAME-windows-x64.zip"
           7z a -tzip "$file" ./app/build/windows/x64/runner/Release/*

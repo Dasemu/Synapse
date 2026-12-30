@@ -8,6 +8,7 @@ app/ (Flutter, Dart)  ──FFI──▶  synapse-ffi  ──▶  synapse-core  
                                      ├──▶ synapse-ai ──┘ (Embedder) synapse-caldav
                                      └──▶ synapse-sync ──HTTP──▶ synapse-server (axum)
 synapse-crypto (Argon2id, XChaCha20-Poly1305) ◀── synapse-modules, synapse-sync
+synapse-update (new releases of the app) ◀── synapse-ffi
 AI assistant ──MCP stdio──▶ synapse-mcp ──▶ synapse-core        │
 AI assistant ──MCP HTTP───────────────────▶ /v1/graphs/{id}/mcp ┘ (synapse-mcp tools)
 ```

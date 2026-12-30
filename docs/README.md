@@ -9,6 +9,7 @@
 - [ai.md](ai.md): AI providers, keys, graph features.
 - [history.md](history.md): automatic git snapshots and restore.
 - [caldav.md](caldav.md): CalDAV calendars and tasks.
+- [updates.md](updates.md): how the apps update themselves.
 - [server.md](server.md): running and deploying the sync server.
 - [queries.md](queries.md): `{{query}}` blocks.
 - [review.md](review.md): flashcards and resurfacing.
