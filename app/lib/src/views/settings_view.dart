@@ -15,6 +15,7 @@ import 'search_settings.dart';
 import 'sync_settings.dart';
 import 'templates_settings.dart';
 import 'theme_editor.dart';
+import 'update_settings.dart';
 
 /// Theme picker, modules and key bindings.
 class SettingsView extends StatelessWidget {
@@ -106,6 +107,7 @@ class SettingsView extends StatelessWidget {
           const CaptureSettings(),
           const ImporterSettings(),
           const ModulesSettings(),
+          const UpdateSettings(),
           const SizedBox(height: 36),
           Row(
             children: [

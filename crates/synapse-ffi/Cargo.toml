@@ -20,6 +20,7 @@ synapse-history = { path = "../synapse-history" }
 synapse-modules = { path = "../synapse-modules" }
 synapse-search = { path = "../synapse-search" }
 synapse-sync = { path = "../synapse-sync" }
+synapse-update = { path = "../synapse-update" }
 serde_json.workspace = true
 # Runtimes of the sync, AI and calendar clients.
 tokio = { version = "1.54.0", default-features = false, features = ["rt", "rt-multi-thread", "net", "time"] }

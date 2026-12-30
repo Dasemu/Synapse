@@ -18,6 +18,7 @@ Linux and Windows (Rust core + Flutter UI, no webviews).
 - AI with your own keys (Anthropic, OpenAI, Gemini, Ollama): ask your notes, summarize, extract
   tasks. Notes are sent only when you use them or turn on automatic indexing.
 - Flashcards and forgotten notes worth another look; quick capture.
+- The apps tell you about new releases and can update themselves.
 - Logseq importer, sandboxed WebAssembly modules and an MCP server for AI assistants.
 
 ## Quick start

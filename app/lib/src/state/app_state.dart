@@ -23,6 +23,7 @@ import 'search_controller.dart';
 import 'settings.dart';
 import 'sync_controller.dart';
 import 'undo_controller.dart';
+import 'update_controller.dart';
 import 'write_queue.dart';
 
 sealed class AppRoute {
@@ -326,6 +327,7 @@ class AppState extends ChangeNotifier {
   late final review = ReviewController(this);
   late final capture = CaptureController(this);
   late final undo = UndoController(this);
+  late final updates = UpdateController(this);
 
   late final List<AppService> services = [
     history,
@@ -338,6 +340,7 @@ class AppState extends ChangeNotifier {
     review,
     capture,
     undo,
+    updates,
   ];
 
   /// Installed modules, their views, macros and effects.

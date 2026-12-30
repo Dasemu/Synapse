@@ -12,6 +12,9 @@ Actions and Gitea Actions. It creates a draft release, each build job attaches i
 | `synapse-vX.Y.Z-android-arm64.apk` | Android app, arm64-v8a, signed with your key |
 | `synapse-vX.Y.Z-windows-x64.zip` | Windows app (unzip, run `synapse.exe`) |
 
+The apps offer each new release to their users from these files, matched by name, and read their
+own version from `--dart-define=SYNAPSE_VERSION` ([updates.md](updates.md)).
+
 If the Linux app fails to build, the release stays a draft. A failed Android, server or Windows
 job only leaves its file out; re-run the job to attach it (a re-run replaces files).
 
