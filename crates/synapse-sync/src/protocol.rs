@@ -294,38 +294,6 @@ pub fn is_poison(e: &synapse_core::Error) -> bool {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn actor_and_validation() {
-        assert_eq!(hlc_actor("0000000000001-00000-abc123"), Some("abc123"));
-        assert_eq!(hlc_actor("garbage"), None);
-        assert!(is_valid_graph_id("my-graph_1"));
-        assert!(!is_valid_graph_id("../x"));
-        assert!(!is_valid_graph_id(""));
-        assert!(is_valid_hash(&"a".repeat(64)));
-        assert!(!is_valid_hash("ab/../"));
-        let op = Op::DeleteBlock {
-            id: synapse_core::new_id(),
-        };
-        assert!(validate_op("0000000001000-00000-a", &op, 1000, 0).is_ok());
-        assert!(validate_op("0000000999000-00000-a", &op, 1000, 60_000).is_err());
-        assert!(validate_op("junk", &op, 1000, 0).is_err());
-        let bad = Op::PutAsset {
-            asset: synapse_core::Asset {
-                hash: "../x".into(),
-                size: 1,
-                mime: None,
-                original_name: None,
-                created_at: 0,
-            },
-        };
-        assert!(validate_op("0000000001000-00000-a", &bad, 1000, 0).is_err());
-    }
-}
-
 // ---------------------------------------------------------------------- admin
 
 /// State of the server's self-update (`/admin/update`).
@@ -358,4 +326,36 @@ pub struct Health {
     pub status: String,
     pub version: String,
     pub protocol: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actor_and_validation() {
+        assert_eq!(hlc_actor("0000000000001-00000-abc123"), Some("abc123"));
+        assert_eq!(hlc_actor("garbage"), None);
+        assert!(is_valid_graph_id("my-graph_1"));
+        assert!(!is_valid_graph_id("../x"));
+        assert!(!is_valid_graph_id(""));
+        assert!(is_valid_hash(&"a".repeat(64)));
+        assert!(!is_valid_hash("ab/../"));
+        let op = Op::DeleteBlock {
+            id: synapse_core::new_id(),
+        };
+        assert!(validate_op("0000000001000-00000-a", &op, 1000, 0).is_ok());
+        assert!(validate_op("0000000999000-00000-a", &op, 1000, 60_000).is_err());
+        assert!(validate_op("junk", &op, 1000, 0).is_err());
+        let bad = Op::PutAsset {
+            asset: synapse_core::Asset {
+                hash: "../x".into(),
+                size: 1,
+                mime: None,
+                original_name: None,
+                created_at: 0,
+            },
+        };
+        assert!(validate_op("0000000001000-00000-a", &bad, 1000, 0).is_err());
+    }
 }

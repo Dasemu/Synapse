@@ -1,6 +1,7 @@
 //! Extracts references from Synapse outline Markdown block content.
 
-use crate::model::RefKind;
+use crate::model::{RefKind, title_key};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -224,6 +225,101 @@ pub fn rewrite_refs(content: &str, old_key: &str, new_title: &str) -> String {
         i += c.len_utf8();
     }
     out
+}
+
+/// Turns the references to any of the pages in `keys` (normalised titles) into their text:
+/// `[[x]]`, `#[[x]]`, `#x` and `{{embed [[x]]}}` become `x`, `[label]([[x]])` becomes `label`.
+/// Code is left alone, like in [`extract_refs`], and so is `#card`, which marks flashcards.
+pub fn unlink_refs(content: &str, keys: &HashSet<String>) -> String {
+    let mut out = String::with_capacity(content.len());
+    let mut in_fence = false;
+    for line in content.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+        } else if !in_fence {
+            unlink_line(line, keys, &mut out);
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+fn unlink_line(line: &str, keys: &HashSet<String>, out: &mut String) {
+    let mut i = 0;
+    while i < line.len() {
+        let rest = &line[i..];
+        let (text, len) = if let Some(code) = rest.strip_prefix('`') {
+            let len = code.find('`').map_or(rest.len(), |j| j + 2);
+            (&rest[..len], len)
+        } else if let Some(found) = embed_of(rest, keys).or_else(|| labelled(rest, keys)) {
+            found
+        } else if let Some((title, len)) = link_at(rest) {
+            if keys.contains(&title_key(title)) {
+                (title, len)
+            } else {
+                (&rest[..len], len)
+            }
+        } else if let Some((title, len)) = tag_at(line, i) {
+            // A tag that stays is copied whole, so that the `[[..]]` of `#[[x]]` stays too.
+            let key = title_key(title);
+            if key != "card" && keys.contains(&key) {
+                (title, len)
+            } else {
+                (&rest[..len], len)
+            }
+        } else {
+            let len = rest.chars().next().map_or(1, char::len_utf8);
+            (&rest[..len], len)
+        };
+        out.push_str(text);
+        i += len;
+    }
+}
+
+/// The `[[title]]` at the start of `s`, with the bytes it takes.
+fn link_at(s: &str) -> Option<(&str, usize)> {
+    if !s.starts_with("[[") {
+        return None;
+    }
+    let end = find_close(s, 2)?;
+    Some((&s[2..end], end + 2))
+}
+
+/// The `#tag` or `#[[tag]]` at `i`, with the bytes it takes.
+fn tag_at(line: &str, i: usize) -> Option<(&str, usize)> {
+    let body = line[i..].strip_prefix('#')?;
+    if i > 0 && !line.as_bytes()[i - 1].is_ascii_whitespace() {
+        return None;
+    }
+    if let Some((title, len)) = link_at(body) {
+        return Some((title, len + 1));
+    }
+    let len = body
+        .find(|c: char| c.is_whitespace() || ",.;:!?()[]{}\"'".contains(c))
+        .unwrap_or(body.len());
+    (len > 0).then(|| (&body[..len], len + 1))
+}
+
+/// `{{embed [[x]]}}` of an unlinked page, as `x`.
+fn embed_of<'a>(s: &'a str, keys: &HashSet<String>) -> Option<(&'a str, usize)> {
+    let body = s.strip_prefix("{{embed")?.trim_start();
+    let (title, len) = link_at(body)?;
+    let tail = body[len..].trim_start().strip_prefix("}}")?;
+    keys.contains(&title_key(title))
+        .then(|| (title, s.len() - tail.len()))
+}
+
+/// `[label]([[x]])` of an unlinked page, as `label`.
+fn labelled<'a>(s: &'a str, keys: &HashSet<String>) -> Option<(&'a str, usize)> {
+    let (label, body) = s.strip_prefix('[')?.split_once("](")?;
+    if label.contains(['[', ']']) {
+        return None;
+    }
+    let (title, len) = link_at(body)?;
+    let tail = body[len..].strip_prefix(')')?;
+    keys.contains(&title_key(title))
+        .then(|| (label, s.len() - tail.len()))
 }
 
 #[cfg(test)]

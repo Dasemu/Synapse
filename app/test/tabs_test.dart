@@ -311,7 +311,7 @@ void main() {
       await tester.tap(find.text('Delete…'));
       await settle(tester);
       expect(find.text('Delete 1 page?'), findsOneWidget);
-      expect(find.textContaining('plain references'), findsOneWidget);
+      expect(find.textContaining('become plain text'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await settle(tester);
       expect(b.pages.containsKey(beta.id), isTrue);
