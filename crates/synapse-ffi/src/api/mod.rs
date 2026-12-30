@@ -11,6 +11,7 @@
 //! - `tags`: free-form tags on pages (names, not pages) and their vocabulary.
 //! - `undo`: undo and redo of this device's edits.
 //! - `templates`: page, block and journal templates.
+//! - `update`: new releases of the app (synapse-update).
 //! - `annotations`: notes on regions of an image (child blocks of the image's block).
 //! - `modules`: installed WebAssembly modules (synapse-modules) and requests to them.
 //! - `layout`: Barnes-Hut force-directed layout, stepped from Dart off the UI thread.
@@ -38,3 +39,4 @@ pub mod sync;
 pub mod tags;
 pub mod templates;
 pub mod undo;
+pub mod update;

@@ -3633,6 +3633,7 @@ dependencies = [
  "synapse-search",
  "synapse-server",
  "synapse-sync",
+ "synapse-update",
  "tempfile",
  "tokio",
  "uuid",
@@ -3759,6 +3760,20 @@ dependencies = [
  "tokio-util",
  "tracing",
  "unicode-normalization",
+]
+
+[[package]]
+name = "synapse-update"
+version = "0.1.0"
+dependencies = [
+ "reqwest 0.12.28",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "wiremock",
 ]
 
 [[package]]
